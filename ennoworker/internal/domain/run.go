@@ -16,6 +16,19 @@ const (
 	RunKindDelegatedAgent    RunKind = "delegated_agent"
 )
 
+// RunClass is who a Run is for, and it decides which permits the Run needs.
+// The run coordinator owns the permit mechanics; agentflow names the class of
+// every child it creates. Both read this one type.
+type RunClass string
+
+const (
+	// RunClassInteractive is a person's turn, or a Run they asked for.
+	RunClassInteractive RunClass = "interactive"
+	// RunClassBatch is a Graph task child or a delegated child Run: work the
+	// person started but is not waiting on turn by turn.
+	RunClassBatch RunClass = "batch"
+)
+
 type RunStatus string
 
 const (

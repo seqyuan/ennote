@@ -12,7 +12,7 @@ import (
 // keeps working — enqueueChildRuns falls back to Enqueue and simply does not
 // separate child work from interactive work.
 type ClassedRunController interface {
-	EnqueueWithClass(context.Context, string, runs.RunClass) error
+	EnqueueWithClass(context.Context, string, domain.RunClass) error
 }
 
 // enqueueResumedRun schedules the Run an approval decision or a question answer
@@ -32,7 +32,7 @@ func enqueueResumedRun(ctx context.Context, control RunController, run *domain.A
 // controller can express a class, and through the plain seam otherwise.
 func enqueueChildRun(ctx context.Context, control RunController, runID string) error {
 	if classed, ok := control.(ClassedRunController); ok {
-		return classed.EnqueueWithClass(ctx, runID, runs.ClassBatch)
+		return classed.EnqueueWithClass(ctx, runID, domain.RunClassBatch)
 	}
 	return control.Enqueue(ctx, runID)
 }
@@ -43,14 +43,14 @@ type CoordinatorController struct{ Coordinator *runs.Coordinator }
 // invocation, a compaction, a retry, or a Run that an approval decision
 // resumed. It is the class the coordinator reserves a slot for.
 func (c CoordinatorController) Enqueue(ctx context.Context, runID string) error {
-	return c.Coordinator.EnqueueWithClass(ctx, runID, runs.ClassInteractive)
+	return c.Coordinator.EnqueueWithClass(ctx, runID, domain.RunClassInteractive)
 }
 
 // EnqueueWithClass carries the class for the one API path that schedules child
 // work rather than a person's turn (Server.enqueueChildRuns). It exists so
 // delegated children stay inside the batch reservation instead of competing with
 // the next turn for the last slot.
-func (c CoordinatorController) EnqueueWithClass(ctx context.Context, runID string, class runs.RunClass) error {
+func (c CoordinatorController) EnqueueWithClass(ctx context.Context, runID string, class domain.RunClass) error {
 	return c.Coordinator.EnqueueWithClass(ctx, runID, class)
 }
 

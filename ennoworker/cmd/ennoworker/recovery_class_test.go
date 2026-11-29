@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/seqyuan/ennote/ennoworker/internal/agentflow"
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
 	"github.com/seqyuan/ennote/ennoworker/internal/fileconfig"
 	"github.com/seqyuan/ennote/ennoworker/internal/globalsource"
@@ -15,17 +14,8 @@ import (
 	"github.com/seqyuan/ennote/ennoworker/internal/runs"
 	"github.com/seqyuan/ennote/ennoworker/internal/sessionstore"
 	"github.com/seqyuan/ennote/ennoworker/internal/store"
-	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
-
-// The two RunClass spellings are a hand-maintained mirror across the
-// agentflow -> runs boundary. This package is the only one that imports both, so
-// this is the only place a drift can be caught.
-func TestAgentflowRunClassMirrorMatchesRunsRunClass(t *testing.T) {
-	assert.Equal(t, runs.ClassBatch, runs.RunClass(agentflow.RunClassBatch))
-	assert.Equal(t, runs.ClassInteractive, runs.RunClass(agentflow.RunClassInteractive))
-}
 
 // recoveryExplorerDefinition is the builtin Workspace Explorer's frozen
 // definition, which is all the delegation fixture needs to materialize a child.

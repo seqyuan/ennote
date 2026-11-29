@@ -674,7 +674,7 @@ func TestOrchestratorTaskFailureFailsFlow(t *testing.T) {
 // the class the orchestrator asked the scheduler for.
 type enqueueRecord struct {
 	runID string
-	class RunClass
+	class domain.RunClass
 }
 
 // recordingEnqueuer installs a recording Enqueue seam and returns a reader for
@@ -682,7 +682,7 @@ type enqueueRecord struct {
 func recordingEnqueuer(orch *Orchestrator) func() []enqueueRecord {
 	var mu sync.Mutex
 	var recorded []enqueueRecord
-	orch.Enqueue = func(_ context.Context, runID string, class RunClass) error {
+	orch.Enqueue = func(_ context.Context, runID string, class domain.RunClass) error {
 		mu.Lock()
 		defer mu.Unlock()
 		recorded = append(recorded, enqueueRecord{runID: runID, class: class})
@@ -711,11 +711,11 @@ func TestOrchestratorEnqueuesTaskChildAsBatch(t *testing.T) {
 	require.Len(t, recorded, 2, "producer and reviewer are dispatched; accept is the terminal gate")
 	assert.Equal(t, []string{"child-producer", "child-reviewer"}, []string{recorded[0].runID, recorded[1].runID})
 	for _, item := range recorded {
-		assert.Equal(t, RunClassBatch, item.class)
+		assert.Equal(t, domain.RunClassBatch, item.class)
 	}
-	// The value crosses into runs.RunClass in cmd/ennoworker, so it is a contract.
-	assert.Equal(t, "batch", string(RunClassBatch))
-	assert.Equal(t, "interactive", string(RunClassInteractive))
+	// The value crosses into runs.domain.RunClass in cmd/ennoworker, so it is a contract.
+	assert.Equal(t, "batch", string(domain.RunClassBatch))
+	assert.Equal(t, "interactive", string(domain.RunClassInteractive))
 }
 
 // The fan_out path has its own enqueue loop; every instance is batch too.
@@ -734,7 +734,7 @@ func TestOrchestratorEnqueuesFanOutChildrenAsBatch(t *testing.T) {
 	assert.ElementsMatch(t, []string{"child-producer", "child-scan-0", "child-scan-1"},
 		[]string{recorded[0].runID, recorded[1].runID, recorded[2].runID})
 	for _, item := range recorded {
-		assert.Equal(t, RunClassBatch, item.class)
+		assert.Equal(t, domain.RunClassBatch, item.class)
 	}
 }
 

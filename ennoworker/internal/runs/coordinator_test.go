@@ -54,8 +54,8 @@ func TestCoordinatorReservesSlotForInteractiveRuns(t *testing.T) {
 	release := make(chan struct{})
 	started := make(chan string, 4)
 	coordinator := NewCoordinator(repo, blockingExecutor(started, release), 2)
-	require.NoError(t, coordinator.EnqueueWithClass(context.Background(), firstBatch.Run.ID, ClassBatch))
-	require.NoError(t, coordinator.EnqueueWithClass(context.Background(), secondBatch.Run.ID, ClassBatch))
+	require.NoError(t, coordinator.EnqueueWithClass(context.Background(), firstBatch.Run.ID, domain.RunClassBatch))
+	require.NoError(t, coordinator.EnqueueWithClass(context.Background(), secondBatch.Run.ID, domain.RunClassBatch))
 
 	// Exactly one of the two batch Runs executes: batch may hold 2-1 slots.
 	running := <-started
@@ -125,7 +125,7 @@ func TestCoordinatorSingleSlotHasNoReservation(t *testing.T) {
 	})
 	coordinator := NewCoordinator(repo, executor, 1)
 
-	require.NoError(t, coordinator.EnqueueWithClass(context.Background(), batch.Run.ID, ClassBatch))
+	require.NoError(t, coordinator.EnqueueWithClass(context.Background(), batch.Run.ID, domain.RunClassBatch))
 	require.Equal(t, batch.Run.ID, <-started, "batch keeps the only slot: with one permit there is nothing to reserve")
 	require.NoError(t, coordinator.Enqueue(context.Background(), interactive.Run.ID))
 	select {
@@ -144,7 +144,7 @@ func TestCoordinatorSingleSlotHasNoReservation(t *testing.T) {
 	}
 }
 
-// The per-run-id dedupe predates RunClass and must survive it: a second enqueue
+// The per-run-id dedupe predates domain.RunClass and must survive it: a second enqueue
 // of a scheduled run id starts nothing, whatever class it names.
 func TestCoordinatorEnqueueWithClassDeduplicatesPerRunID(t *testing.T) {
 	repo := setupRunDB(t)
@@ -163,11 +163,11 @@ func TestCoordinatorEnqueueWithClassDeduplicatesPerRunID(t *testing.T) {
 	})
 	coordinator := NewCoordinator(repo, executor, 2)
 
-	require.NoError(t, coordinator.EnqueueWithClass(context.Background(), submission.Run.ID, ClassBatch))
+	require.NoError(t, coordinator.EnqueueWithClass(context.Background(), submission.Run.ID, domain.RunClassBatch))
 	require.Equal(t, submission.Run.ID, <-started)
 	// A Run already scheduled keeps its class: re-enqueueing cannot reclassify it.
-	require.NoError(t, coordinator.EnqueueWithClass(context.Background(), submission.Run.ID, ClassInteractive))
-	require.NoError(t, coordinator.EnqueueWithClass(context.Background(), submission.Run.ID, ClassBatch))
+	require.NoError(t, coordinator.EnqueueWithClass(context.Background(), submission.Run.ID, domain.RunClassInteractive))
+	require.NoError(t, coordinator.EnqueueWithClass(context.Background(), submission.Run.ID, domain.RunClassBatch))
 	require.NoError(t, coordinator.Enqueue(context.Background(), submission.Run.ID))
 	assert.Equal(t, 1, coordinator.ActiveCount())
 	close(release)
@@ -194,7 +194,7 @@ func TestCoordinatorCancelsQueuedInteractiveRunBeforeItStarts(t *testing.T) {
 
 	// A batch Run takes the only permit, so the interactive Run is genuinely
 	// queued rather than racing for a free slot.
-	require.NoError(t, coordinator.EnqueueWithClass(context.Background(), holder.Run.ID, ClassBatch))
+	require.NoError(t, coordinator.EnqueueWithClass(context.Background(), holder.Run.ID, domain.RunClassBatch))
 	require.Equal(t, holder.Run.ID, <-started)
 	require.NoError(t, coordinator.Enqueue(context.Background(), queued.Run.ID))
 	require.NoError(t, coordinator.Cancel(context.Background(), queued.Run.ID))
@@ -213,10 +213,10 @@ func TestCoordinatorCancelsQueuedInteractiveRunBeforeItStarts(t *testing.T) {
 }
 
 func TestCoordinatorRunClassValuesAreStable(t *testing.T) {
-	// cmd/ennoworker converts agentflow.RunClass into this type, so the values are
+	// cmd/ennoworker converts agentflow.domain.RunClass into this type, so the values are
 	// a cross-package contract, not an implementation detail.
-	assert.Equal(t, "interactive", string(ClassInteractive))
-	assert.Equal(t, "batch", string(ClassBatch))
+	assert.Equal(t, "interactive", string(domain.RunClassInteractive))
+	assert.Equal(t, "batch", string(domain.RunClassBatch))
 }
 
 // The class of a Run nobody already scheduled is decided by the Run's own
@@ -227,13 +227,13 @@ func TestClassifyRunUsesTheRunsOwnFacts(t *testing.T) {
 		name     string
 		kind     domain.RunKind
 		parentID string
-		want     RunClass
+		want     domain.RunClass
 	}{
-		{name: "person turn", kind: domain.RunKindAgent, want: ClassInteractive},
-		{name: "compaction run", kind: domain.RunKindContextCompaction, want: ClassBatch},
-		{name: "delegated child", kind: domain.RunKindDelegatedAgent, parentID: "parent", want: ClassBatch},
-		{name: "parented agent run", kind: domain.RunKindAgent, parentID: "parent", want: ClassBatch},
-		{name: "parented compaction", kind: domain.RunKindContextCompaction, parentID: "parent", want: ClassBatch},
+		{name: "person turn", kind: domain.RunKindAgent, want: domain.RunClassInteractive},
+		{name: "compaction run", kind: domain.RunKindContextCompaction, want: domain.RunClassBatch},
+		{name: "delegated child", kind: domain.RunKindDelegatedAgent, parentID: "parent", want: domain.RunClassBatch},
+		{name: "parented agent run", kind: domain.RunKindAgent, parentID: "parent", want: domain.RunClassBatch},
+		{name: "parented compaction", kind: domain.RunKindContextCompaction, parentID: "parent", want: domain.RunClassBatch},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			assert.Equal(t, testCase.want, ClassifyRun(testCase.kind, testCase.parentID))
@@ -270,7 +270,7 @@ func TestCoordinatorResumesSettledParentInItsOwnClass(t *testing.T) {
 
 	// One batch Run holds the only batch permit, so a parent classified as batch
 	// would queue behind it.
-	require.NoError(t, coordinator.EnqueueWithClass(context.Background(), holder.Run.ID, ClassBatch))
+	require.NoError(t, coordinator.EnqueueWithClass(context.Background(), holder.Run.ID, domain.RunClassBatch))
 	require.Equal(t, holder.Run.ID, <-started)
 	require.NoError(t, coordinator.enqueueSettledParent(parent.Run.ID))
 	select {
@@ -299,9 +299,9 @@ func TestCoordinatorCancelsQueuedBatchRunBeforeItStarts(t *testing.T) {
 	release := make(chan struct{})
 	started := make(chan string, 4)
 	coordinator := NewCoordinator(repo, blockingExecutor(started, release), 2)
-	require.NoError(t, coordinator.EnqueueWithClass(context.Background(), holder.Run.ID, ClassBatch))
+	require.NoError(t, coordinator.EnqueueWithClass(context.Background(), holder.Run.ID, domain.RunClassBatch))
 	require.Equal(t, holder.Run.ID, <-started)
-	require.NoError(t, coordinator.EnqueueWithClass(context.Background(), parked.Run.ID, ClassBatch))
+	require.NoError(t, coordinator.EnqueueWithClass(context.Background(), parked.Run.ID, domain.RunClassBatch))
 	require.NoError(t, coordinator.Cancel(context.Background(), parked.Run.ID))
 
 	waitForAll(t, coordinator, parked.Run.ID)
@@ -309,7 +309,7 @@ func TestCoordinatorCancelsQueuedBatchRunBeforeItStarts(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, domain.RunCancelled, stored.Status)
 
-	require.NoError(t, coordinator.EnqueueWithClass(context.Background(), next.Run.ID, ClassBatch))
+	require.NoError(t, coordinator.EnqueueWithClass(context.Background(), next.Run.ID, domain.RunClassBatch))
 	close(release)
 	// A leaked permit would leave the next batch Run parked for the whole Wait
 	// timeout instead of starting after the holder releases.
@@ -338,12 +338,12 @@ func TestCoordinatorReleasesPermitsAfterFailureInBothClasses(t *testing.T) {
 	coordinator := NewCoordinator(repo, executor, 1)
 	order := []struct {
 		runID string
-		class RunClass
+		class domain.RunClass
 	}{
-		{failingBatch.Run.ID, ClassBatch},
-		{afterBatch.Run.ID, ClassBatch},
-		{failingInteractive.Run.ID, ClassInteractive},
-		{afterInteractive.Run.ID, ClassInteractive},
+		{failingBatch.Run.ID, domain.RunClassBatch},
+		{afterBatch.Run.ID, domain.RunClassBatch},
+		{failingInteractive.Run.ID, domain.RunClassInteractive},
+		{afterInteractive.Run.ID, domain.RunClassInteractive},
 	}
 	for _, step := range order {
 		require.NoError(t, coordinator.EnqueueWithClass(context.Background(), step.runID, step.class))
@@ -371,13 +371,13 @@ func TestCoordinatorReleasesPermitsAfterExecutorPanic(t *testing.T) {
 		return domain.RunOutput{}, nil
 	})
 	coordinator := NewCoordinator(repo, executor, 1)
-	require.NoError(t, coordinator.EnqueueWithClass(context.Background(), panicking.Run.ID, ClassBatch))
+	require.NoError(t, coordinator.EnqueueWithClass(context.Background(), panicking.Run.ID, domain.RunClassBatch))
 	waitForAll(t, coordinator, panicking.Run.ID)
 	stored, err := repo.Get(context.Background(), panicking.Run.ID)
 	require.NoError(t, err)
 	assert.Equal(t, domain.RunFailed, stored.Status, "a panic must fail the Run, not leave it running")
 
-	require.NoError(t, coordinator.EnqueueWithClass(context.Background(), next.Run.ID, ClassBatch))
+	require.NoError(t, coordinator.EnqueueWithClass(context.Background(), next.Run.ID, domain.RunClassBatch))
 	waitForAll(t, coordinator, next.Run.ID)
 	storedNext, err := repo.Get(context.Background(), next.Run.ID)
 	require.NoError(t, err)

@@ -179,7 +179,7 @@ func run() error {
 	executorRouter.onChild = func(_ context.Context, ids []string) {
 		for _, id := range ids {
 			// Children materialized by a delegate_heroes call are batch work.
-			if err := coordinator.EnqueueWithClass(context.Background(), id, runs.ClassBatch); err != nil {
+			if err := coordinator.EnqueueWithClass(context.Background(), id, domain.RunClassBatch); err != nil {
 				slog.Warn("enqueue child run failed", "runID", id, "error", err)
 			}
 		}
@@ -501,8 +501,8 @@ func startFlowOrchestrator(db *sql.DB, runID string,
 		ChildExecutions: func(ctx context.Context, childRunID string) ([]domain.ToolExecution, error) {
 			return (&store.CallRepo{DB: db}).ListToolExecutions(ctx, childRunID)
 		},
-		Enqueue: func(ctx context.Context, childRunID string, class agentflow.RunClass) error {
-			return coordinator.EnqueueWithClass(ctx, childRunID, runs.RunClass(class))
+		Enqueue: func(ctx context.Context, childRunID string, class domain.RunClass) error {
+			return coordinator.EnqueueWithClass(ctx, childRunID, class)
 		},
 	}
 	orchestrator.Recover(ctx, []string{runID})

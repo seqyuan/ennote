@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
-	"github.com/seqyuan/ennote/ennoworker/internal/runs"
 	"github.com/seqyuan/ennote/ennoworker/internal/store"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -19,20 +18,20 @@ import (
 type classedFakeController struct {
 	fakeController
 	mu      sync.Mutex
-	classes map[string]runs.RunClass
+	classes map[string]domain.RunClass
 }
 
-func (c *classedFakeController) EnqueueWithClass(ctx context.Context, runID string, class runs.RunClass) error {
+func (c *classedFakeController) EnqueueWithClass(ctx context.Context, runID string, class domain.RunClass) error {
 	c.mu.Lock()
 	if c.classes == nil {
-		c.classes = make(map[string]runs.RunClass)
+		c.classes = make(map[string]domain.RunClass)
 	}
 	c.classes[runID] = class
 	c.mu.Unlock()
 	return c.fakeController.Enqueue(ctx, runID)
 }
 
-func (c *classedFakeController) classOf(runID string) (runs.RunClass, bool) {
+func (c *classedFakeController) classOf(runID string) (domain.RunClass, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	class, ok := c.classes[runID]
@@ -92,7 +91,7 @@ func TestApprovalResumeOfAChildTakesTheBatchClass(t *testing.T) {
 	require.Equal(t, http.StatusOK, decision.Code, decision.Body.String())
 	class, ok := control.classOf(child.ID)
 	require.True(t, ok, "the resumed child Run must be scheduled")
-	assert.Equal(t, runs.ClassBatch, class, "a resumed delegated child must not take the person's slot")
+	assert.Equal(t, domain.RunClassBatch, class, "a resumed delegated child must not take the person's slot")
 }
 
 // The other half of the rule: when the approval resumed the person's own turn,
@@ -126,5 +125,5 @@ func TestApprovalResumeOfAPersonTurnTakesTheInteractiveClass(t *testing.T) {
 	require.Equal(t, http.StatusOK, decision.Code, decision.Body.String())
 	class, ok := control.classOf(submission.Run.ID)
 	require.True(t, ok, "the resumed person turn must be scheduled")
-	assert.Equal(t, runs.ClassInteractive, class)
+	assert.Equal(t, domain.RunClassInteractive, class)
 }
