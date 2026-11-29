@@ -139,7 +139,7 @@ export function FileViewer({ projectId, filePath, fileName }: Props) {
         )}
         {state.kind === "pdf" && <iframe className="file-pdf" src={state.url} title={name} />}
         {state.kind === "unsupported" && (
-          <div className="file-viewer-empty"><FileWarning size={20} />Preview is not available for {state.mime}.</div>
+          <div className="file-viewer-empty"><FileWarning size={20} />{t("fileViewer.unsupported", { mime: state.mime })}</div>
         )}
       </div>
     </div>

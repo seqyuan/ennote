@@ -25,7 +25,7 @@ export function GraphIdentityRows({ identity }: {
         <dt>{t("graph.identity.draft")}</dt>
         <dd>
           <code>{identity.draftDigest ? shortDigest(identity.draftDigest) : "—"}</code>
-          <small>{identity.draftIsPublished ? "In published revision" : "Not published"}</small>
+          <small>{identity.draftIsPublished ? t("graph.identity.inPublished") : t("graph.identity.notPublished")}</small>
           {identity.heroesInPublished === false && (
             <small>{t("graph.identity.heroEdited")}</small>
           )}
@@ -57,7 +57,7 @@ export function GraphIdentityRows({ identity }: {
           {identity.unpinned.map((projectId) => (
             <span key={projectId}>
               <code>{projectId}</code>
-              <em>not pinned</em>
+              <em>{t("graph.identity.notPinned")}</em>
             </span>
           ))}
         </dd>

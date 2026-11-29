@@ -25,7 +25,7 @@ interface AssistantMessageProps {
 export const AssistantMessage = memo(function AssistantMessage({ step, activeLeafMessageId, branchDisabled, createBranch, metrics, isFirst = true, isFinal = true }: AssistantMessageProps) {
   const t = useT();
   const heroSpeaker = step.speaker?.kind === "hero";
-  const label = step.speaker?.handle ? `@${step.speaker.handle}` : (step.speaker?.displayName || "Host");
+  const label = step.speaker?.handle ? `@${step.speaker.handle}` : (step.speaker?.displayName || t("conversation.speaker.host"));
   const modelName = step.speaker?.modelName;
   const copyText = step.blocks.filter(block => block.kind === "text").map(block => block.text).join("\n\n");
   return <section className="assistant-step" data-message-id={step.sourceMessageId}

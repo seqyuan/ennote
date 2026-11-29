@@ -27,19 +27,30 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const ALLOWLIST_PATH = "scripts/hardcoded-copy-allowlist.json";
-const ROOTS = ["components", "app"];
+const SCAN_ROOTS = [
+  { dir: "components", ext: ".tsx" },
+  { dir: "app", ext: ".tsx" },
+  { dir: "hooks", ext: ".ts" },
+  { dir: "lib", ext: ".ts" },
+];
 
-/** Names that are product names, not words to translate. */
+/** Names that are product names, not words to translate. Hero/Graph are not
+ * here: the UI translates them (英雄/图谱), so the guard must catch them. */
 const PROPER_NOUNS = new Set([
-  "Skills", "Graph", "Graphs", "Hero", "Heroes", "Chat", "MCP", "Task", "Tasks",
+  "Skills", "Chat", "MCP", "Task", "Tasks",
   "Packs", "Builder", "Claude Code", "Codex", "Cursor", "pi", "Ennote", "PubMed", "Session",
   "Sessions", "Project", "Projects", "Run", "Runs", "Worker", "API", "JSON",
 ]);
 
-/** `>` + copy + `<` on one line: a JSX text node, not an expression. */
-const TEXT_NODE = />\s*([A-Z][a-zA-Z0-9 ',.:—–-]{2,})\s*</g;
+/** A JSX text node: `>` + copy + the next tag or expression. Spans lines, and
+ * the lookbehind keeps `=>` arrows out. */
+const TEXT_NODE = /(?<!=)>\s*([A-Za-z][a-zA-Z0-9 ',.:;!?()—–-]{2,}?)\s*(?=[<{])/g;
 /** A quote-valued attribute that a reader hears or sees. */
 const ATTRIBUTE = /(?:aria-label|title|placeholder|alt)="([A-Z][^"]{2,})"/g;
+/** Confirm-dialog options are copy even though they are object properties. */
+const CONFIRM_OPTION = /(?:title|description|confirmLabel|cancelLabel):\s*(?:"([A-Z][^"]{2,})"|`([A-Z][^`]{2,})`)/g;
+/** Prose string literals in hooks/lib: toasts, error sentences, labels. */
+const TS_LITERAL = /"([A-Z][^"\\]{3,})"/g;
 
 /** Lines that look like code rather than copy: type members, signatures, generics. */
 function isCodeLine(line) {
@@ -56,18 +67,20 @@ function looksLikeCopy(text) {
   if (!/[a-z]/.test(text)) return false;
   const trimmed = text.trim();
   // One word is copy when it is capitalised and a word ("Open", "Close"); it is
-  // data when it looks like a path or an identifier.
+  // data when it looks like a path or an identifier. A lowercase single word
+  // after `>` is a variable in a comparison, not a text node.
   if (!trimmed.includes(" ") && /[/._:0-9]/.test(trimmed)) return false;
+  if (/^[a-z]/.test(trimmed) && !trimmed.includes(" ")) return false;
   return true;
 }
 
-function walk(dir, out = []) {
+function walk(dir, ext, out = []) {
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) {
-      if (name === "node_modules" || name === "__snapshots__") continue;
-      walk(path, out);
-    } else if (name.endsWith(".tsx")) {
+      if (name === "node_modules" || name === "__snapshots__" || name === "locales") continue;
+      walk(path, ext, out);
+    } else if (name.endsWith(ext) && !name.endsWith(".gen.ts") && !name.endsWith(".test.ts")) {
       out.push(path);
     }
   }
@@ -75,16 +88,57 @@ function walk(dir, out = []) {
 }
 
 function countFile(path) {
-  const hits = [];
-  const lines = readFileSync(path, "utf8").split("\n");
+  const content = readFileSync(path, "utf8");
+  const lines = content.split("\n");
+  const lineAt = (index) => content.slice(0, index).split("\n").length;
+  // Static-export metadata is build-time English (no per-locale generateMetadata
+  // with output: "export"), and `prompt:` values are model instructions, not
+  // reader-facing copy. Neither belongs to the t() surface.
+  const exempt = new Set();
+  let inMetadata = false;
   lines.forEach((line, index) => {
-    if (/t\(\s*"/.test(line)) return;
-    if (isCodeLine(line)) return;
-    for (const match of line.matchAll(TEXT_NODE)) {
-      if (looksLikeCopy(match[1])) hits.push({ line: index + 1, kind: "text", copy: match[1] });
+    if (/export const metadata\b/.test(line)) inMetadata = true;
+    if (inMetadata) {
+      exempt.add(index + 1);
+      if (/^};/.test(line)) inMetadata = false;
     }
+    if (/\bprompt:\s*"/.test(line)) exempt.add(index + 1);
+  });
+  const skipped = (lineNumber) => {
+    if (exempt.has(lineNumber)) return true;
+    const line = lines[lineNumber - 1] ?? "";
+    return /t\(\s*"/.test(line) || isCodeLine(line);
+  };
+  const hits = [];
+  const seen = new Set();
+  const record = (line, kind, copy) => {
+    const key = `${line}:${copy}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    hits.push({ line, kind, copy });
+  };
+  for (const match of content.matchAll(TEXT_NODE)) {
+    const line = lineAt(match.index + match[0].indexOf(match[1]));
+    if (skipped(line)) continue;
+    if (looksLikeCopy(match[1])) record(line, "text", match[1]);
+  }
+  lines.forEach((line, index) => {
+    if (skipped(index + 1)) return;
     for (const match of line.matchAll(ATTRIBUTE)) {
-      if (looksLikeCopy(match[1])) hits.push({ line: index + 1, kind: "attr", copy: match[1] });
+      if (looksLikeCopy(match[1])) record(index + 1, "attr", match[1]);
+    }
+    for (const match of line.matchAll(CONFIRM_OPTION)) {
+      const copy = match[1] ?? match[2];
+      if (looksLikeCopy(copy)) record(index + 1, "confirm", copy);
+    }
+    if (path.endsWith(".ts")) {
+      for (const match of line.matchAll(TS_LITERAL)) {
+        const copy = match[1].trim();
+        // Single-word literals in .ts are usually state values or identifiers;
+        // prose (a space or a sentence ending) is what a reader sees.
+        if (!/\s/.test(copy) && !/[.!?…]$/.test(copy)) continue;
+        if (looksLikeCopy(match[1])) record(index + 1, "literal", match[1]);
+      }
     }
   });
   return hits;
@@ -94,8 +148,8 @@ function main() {
   const listOnly = process.argv.includes("--list");
   const allowlist = JSON.parse(readFileSync(ALLOWLIST_PATH, "utf8"));
   const found = new Map();
-  for (const root of ROOTS) {
-    for (const file of walk(root)) {
+  for (const { dir, ext } of SCAN_ROOTS) {
+    for (const file of walk(dir, ext)) {
       const hits = countFile(file);
       if (hits.length > 0) found.set(file, hits);
     }

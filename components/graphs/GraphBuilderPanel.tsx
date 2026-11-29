@@ -90,7 +90,7 @@ export function GraphBuilderPanel({ graphId, models, onApplied, setError }: {
     <aside className="graph-builder-pane">
       <div className="graph-section-heading"><div><span>{t("graph.builder.title")}</span><p>{t("graph.builder.desc")}</p></div><Bot size={18} /></div>
       <div className="graph-builder-content">
-        <label className="graph-builder-model">Builder model
+        <label className="graph-builder-model">{t("graph.builder.model")}
           <select value={modelId} onChange={(event) => setModelId(event.target.value)} disabled={Boolean(busy)}>
             {models.map((option) => <option key={option.model.id} value={option.model.id}>{option.label}</option>)}
           </select>

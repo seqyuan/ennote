@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useT } from "@/components/LocaleProvider";
 import { Button } from "./index";
 import { useOverlayLayer } from "@/hooks/useOverlayLayer";
 import styles from "./confirm.module.css";
@@ -52,6 +53,7 @@ export function confirmAction(options: ConfirmOptions): Promise<boolean> {
 }
 
 export function ConfirmHost() {
+  const t = useT();
   const [request, setRequest] = useState<ConfirmRequest | null>(null);
   const current = useRef<ConfirmRequest | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -139,13 +141,13 @@ export function ConfirmHost() {
         {options.description && <p id={descriptionId} className={styles.description}>{options.description}</p>}
         <div className={styles.actions}>
           <Button ref={cancelRef} variant="secondary" onClick={() => settle(false)}>
-            {options.cancelLabel ?? "Cancel"}
+            {options.cancelLabel ?? t("common.cancel")}
           </Button>
           <Button
             variant={options.tone === "danger" ? "danger" : "primary"}
             onClick={() => settle(true)}
           >
-            {options.confirmLabel ?? "Confirm"}
+            {options.confirmLabel ?? t("common.confirm")}
           </Button>
         </div>
       </div>

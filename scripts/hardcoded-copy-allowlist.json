@@ -1,1 +1,17 @@
-{}
+{
+  "lib/tool-presentation.ts": 24,
+  "lib/provider-errors.ts": 14,
+  "hooks/useChatComposer.ts": 9,
+  "hooks/useAgentSession.ts": 7,
+  "hooks/useProjectTreeWrites.ts": 5,
+  "hooks/useAttachments.ts": 3,
+  "lib/worker-api.client.ts": 3,
+  "hooks/useRunTranscript.ts": 2,
+  "lib/approval.ts": 2,
+  "lib/ensure-blank-session.ts": 2,
+  "hooks/usePromptExpansion.ts": 1,
+  "hooks/useRunMCP.ts": 1,
+  "hooks/useRunPromptComposition.ts": 1,
+  "lib/graph-ops.ts": 1,
+  "lib/session-store.ts": 1
+}

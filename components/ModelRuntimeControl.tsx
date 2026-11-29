@@ -23,7 +23,7 @@ export function ModelRuntimeControl({ models, modelProfileId, thinkingEffort, on
     : (["default"] as ThinkingEffort[]);
 
   return <div className="model-runtime-control" title={disabledReason}>
-    <label>Model
+    <label>{t("model.label")}
       <select value={modelProfileId} disabled={Boolean(disabledReason)}
         onChange={(event) => onModelChange(event.target.value)}>
         <option value="" disabled>{t("model.select")}</option>
@@ -32,7 +32,7 @@ export function ModelRuntimeControl({ models, modelProfileId, thinkingEffort, on
         </option>)}
       </select>
     </label>
-    <label>Thinking effort
+    <label>{t("model.thinkingEffort")}
       <select value={efforts.includes(thinkingEffort) ? thinkingEffort : "default"}
         disabled={Boolean(disabledReason)}
         onChange={(event) => onEffortChange(event.target.value as ThinkingEffort)}>

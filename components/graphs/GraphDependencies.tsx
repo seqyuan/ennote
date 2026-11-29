@@ -33,7 +33,7 @@ export function GraphDependencies({ definition, busy, onOpenTask, onChange }: {
       <div className="graph-levels" aria-label={t("graph.dependencies.levelsAria")}>
         {levelsFor(definition).map((level, index) => (
           <div className="graph-level" key={index}>
-            <span className="graph-level-label">Level {index + 1}</span>
+            <span className="graph-level-label">{t("graph.dependencies.level", { n: String(index + 1) })}</span>
             <div>{level.map((id) => (
               <button key={id} type="button" onClick={() => onOpenTask(id)}>{id}</button>
             ))}</div>

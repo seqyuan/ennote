@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/LocaleProvider";
 import styles from "./OfflineBanner.module.css";
 
 /**
@@ -10,10 +11,11 @@ import styles from "./OfflineBanner.module.css";
  * the loopback Worker keeps serving with no network at all.
  */
 export function OfflineBanner({ workerUnreachable }: { workerUnreachable: boolean }) {
+  const t = useT();
   if (!workerUnreachable) return null;
   return (
     <div className={styles.banner} role="status" data-testid="offline-banner">
-      Worker unreachable — Ennote is read-only until it returns.
+      {t("offline.banner")}
     </div>
   );
 }

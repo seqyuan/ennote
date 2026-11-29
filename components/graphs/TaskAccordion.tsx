@@ -84,7 +84,7 @@ export function TaskAccordion({ id, task, expanded, onToggle, onChange, onRemove
       </button>
       {expanded && (
         <div className="graph-task-form">
-          <label>Hero
+          <label>{t("graph.task.hero")}
             <input value={task.hero ?? ""} placeholder="local/alignment or global/reviewer"
               onChange={(event) => onChange({ ...task, hero: event.target.value })} />
             <span>{t("graph.task.localHeroNote")}</span>
@@ -93,7 +93,7 @@ export function TaskAccordion({ id, task, expanded, onToggle, onChange, onRemove
             placeholder="local/alignment, global/report-writing"
             hint="Use explicit local/ or global/ references."
             onChange={(skills) => onChange({ ...task, skills })} />
-          <label className="graph-task-goal">Goal
+          <label className="graph-task-goal">{t("graph.task.goal")}
             <textarea value={task.goal ?? ""} onChange={(event) => onChange({ ...task, goal: event.target.value })} />
           </label>
           {heroPanel}
@@ -104,7 +104,7 @@ export function TaskAccordion({ id, task, expanded, onToggle, onChange, onRemove
               onChange={(writes) => onChange({ ...task, writes })} />
           </details>
           <button type="button" className="graph-task-remove" onClick={onRemove}>
-            <Trash2 size={15} /> Remove Task
+            <Trash2 size={15} /> {t("graph.task.remove")}
           </button>
         </div>
       )}

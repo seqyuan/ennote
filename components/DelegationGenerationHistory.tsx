@@ -26,33 +26,35 @@ export function DelegationGenerationHistory({ inspection }: { inspection: Delega
   return <details className="generation-history">
     <summary>
       <History size={12} aria-hidden="true" />
-      <span>Generations ({generations.length})</span>
+      <span>{t("delegation.generations", { count: String(generations.length) })}</span>
     </summary>
     <div className="generation-history-body">
       {generations.map(generation => (
         <div className="generation-row" key={generation.id} data-generation={generation.generation}>
           <strong>
-            {generation.generation === current ? `Generation ${generation.generation} (current)` : `Generation ${generation.generation}`}
+            {generation.generation === current
+              ? t("delegation.generationCurrent", { n: String(generation.generation) })
+              : t("delegation.generation", { n: String(generation.generation) })}
           </strong>
           <span>
             {generation.kind}
             {" · "}
-            {generation.retrySelection?.length ?? 0} selected
+            {t("delegation.selectedCount", { count: String(generation.retrySelection?.length ?? 0) })}
             {" · "}
-            {(generation.reusedAttempts?.length ?? 0)} reused
+            {t("delegation.reusedCount", { count: String(generation.reusedAttempts?.length ?? 0) })}
           </span>
           <span className="generation-status-tag" data-status={generation.status}>{generation.status}</span>
           <details className="generation-detail">
             <summary>{t("delegation.details")}</summary>
             <ul>
-              <li>Created: <time>{formatTime(generation.createdAt)}</time></li>
-              {generation.completedAt && <li>Completed: <time>{formatTime(generation.completedAt)}</time></li>}
+              <li>{t("delegation.created")} <time>{formatTime(generation.createdAt)}</time></li>
+              {generation.completedAt && <li>{t("delegation.completed")} <time>{formatTime(generation.completedAt)}</time></li>}
               {generation.retrySelection?.length > 0 && (
-                <li>Retried items: {generation.retrySelection.join(", ")}</li>
+                <li>{t("delegation.retriedItems", { items: generation.retrySelection.join(", ") })}</li>
               )}
               {generation.reusedAttempts?.map(reference => (
                 <li key={reference.attemptId}>
-                  Reused {reference.itemId} · attempt {reference.generation}
+                  {t("delegation.reusedAttempt", { item: reference.itemId, generation: String(reference.generation) })}
                   {reference.resultDigest ? ` · ${reference.resultDigest.slice(0, 12)}…` : ""}
                 </li>
               ))}

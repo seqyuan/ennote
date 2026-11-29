@@ -25,7 +25,7 @@ export function GraphHeader({ definition, identity, saveState, publishing, publi
   const t = useT();
   return (
     <header className="graph-document-header">
-      <div><span>Graph</span><h2>{definition.name ?? definition.id}</h2><code>{definition.id}</code></div>
+      <div><span>{t("graph.header.graph")}</span><h2>{definition.name ?? definition.id}</h2><code>{definition.id}</code></div>
       <GraphIdentityRows identity={identity} />
       <div className="graph-document-actions">
         <div className={`graph-save-state is-${saveState}`} role="status">{saveState === "saving"

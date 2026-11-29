@@ -48,10 +48,10 @@ export function GraphSaveBanners({ saveError, conflict, saving, diskPreview, onR
           {saving && <small>{t("graph.save.inFlight")}</small>}
           {diskPreview && (
             <div className="graph-conflict-preview">
-              <span>On disk: {diskPreview.name}</span>
+              <span>{t("graph.save.onDisk", { name: diskPreview.name })}</span>
               <span>{diskPreview.changed.length === 0
-                ? "No Task differences."
-                : `Differing Tasks: ${diskPreview.changed.join(", ")}`}</span>
+                ? t("graph.save.noTaskDiff")
+                : t("graph.save.differingTasks", { tasks: diskPreview.changed.join(", ") })}</span>
             </div>
           )}
         </div>

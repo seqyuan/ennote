@@ -202,19 +202,19 @@ export function FileTreeMenu(props: {
           </>
         )}
         <button type="button" role="menuitem" onClick={run(props.onNewFile)}>
-          <FilePlus size={12} aria-hidden="true" /> New file
+          <FilePlus size={12} aria-hidden="true" /> {t("fileTree.newFile")}
         </button>
         <button type="button" role="menuitem" onClick={run(props.onNewFolder)}>
-          <FolderPlus size={12} aria-hidden="true" /> New folder
+          <FolderPlus size={12} aria-hidden="true" /> {t("fileTree.newFolder")}
         </button>
         <button type="button" role="menuitem" onClick={run(props.onRename)}>
-          <Pencil size={12} aria-hidden="true" /> Rename
+          <Pencil size={12} aria-hidden="true" /> {t("fileTree.rename")}
         </button>
         <button type="button" role="menuitem" onClick={run(props.onDelete)}>
-          <Trash2 size={12} aria-hidden="true" /> Delete
+          <Trash2 size={12} aria-hidden="true" /> {t("fileTree.delete")}
         </button>
         <button type="button" role="menuitem" onClick={() => void copyPath()}>
-          <Copy size={12} aria-hidden="true" /> Copy path
+          <Copy size={12} aria-hidden="true" /> {t("fileTree.copyPath")}
         </button>
       </div>
     </>

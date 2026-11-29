@@ -13,7 +13,7 @@ export function GraphTabs({ graphs, selected, onSelect, onAdd }: {
   const t = useT();
   return (
     <div className="graph-tabs-row">
-      <div className="graph-tabs" role="tablist" aria-label="Graphs">
+      <div className="graph-tabs" role="tablist" aria-label={t("graph.tabs.aria")}>
         {graphs.map((graph) => (
           <button
             key={graph.id}

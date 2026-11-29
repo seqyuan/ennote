@@ -94,9 +94,9 @@ export function PacksPanel({ setError }: { setError: (value: string | null) => v
   const apply = async () => {
     if (!plan || approvedPath !== path.trim()) return;
     const approved = await confirmAction({
-      title: `Install ${plan.pack.name} ${plan.pack.version}?`,
-      description: "This creates disabled draft objects on this Worker. Nothing runs until a revision is published and bound.",
-      confirmLabel: "Install",
+      title: t("settings.packs.installConfirm.title", { name: plan.pack.name, version: plan.pack.version }),
+      description: t("settings.packs.installConfirm.description"),
+      confirmLabel: t("settings.packs.installConfirm.confirm"),
     });
     if (!approved) return;
     await run(async () => {
@@ -113,15 +113,15 @@ export function PacksPanel({ setError }: { setError: (value: string | null) => v
   const uninstall = async (pack: PackStateSummary, force: boolean) => {
     const slug = packSlug(pack.pack.id);
     if (!slug) {
-      setError(`"${pack.pack.id}" is not a publisher/name pack id.`);
+      setError(t("settings.packs.error.badId", { id: pack.pack.id }));
       return;
     }
     const approved = await confirmAction({
-      title: force ? `Force-remove ${pack.pack.name}?` : `Remove ${pack.pack.name}?`,
+      title: force ? t("settings.packs.forceRemoveConfirm.title", { name: pack.pack.name }) : t("settings.packs.removeConfirm.title", { name: pack.pack.name }),
       description: force
-        ? "This also deletes objects that were edited locally or still referenced by another Graph."
-        : "Every object this pack installed is deleted. A locally edited Skill is kept, with a warning.",
-      confirmLabel: force ? "Force remove" : "Remove",
+        ? t("settings.packs.forceRemoveConfirm.description")
+        : t("settings.packs.removeConfirm.description"),
+      confirmLabel: force ? t("settings.packs.forceRemoveConfirm.confirm") : t("settings.packs.removeConfirm.confirm"),
       tone: "danger",
     });
     if (!approved) return;

@@ -488,4 +488,11 @@ export const zhCN: Record<string, string> = {
   "rightPanel.canvas.unpin": "取消固定 {name}",
   "rightPanel.canvas.pinnedAt": "固定于 {time}",
   "rightPanel.canvas.pinnedUndated": "已固定",
+  "common.cancel": "取消",
+  "common.confirm": "确认",
+  "conversation.speaker.host": "主理人",
+  "checkpoint.title": "上下文检查点",
+  "checkpoint.reclaimed": "回收 {count} tokens",
+  "offline.banner": "Worker 不可达 — Ennote 在恢复前为只读。",
+  "rightPanel.back": "返回对话",
 };

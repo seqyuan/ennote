@@ -363,10 +363,10 @@ export function McpCandidateSection({ mcp }: { mcp: ReturnType<typeof useMcpSett
           {diffView && diffView.slug === candidate.slug && (
             <div className={styles.diffCard}>
               <div className={styles.diffTitle}>
-                Read-only diff: bound version vs project file
+                {t("settings.mcp.diffCardTitle")}
                 {diffView.digestTo && (
                   <span className={styles.diffDigest}>
-                    new config {diffView.digestTo.slice(0, 8)}
+                    {t("settings.mcp.diffNewConfig", { digest: diffView.digestTo.slice(0, 8) })}
                   </span>
                 )}
               </div>
@@ -384,7 +384,7 @@ export function McpCandidateSection({ mcp }: { mcp: ReturnType<typeof useMcpSett
                 </div>
               ) : (
                 <div className={styles.diffUnchanged}>
-                  Connection fields are unchanged — the project file changed argv, env, headers, or timeout (config digest {diffView.digestTo ? diffView.digestTo.slice(0, 8) : "changed"}).
+                  {t("settings.mcp.diffUnchanged", { digest: diffView.digestTo ? diffView.digestTo.slice(0, 8) : t("settings.mcp.diffChanged") })}
                 </div>
               )}
             </div>
@@ -406,7 +406,7 @@ export function McpCandidateSection({ mcp }: { mcp: ReturnType<typeof useMcpSett
               <div className={styles.candidateActions}>
                 {bound ? (
                   <span className={styles.boundBadge}>
-                    Bound
+                    {t("settings.mcp.bound")}
                   </span>
                 ) : (
                   <button type="button" title={t("settings.mcp.archiveTitle")}

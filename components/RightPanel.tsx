@@ -227,7 +227,7 @@ export function RightPanel(props: {
     >
       <button type="button" className="right-panel-back-button" onClick={closePanel}>
         <ArrowLeft size={15} aria-hidden="true" />
-        Back to conversation
+        {t("rightPanel.back")}
       </button>
       <RightPanelLanes
         width={resize.width}

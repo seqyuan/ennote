@@ -124,9 +124,9 @@ export function NestedActivityPanel({ parentRunId, toolCallId }: { parentRunId: 
 
   const cancelGroup = useCallback(async (group: ActivityGroup) => {
     if (busy || !(await confirmAction({
-      title: "Cancel all active tasks in this delegation?",
-      description: "Running children will be cancelled; completed results are kept.",
-      confirmLabel: "Cancel tasks",
+      title: t("delegation.cancelConfirm.title"),
+      description: t("delegation.cancelConfirm.description"),
+      confirmLabel: t("delegation.cancelConfirm.confirm"),
       tone: "danger",
     }))) return;
     setBusy(`${group.id}:cancel`);
@@ -139,7 +139,7 @@ export function NestedActivityPanel({ parentRunId, toolCallId }: { parentRunId: 
     } finally {
       setBusy(null);
     }
-  }, [busy]);
+  }, [busy, t]);
 
   const decideApproval = useCallback(async (approvalID: string, decision: "approved" | "rejected") => {
     if (busy) return;
@@ -220,7 +220,7 @@ function GroupBlock({ group, inspection, busy, onRetry, onCancel, onDecide, onCo
       <span>{t("activity.inProgress")}</span>
       <button type="button" className="child-run-reject" disabled={busy !== null}
         onClick={() => onCancel(group)}>
-        <Ban size={13} aria-hidden="true" /> Cancel delegation
+        <Ban size={13} aria-hidden="true" /> {t("delegation.cancelDelegation")}
       </button>
     </div>}
     <div className="child-run-list" role="list">

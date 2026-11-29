@@ -53,8 +53,8 @@ function CheckpointSeparator({ node }: { node: Extract<ConversationNode, { kind:
   return <div className="checkpoint-separator" data-checkpoint-id={node.id}>
     <span className="checkpoint-line" />
     <details>
-      <summary><ArchiveRestore size={14} aria-hidden="true" /> Context checkpoint
-        {node.reclaimedTokens > 0 && <span>{node.reclaimedTokens.toLocaleString()} tokens reclaimed</span>}
+      <summary><ArchiveRestore size={14} aria-hidden="true" /> {t("checkpoint.title")}
+        {node.reclaimedTokens > 0 && <span>{t("checkpoint.reclaimed", { count: node.reclaimedTokens.toLocaleString() })}</span>}
       </summary>
       <div>{node.summary}</div>
       {/* A compaction Run has no concatenated prompt to show, so its instruction

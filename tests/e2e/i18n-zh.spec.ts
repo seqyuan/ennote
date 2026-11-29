@@ -18,14 +18,14 @@ import { selectProject, tryFulfillHarnessRoutes } from "./harness";
  */
 const KEPT = new Set([
   // Products and protocols.
-  "Skills", "Skill", "Graph", "Graphs", "Hero", "Heroes", "MCP", "Session",
+  "Skills", "Skill", "MCP", "Session",
   "Sessions", "Task", "Tasks", "Agent", "Worker", "Ennote", "Pack", "Packs",
   "Builder", "Claude", "Code", "Codex", "Cursor", "pi", "PubMed", "Tauri",
   // Field and format names that are also what the reader types.
   "Slug", "Handle", "ID", "JSON", "API", "URL", "tokens", "token", "Agent",
   // Values a mocked Worker returns rather than copy.
   "Provider", "global", "project", "user", "builtin", "local", "active", "English",
-  "Configured", "openai", "compatible", "gpt", "Main", "Host",
+  "Configured", "openai", "compatible", "gpt", "Main",
 ]);
 
 /**
@@ -175,7 +175,7 @@ test("a restored chat turn has no English left in the Chinese UI", async ({ page
   const message = (id: string, parent: string | undefined, role: "user" | "assistant", text: string) => ({
     id, sessionId: session.id, parentMessageId: parent, role, status: "complete",
     speakerKind: role === "user" ? "user" : "host",
-    speakerSnapshot: role === "user" ? { kind: "user", displayName: "你" } : { kind: "host", displayName: "Host" },
+    speakerSnapshot: role === "user" ? { kind: "user", displayName: "你" } : { kind: "host", displayName: "主理人" },
     addresseeKind: role === "user" ? "host" : undefined,
     visibility: "public",
     parts: [{ type: "text", text }],

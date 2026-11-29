@@ -83,11 +83,11 @@ export function AddTaskForm({ takenIds, defaultGoal, modelRef, onAdd, onCancel }
       </label>
       <label>
         <input type="radio" name="graph-add-task-hero" checked={mode === "global"} onChange={() => { setMode("global"); setError(null); }} />
-        Shared Hero
+        {t("graph.task.sharedHero")}
       </label>
       {mode === "global" && (
         <select value={heroID} onChange={(event) => { setHeroID(event.target.value); setError(null); }}>
-          <option value="">{heroes === null ? "Loading Heroes…" : "Choose a Hero"}</option>
+          <option value="">{heroes === null ? t("graph.task.loadingHeroes") : t("graph.task.chooseHero")}</option>
           {(heroes ?? []).map((hero) => <option key={hero.id} value={hero.id}>{hero.name} ({hero.id})</option>)}
         </select>
       )}

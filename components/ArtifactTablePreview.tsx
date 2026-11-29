@@ -36,11 +36,11 @@ export function ArtifactTablePreview({ sessionId, artifact }: { sessionId: strin
         {preview.sheets?.map(name => <option value={name} key={name}>{name}</option>)}
       </select>
     </label>}
-    <div className="artifact-table-scroll" tabIndex={0} aria-label={`Scrollable preview of ${artifact.name}`}>
+    <div className="artifact-table-scroll" tabIndex={0} aria-label={t("artifact.previewScrollAria", { name: artifact.name })}>
       <table>
-        <caption className="sr-only">Preview of {artifact.name}</caption>
+        <caption className="sr-only">{t("artifact.previewOf", { name: artifact.name })}</caption>
         <thead><tr>{preview.columns.map((column, index) =>
-          <th scope="col" title={column} key={`${column}-${index}`}>{column || `Column ${index + 1}`}</th>)}</tr></thead>
+          <th scope="col" title={column} key={`${column}-${index}`}>{column || t("artifact.column", { n: String(index + 1) })}</th>)}</tr></thead>
         <tbody>{preview.rows.map((row, rowIndex) => <tr key={rowIndex}>
           {preview.columns.map((_, columnIndex) => <td title={row[columnIndex] ?? ""} key={columnIndex}>
             {row[columnIndex] ?? ""}
@@ -49,7 +49,7 @@ export function ArtifactTablePreview({ sessionId, artifact }: { sessionId: strin
       </table>
     </div>
     {(preview.truncatedRows || preview.truncatedColumns) && <div className="artifact-preview-limit">
-      Preview limited to {preview.rowLimit} rows x {preview.columnLimit} columns
+      {t("artifact.previewLimit", { rows: String(preview.rowLimit), columns: String(preview.columnLimit) })}
     </div>}
   </div>;
 }

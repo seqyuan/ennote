@@ -37,4 +37,8 @@ export const workspaceEn: Record<string, string> = {
   "topbar.renameSession": "Rename session",
   "sidebar.workspaceAria": "Workspace",
   "graph.task.advanced": "Advanced",
+  "fileViewer.unsupported": "Preview is not available for {mime}.",
+  "fileTree.rename": "Rename",
+  "fileTree.delete": "Delete",
+  "fileTree.copyPath": "Copy path",
 };

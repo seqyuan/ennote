@@ -175,7 +175,7 @@ export function LocalHeroPanel({ graphId, heroId, models, onError, onSaved }: {
   };
 
   if (!detail || !document.current) {
-    return <div className="graph-local-hero"><span><Loader2 className="spin" size={13} /> Waiting for Hero {heroId}…</span></div>;
+    return <div className="graph-local-hero"><span><Loader2 className="spin" size={13} /> {t("graph.localHero.waiting", { id: heroId })}</span></div>;
   }
 
   const current = document.current;
@@ -186,19 +186,19 @@ export function LocalHeroPanel({ graphId, heroId, models, onError, onSaved }: {
         <code>{heroId}</code>
         {saving ? <small>{t("graph.header.saving")}…</small> : dirty ? <small>{t("graph.localHero.unsaved")}</small> : <small>{t("graph.localHero.saved")}</small>}
       </header>
-      <label>Model
+      <label>{t("graph.localHero.model")}
         <select value={current.model.ref} onChange={(event) => update((doc) => ({ ...doc, model: { ...doc.model, ref: event.target.value } }))}>
           {models.map((option) => <option key={option.ref} value={option.ref}>{option.label}</option>)}
         </select>
       </label>
-      <label>Prompt
+      <label>{t("graph.localHero.prompt")}
         <textarea value={current.prompt} onChange={(event) => update((doc) => ({ ...doc, prompt: event.target.value }))} />
       </label>
-      <label>Allowed tools
+      <label>{t("graph.localHero.allowedTools")}
         <input value={current.allowedTools.join(", ")}
           onChange={(event) => update((doc) => ({ ...doc, allowedTools: parseToolList(event.target.value) }))} />
       </label>
-      <label>Authority
+      <label>{t("graph.localHero.authority")}
         <select value={current.authority}
           onChange={(event) => update((doc) => ({ ...doc, authority: event.target.value as PortableHeroDocument["authority"] }))}>
           <option value="read_only">read_only</option>

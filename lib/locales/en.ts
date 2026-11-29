@@ -492,4 +492,11 @@ export const en: Record<string, string> = {
   "rightPanel.canvas.unpin": "Unpin {name}",
   "rightPanel.canvas.pinnedAt": "Pinned {time}",
   "rightPanel.canvas.pinnedUndated": "Pinned",
+  "common.cancel": "Cancel",
+  "common.confirm": "Confirm",
+  "conversation.speaker.host": "Host",
+  "checkpoint.title": "Context checkpoint",
+  "checkpoint.reclaimed": "{count} tokens reclaimed",
+  "offline.banner": "Worker unreachable — Ennote is read-only until it returns.",
+  "rightPanel.back": "Back to conversation",
 };

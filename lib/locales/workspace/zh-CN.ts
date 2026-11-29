@@ -36,4 +36,8 @@ export const workspaceZhCN: Record<string, string> = {
   "topbar.renameSession": "重命名会话",
   "sidebar.workspaceAria": "工作区",
   "graph.task.advanced": "高级",
+  "fileViewer.unsupported": "无法预览 {mime}。",
+  "fileTree.rename": "重命名",
+  "fileTree.delete": "删除",
+  "fileTree.copyPath": "复制路径",
 };

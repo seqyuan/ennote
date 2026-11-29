@@ -63,6 +63,12 @@ export function ToolCallView({ activity, sessionId }: { activity: ToolActivity; 
     ? boundedToolOutput(JSON.stringify(redactToolArguments(activity.arguments), null, 2), 2200)
     : activity.argumentsFragment ? t("conversation.tool.incompleteArguments") : t("conversation.tool.noArguments");
   const output = activity.result ? boundedToolOutput(activity.result.content) : "";
+  // An empty result is a state, not a string: the live stream and durable
+  // history both leave content empty until the call produces output, so the
+  // copy is derived here instead of being baked into the message text.
+  const emptyOutput = activity.state === "completed"
+    ? t("conversation.tool.noOutput")
+    : stateLabel(activity.state, t);
 
   return <div className="tool-activity-entry">
     <details className="tool-activity" data-risk={activity.riskClass} data-state={activity.state}
@@ -86,7 +92,7 @@ export function ToolCallView({ activity, sessionId }: { activity: ToolActivity; 
         </details>}
       {activity.result && <details className="tool-detail-disclosure" open={activity.state !== "completed" || undefined}>
         <summary>{activity.result.isError ? t("conversation.tool.errorOutput") : t("conversation.tool.result")}</summary>
-        <pre>{output || t("conversation.tool.noOutput")}</pre>
+        <pre>{output || emptyOutput}</pre>
       </details>}
       </div>
     </details>

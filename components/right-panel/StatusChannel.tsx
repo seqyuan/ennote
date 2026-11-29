@@ -63,10 +63,10 @@ export function RightPanelSummary({ selectedSession, sessionTitle, activeRun, st
     <div className="right-panel-summary">
       {selectedSession ? (
         <>
-          <div>Session: {sessionTitle}</div>
-          <div>Active run: {activeRun || "none"}</div>
-          <div>Status: {status ? runStatusText(status, t) : "idle"}</div>
-          <div>Permission: {permissionMode}</div>
+          <div>{t("status.session", { title: sessionTitle })}</div>
+          <div>{t("status.activeRun", { run: activeRun || t("status.none") })}</div>
+          <div>{t("status.status", { status: status ? runStatusText(status, t) : t("status.idle") })}</div>
+          <div>{t("status.permission", { mode: permissionMode })}</div>
         </>
       ) : (
         <div>{t("status.noSession")}</div>

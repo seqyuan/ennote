@@ -76,9 +76,9 @@ export function PoliciesSettings({ policies, refresh, setError }: {
 
   async function deactivate(policy: PolicyProfile) {
     if (!(await confirmAction({
-      title: `Deactivate policy “${policy.name}” v${policy.version}?`,
-      description: "Existing Runs keep their frozen policy. New Runs will no longer select it as the default.",
-      confirmLabel: "Deactivate",
+      title: t("settings.policies.deactivateConfirm.title", { name: policy.name, version: String(policy.version) }),
+      description: t("settings.policies.deactivateConfirm.description"),
+      confirmLabel: t("settings.policies.deactivateConfirm.confirm"),
       tone: "danger",
     }))) return;
     markSaving();
