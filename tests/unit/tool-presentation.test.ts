@@ -7,6 +7,9 @@ import {
   redactToolArguments,
   summarizeToolCall,
 } from "../../lib/tool-presentation";
+import { translate } from "../../lib/messages";
+
+const t = (key: string, params?: Record<string, string | number>) => translate("en", key, params);
 
 describe("tool presentation", () => {
   it("classifies known tools and treats unknown tools as sensitive", () => {
@@ -32,10 +35,10 @@ describe("tool presentation", () => {
   });
 
   it("creates concise summaries for file and shell tools", () => {
-    expect(summarizeToolCall("read", { path: "/workspace/data.csv", offset: 20, limit: 40 })).toMatchObject({
+    expect(summarizeToolCall("read", { path: "/workspace/data.csv", offset: 20, limit: 40 }, t)).toMatchObject({
       label: "Read file", target: "/workspace/data.csv", detail: "lines 20-59",
     });
-    expect(summarizeToolCall("bash", { command: "npm test -- tests/unit/tool-presentation.test.ts" })).toMatchObject({
+    expect(summarizeToolCall("bash", { command: "npm test -- tests/unit/tool-presentation.test.ts" }, t)).toMatchObject({
       label: "Run command", target: "npm test -- tests/unit/tool-presentation.test.ts",
     });
   });
@@ -44,7 +47,7 @@ describe("tool presentation", () => {
     expect(summarizeToolCall("delegate_tasks", { tasks: [
       { role: "explorer", goal: "Inspect files" },
       { role: "reviewer", goal: "Review findings" },
-    ] })).toEqual({
+    ] }, t)).toEqual({
       label: "Delegate tasks", target: "2 tasks", detail: "@explorer, @reviewer",
     });
   });
@@ -53,7 +56,7 @@ describe("tool presentation", () => {
     expect(summarizeToolCall("delegate_heroes", { delegations: [
       { heroHandle: "explorer", assignment: "Inspect files" },
       { heroHandle: "reviewer", assignment: "Review findings" },
-    ] })).toEqual({
+    ] }, t)).toEqual({
       label: "Delegate tasks", target: "2 tasks", detail: "@explorer, @reviewer",
     });
   });
@@ -64,11 +67,11 @@ describe("tool presentation", () => {
         { content: "inspect data", status: "completed" },
         { content: "write report", status: "in_progress" },
       ],
-    })).toMatchObject({
+    }, t)).toMatchObject({
       label: "Update task list",
       target: "1/2 completed",
     });
-    expect(summarizeToolCall("todo", { todos: [] })).toMatchObject({
+    expect(summarizeToolCall("todo", { todos: [] }, t)).toMatchObject({
       label: "Update task list",
       target: "0/0 completed",
     });
@@ -78,7 +81,7 @@ describe("tool presentation", () => {
         { content: "b", status: "completed" },
         { content: "c", status: "completed" },
       ],
-    })).toMatchObject({
+    }, t)).toMatchObject({
       label: "Update task list",
       target: "3/3 completed",
     });
@@ -89,12 +92,12 @@ describe("tool presentation", () => {
     expect(classifyDisplayRisk("ask_user")).toBe("read_only");
     expect(summarizeToolCall("ask_user", {
       questions: [{ id: "scope", prompt: "Which samples?" }, { id: "depth", prompt: "How deep?" }],
-    })).toEqual({ label: "Ask user", target: "2 questions" });
-    expect(summarizeToolCall("ask_user", {})).toEqual({ label: "Ask user", target: "0 questions" });
+    }, t)).toEqual({ label: "Ask user", target: "2 questions" });
+    expect(summarizeToolCall("ask_user", {}, t)).toEqual({ label: "Ask user", target: "0 questions" });
   });
 
   it("bounds long output and uses risk and state for default disclosure", () => {
-    expect(boundedToolOutput("x".repeat(50), 20)).toBe("xxxxxxxxxxxxxxxxxxxx\n[30 characters omitted]");
+    expect(boundedToolOutput("x".repeat(50), 20, t)).toBe("xxxxxxxxxxxxxxxxxxxx\n[30 characters omitted]");
     expect(defaultToolExpanded("read_only", "completed")).toBe(false);
     expect(defaultToolExpanded("local_write", "completed")).toBe(true);
     expect(defaultToolExpanded("read_only", "failed")).toBe(true);
@@ -104,18 +107,18 @@ describe("tool presentation", () => {
 
 describe("MCP tool presentation", () => {
   it("splits {server}__{tool} into server and remote label", () => {
-    expect(summarizeToolCall("pubmed__search_articles", { query: "cancer" })).toMatchObject({
+    expect(summarizeToolCall("pubmed__search_articles", { query: "cancer" }, t)).toMatchObject({
       label: "search_articles",
       target: "MCP · pubmed",
     });
-    expect(summarizeToolCall("geo__geocode", {})).toMatchObject({
+    expect(summarizeToolCall("geo__geocode", {}, t)).toMatchObject({
       label: "geocode",
       target: "MCP · geo",
     });
   });
 
   it("falls back for non-MCP unknown tools", () => {
-    expect(summarizeToolCall("something_new", {})).toMatchObject({
+    expect(summarizeToolCall("something_new", {}, t)).toMatchObject({
       label: "something_new",
     });
   });

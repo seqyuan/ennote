@@ -1,5 +1,6 @@
 "use client";
 
+import { RISK_KEYS } from "@/lib/approval";
 import { useMemo } from "react";
 import {
   CircleAlert, CircleCheck, CircleHelp, Clock3, FilePenLine, FileText, FolderOpen, Globe2,
@@ -13,15 +14,6 @@ import type { ToolActivity } from "@/lib/chat-messages";
 import {
   boundedToolOutput, defaultToolExpanded, redactToolArguments, summarizeToolCall,
 } from "@/lib/tool-presentation";
-
-const RISK_KEYS: Record<string, string> = {
-  read_only: "conversation.tool.risk.readOnly",
-  local_write: "conversation.tool.risk.localWrite",
-  shell: "conversation.tool.risk.shell",
-  external: "conversation.tool.risk.external",
-  delegation: "conversation.tool.risk.delegation",
-  sensitive: "conversation.tool.risk.sensitive",
-};
 
 function isDelegationTool(name: string): boolean {
   return name === "delegate_tasks" || name === "delegate_heroes";
@@ -58,11 +50,11 @@ function DelegationTaskList({ arguments: rawArguments }: { arguments?: unknown }
 
 export function ToolCallView({ activity, sessionId }: { activity: ToolActivity; sessionId: string }) {
   const t = useT();
-  const summary = summarizeToolCall(activity.toolName, activity.arguments);
+  const summary = summarizeToolCall(activity.toolName, activity.arguments, t);
   const argumentsText = activity.arguments
-    ? boundedToolOutput(JSON.stringify(redactToolArguments(activity.arguments), null, 2), 2200)
+    ? boundedToolOutput(JSON.stringify(redactToolArguments(activity.arguments), null, 2), 2200, t)
     : activity.argumentsFragment ? t("conversation.tool.incompleteArguments") : t("conversation.tool.noArguments");
-  const output = activity.result ? boundedToolOutput(activity.result.content) : "";
+  const output = activity.result ? boundedToolOutput(activity.result.content, 4000, t) : "";
   // An empty result is a state, not a string: the live stream and durable
   // history both leave content empty until the call produces output, so the
   // copy is derived here instead of being baked into the message text.

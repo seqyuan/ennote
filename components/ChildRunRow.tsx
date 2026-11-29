@@ -56,7 +56,7 @@ export function ChildRunRow({ child, reused = false, activity, onRetry, onContin
     </span>
     {result && <details className="child-run-result">
       <summary>{child.result ? "Result" : "Failure"}</summary>
-      <div>{boundedToolOutput(result, 1200)}</div>
+      <div>{boundedToolOutput(result, 1200, t)}</div>
     </details>}
   </div>;
 }

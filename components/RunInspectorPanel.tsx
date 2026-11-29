@@ -10,6 +10,7 @@
  * preloaded Skill can change at any time, but what *this* Run saw cannot.
  */
 
+import { RISK_KEYS } from "@/lib/approval";
 import { useState } from "react";
 import { ChevronDown, ChevronRight, FileClock } from "lucide-react";
 import { useT } from "@/components/LocaleProvider";
@@ -199,7 +200,7 @@ function MCPServerRow({ server, t }: { server: RunMCPServerSnapshot; t: Translat
     {(server.tools ?? []).length > 0 && <div className={styles.toolList}>
       {(server.tools ?? []).map((tool) => <div key={tool.exposedName} className={styles.toolRow}>
         <span className={`${styles.digest} ${styles.toolName}`} title={tool.exposedName}>{tool.exposedName}</span>
-        <span className={styles.toolRisk}>{tool.riskClass}</span>
+        <span className={styles.toolRisk}>{t(RISK_KEYS[tool.riskClass] ?? "conversation.tool.risk.sensitive")}</span>
       </div>)}
     </div>}
   </div>;

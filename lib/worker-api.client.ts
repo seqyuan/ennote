@@ -1,3 +1,6 @@
+import { readLocale } from "./locale";
+import { translate } from "./messages";
+
 export const WORKER_GENERATION_CHANGED_EVENT = "ennote:worker-generation-changed";
 
 interface APIEnvelope<T = unknown> {
@@ -17,14 +20,14 @@ const retiredWorkerInstances = new Set<string>();
 
 export class WorkerGenerationChangedError extends Error {
   constructor() {
-    super("Worker restarted; discarding data from the previous connection");
+    super(translate(readLocale(), "worker.error.generationChanged"));
     this.name = "WorkerGenerationChangedError";
   }
 }
 
 export class WorkerUnreachableError extends Error {
   constructor() {
-    super("The Worker is unreachable. Ennote is read-only until it returns.");
+    super(translate(readLocale(), "worker.error.unreachable"));
     this.name = "WorkerUnreachableError";
   }
 }
@@ -294,7 +297,7 @@ export async function apiEventStream<T>(
     throw new Error(await responseErrorMessage(response));
   }
   const reader = response.body?.getReader();
-  if (!reader) throw new Error("Worker event stream has no response body");
+  if (!reader) throw new Error(translate(readLocale(), "worker.error.noEventBody"));
 
   const decoder = new TextDecoder();
   let buffer = "";

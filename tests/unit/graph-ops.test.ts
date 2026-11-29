@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { applyOps, diffTaskIDs, mergeQueuedOp, opToBody, removalNotice, sameTarget, type QueuedOp } from "@/lib/graph-ops";
 import type { FlowDefinition, FlowTask } from "@/components/graphs/types";
+import { translate } from "../../lib/messages";
+
+const t = (key: string, params?: Record<string, string | number>) => translate("en", key, params);
 
 function definition(tasks: Record<string, FlowTask> = {}): FlowDefinition {
   return {
@@ -175,7 +178,7 @@ describe("mergeQueuedOp", () => {
 
 describe("removalNotice", () => {
   it("says published versions are unaffected when nothing depends on the task", () => {
-    expect(removalNotice(definition({ producer }), "producer"))
+    expect(removalNotice(definition({ producer }), "producer", t))
       .toContain("Published versions are unaffected.");
   });
 
@@ -183,7 +186,7 @@ describe("removalNotice", () => {
     const notice = removalNotice(definition({
       producer,
       reviewer: { hero: "global/reviewer", depends: ["producer"] },
-    }), "producer");
+    }), "producer", t);
     expect(notice).toContain("“reviewer”");
     expect(notice).toContain("removes it from the dependencies");
   });
@@ -191,7 +194,7 @@ describe("removalNotice", () => {
   it("summarises a long dependant list instead of listing every id", () => {
     const tasks: Record<string, FlowTask> = { producer };
     for (const id of ["a1", "a2", "a3", "a4", "a5"]) tasks[id] = { hero: "global/x", depends: ["producer"] };
-    expect(removalNotice(definition(tasks), "producer")).toContain("and 2 more");
+    expect(removalNotice(definition(tasks), "producer", t)).toContain("and 2 more");
   });
 });
 

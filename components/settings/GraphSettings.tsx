@@ -347,7 +347,7 @@ export function GraphSettings({ setError }: { setError: (value: string | null) =
   const removeTask = async (id: string) => {
     if (!(await confirmAction({
       title: t("graph.task.removeConfirm.title", { id }),
-      description: removalNotice(draft, id),
+      description: removalNotice(draft, id, t),
       confirmLabel: t("graph.task.removeConfirm.confirm"),
       tone: "danger",
     }))) return;

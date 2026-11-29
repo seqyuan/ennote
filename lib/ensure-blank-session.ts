@@ -1,6 +1,8 @@
 import type { Session } from "@/components/settings/types";
 import { isBlankSession } from "@/lib/session-blank";
 import { apiFetch } from "@/lib/worker-api.client";
+import { readLocale } from "@/lib/locale";
+import { translate } from "@/lib/messages";
 
 export const SELECTED_PROJECT_KEY = "ennote-selected-project";
 export const SELECTED_SESSION_KEY = "ennote-selected-session";
@@ -51,8 +53,8 @@ export async function reuseOrCreateBlankSession(projectId: string, known: Sessio
   if (existing) return existing;
   const created = await apiFetch<Session>(`/v1/projects/${encodeURIComponent(projectId)}/sessions`, {
     method: "POST",
-    body: JSON.stringify({ title: "New Chat" }),
+    body: JSON.stringify({ title: translate(readLocale(), "sidebar.newChat") }),
   });
-  if (!created?.id) throw new Error("Failed to create session");
+  if (!created?.id) throw new Error(translate(readLocale(), "session.error.create"));
   return created;
 }

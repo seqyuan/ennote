@@ -3,16 +3,7 @@
 import { Users } from "lucide-react";
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { useT } from "@/components/LocaleProvider";
-import type { ApprovalDecision, ApprovalItem, ToolApprovalRequest } from "@/lib/approval";
-
-const RISK_KEYS: Record<string, string> = {
-  read_only: "conversation.tool.risk.readOnly",
-  local_write: "conversation.tool.risk.localWrite",
-  shell: "conversation.tool.risk.shell",
-  external: "conversation.tool.risk.external",
-  delegation: "conversation.tool.risk.delegation",
-  sensitive: "conversation.tool.risk.sensitive",
-};
+import { RISK_KEYS, type ApprovalDecision, type ApprovalItem, type ToolApprovalRequest } from "@/lib/approval";
 
 interface ApprovalPanelProps {
   approval: ToolApprovalRequest;

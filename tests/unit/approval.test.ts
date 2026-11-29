@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { approvalRiskLabel, isPendingApproval, isPendingQuestion, type ToolApprovalRequest } from "../../lib/approval";
+import { isPendingApproval, isPendingQuestion, type ToolApprovalRequest } from "../../lib/approval";
 
 const approval: ToolApprovalRequest = {
   id: "approval", runId: "run", sessionId: "session", iteration: 1, batchDigest: "digest",
@@ -25,8 +25,4 @@ describe("Interactive Approval helpers", () => {
     expect(isPendingQuestion(approval)).toBe(false);
   });
 
-  it("uses stable human-readable risk labels", () => {
-    expect(approvalRiskLabel("local_write")).toBe("Local write");
-    expect(approvalRiskLabel("shell")).toBe("Shell");
-  });
 });

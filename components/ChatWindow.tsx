@@ -187,7 +187,7 @@ export function ChatWindow({
           </button>
         </div>}
         {history.loading && <div className="history-state">{t("conversation.chat.loading")}</div>}
-        {history.error && <div className="history-state history-state-error">{t("conversation.chat.historyUnavailable", { message: history.error })}</div>}
+        {history.error && <div className="history-state history-state-error">{t("conversation.chat.historyUnavailable", { message: history.error === "history-out-of-order" ? t("conversation.chat.historyOutOfOrder") : history.error })}</div>}
         {!history.loading && history.messages.length === 0 && !history.error && !run.pendingApproval && <div className="history-empty">
           <strong>{t("conversation.chat.newConversation")}</strong><span>{t("conversation.chat.startHint")}</span>
         </div>}

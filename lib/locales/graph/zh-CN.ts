@@ -66,4 +66,8 @@ export const graphZhCN: Record<string, string> = {
   "graph.save.noTaskDiff": "Task 无差异。",
   "graph.save.differingTasks": "有差异的 Task：{tasks}",
   "graph.tabs.aria": "图谱",
+  "graph.task.removeNotice.simple": "此操作将从图谱草稿中移除该任务，已发布版本不受影响。",
+  "graph.task.removeNotice.dependents": "移除“{task}”会同时将其从 {dependents} 的依赖中删除，已发布版本不受影响。",
+  "graph.task.removeNotice.more": " 等 {count} 个",
+  "graph.task.removeNotice.listSeparator": "、",
 };

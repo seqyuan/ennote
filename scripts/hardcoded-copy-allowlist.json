@@ -1,8 +1,1 @@
-{
-  "lib/tool-presentation.ts": 24,
-  "lib/worker-api.client.ts": 3,
-  "lib/approval.ts": 2,
-  "lib/ensure-blank-session.ts": 2,
-  "lib/graph-ops.ts": 1,
-  "lib/session-store.ts": 1
-}
+{}

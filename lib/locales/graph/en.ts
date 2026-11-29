@@ -66,4 +66,8 @@ export const graphEn: Record<string, string> = {
   "graph.save.noTaskDiff": "No Task differences.",
   "graph.save.differingTasks": "Differing Tasks: {tasks}",
   "graph.tabs.aria": "Graphs",
+  "graph.task.removeNotice.simple": "This removes the task from the graph draft. Published versions are unaffected.",
+  "graph.task.removeNotice.dependents": "Removing “{task}” also removes it from the dependencies of {dependents}. Published versions are unaffected.",
+  "graph.task.removeNotice.more": " and {count} more",
+  "graph.task.removeNotice.listSeparator": ", ",
 };

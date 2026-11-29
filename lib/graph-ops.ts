@@ -8,6 +8,7 @@
 // editor from getting stuck "dirty" when the Worker normalises a value (it
 // trims names, canonicalises task types), which a diff-based editor cannot
 // resolve.
+import type { Translator } from "./messages";
 import type { FlowDefinition, FlowTask } from "@/components/graphs/types";
 
 /**
@@ -172,14 +173,14 @@ export function diffTaskIDs(mine: FlowDefinition | null, disk: FlowDefinition | 
  * those edges on the same mutation and the reader should not discover it after the
  * fact. Kept pure so the phrasing is testable without mounting the dialog.
  */
-export function removalNotice(definition: FlowDefinition | null, taskID: string): string {
+export function removalNotice(definition: FlowDefinition | null, taskID: string, t: Translator): string {
   const downstream = Object.entries(definition?.tasks ?? {})
     .filter(([, task]) => (task.depends ?? []).includes(taskID))
     .map(([id]) => id);
   if (downstream.length === 0) {
-    return "This removes the task from the graph draft. Published versions are unaffected.";
+    return t("graph.task.removeNotice.simple");
   }
-  const listed = downstream.slice(0, 3).map((id) => `“${id}”`).join(", ")
-    + (downstream.length > 3 ? ` and ${downstream.length - 3} more` : "");
-  return `Removing “${taskID}” also removes it from the dependencies of ${listed}. Published versions are unaffected.`;
+  const listed = downstream.slice(0, 3).map((id) => `“${id}”`).join(t("graph.task.removeNotice.listSeparator"))
+    + (downstream.length > 3 ? t("graph.task.removeNotice.more", { count: downstream.length - 3 }) : "");
+  return t("graph.task.removeNotice.dependents", { task: taskID, dependents: listed });
 }

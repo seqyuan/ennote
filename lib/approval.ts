@@ -14,18 +14,14 @@ export type ApprovalDecision = "approved" | "rejected";
 export type QuestionSpec = components["schemas"]["QuestionSpec"];
 export type QuestionAnswer = components["schemas"]["QuestionAnswer"];
 
-const riskLabels: Record<ApprovalItem["riskClass"], string> = {
-  read_only: "Read only",
-  local_write: "Local write",
-  shell: "Shell",
-  external: "External",
-  delegation: "Delegation",
-  sensitive: "Sensitive",
+export const RISK_KEYS: Record<string, string> = {
+  read_only: "conversation.tool.risk.readOnly",
+  local_write: "conversation.tool.risk.localWrite",
+  shell: "conversation.tool.risk.shell",
+  external: "conversation.tool.risk.external",
+  delegation: "conversation.tool.risk.delegation",
+  sensitive: "conversation.tool.risk.sensitive",
 };
-
-export function approvalRiskLabel(risk: ApprovalItem["riskClass"]): string {
-  return riskLabels[risk] ?? "Sensitive";
-}
 
 export function isPendingApproval(value: ToolApprovalRequest | null | undefined): value is ToolApprovalRequest {
   return Boolean(value && value.status === "pending" && value.kind !== "question" && value.items.length > 0);

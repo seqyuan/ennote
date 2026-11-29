@@ -180,7 +180,7 @@ export class SessionStore {
       if (olderTail > 0 && currentHead > 0 && olderTail + 1 !== currentHead) {
         // Consecutive assertion (design §3.2.6): a gap means the window is out
         // of order; fail-soft rather than rendering a torn timeline.
-        this.error = "History window is out of order; re-open the session to re-sync.";
+        this.error = "history-out-of-order"; // sentinel: ChatWindow maps it to a locale key
         return false;
       }
       this.canonical = prependCanonicalMessages(current, older);

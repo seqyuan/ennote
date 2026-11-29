@@ -1,3 +1,5 @@
+import type { Translator } from "./messages";
+
 export type DisplayRiskClass = "read_only" | "local_write" | "shell" | "external" | "delegation" | "sensitive";
 export type ToolActivityState = "pending" | "running" | "completed" | "failed" | "rejected" | "interrupted";
 
@@ -33,46 +35,46 @@ export function redactToolArguments(value: unknown, depth = 0): unknown {
   ]));
 }
 
-export function summarizeToolCall(toolName: string, rawArguments: unknown): ToolSummary {
+export function summarizeToolCall(toolName: string, rawArguments: unknown, t: Translator): ToolSummary {
   const args = objectArguments(redactToolArguments(rawArguments));
   const path = stringValue(args.path ?? args.filePath ?? args.directory ?? args.cwd);
   switch (toolName.toLowerCase()) {
     case "read": {
       const offset = numberValue(args.offset);
       const limit = numberValue(args.limit);
-      const detail = offset !== undefined && limit !== undefined ? `lines ${offset}-${offset + limit - 1}` : undefined;
-      return { label: "Read file", target: path || "Workspace file", detail };
+      const detail = offset !== undefined && limit !== undefined ? t("conversation.tool.lineRange", { from: offset, to: offset + limit - 1 }) : undefined;
+      return { label: t("conversation.tool.readFile"), target: path || t("conversation.tool.workspaceFile"), detail };
     }
     case "ls":
     case "list":
-      return { label: "List directory", target: path || "Workspace" };
+      return { label: t("conversation.tool.listDirectory"), target: path || t("conversation.tool.workspace") };
     case "grep":
     case "search":
-      return { label: "Search text", target: stringValue(args.query ?? args.pattern) || "Search", detail: path || undefined };
+      return { label: t("conversation.tool.searchText"), target: stringValue(args.query ?? args.pattern) || t("conversation.tool.search"), detail: path || undefined };
     case "find":
-      return { label: "Find files", target: stringValue(args.pattern ?? args.name) || "Files", detail: path || undefined };
+      return { label: t("conversation.tool.findFiles"), target: stringValue(args.pattern ?? args.name) || t("conversation.tool.files"), detail: path || undefined };
     case "write":
-      return { label: "Write file", target: path || "Workspace file", detail: contentSize(args.content) };
+      return { label: t("conversation.tool.writeFile"), target: path || t("conversation.tool.workspaceFile"), detail: contentSize(args.content, t) };
     case "edit":
-      return { label: "Edit file", target: path || "Workspace file", detail: contentSize(args.newText ?? args.replacement) };
+      return { label: t("conversation.tool.editFile"), target: path || t("conversation.tool.workspaceFile"), detail: contentSize(args.newText ?? args.replacement, t) };
     case "publish_artifact":
-      return { label: "Publish artifact", target: stringValue(args.name) || path || "Workspace file" };
+      return { label: t("conversation.tool.publishArtifact"), target: stringValue(args.name) || path || t("conversation.tool.workspaceFile") };
     case "bash":
     case "exec":
-      return { label: "Run command", target: oneLine(stringValue(args.command ?? args.cmd) || "Shell command", 180), detail: path || undefined };
+      return { label: t("conversation.tool.runCommand"), target: oneLine(stringValue(args.command ?? args.cmd) || t("conversation.tool.shellCommand"), 180), detail: path || undefined };
     case "web_fetch":
-      return { label: "Fetch external page", target: oneLine(stringValue(args.url) || "External URL", 180) };
+      return { label: t("conversation.tool.fetchExternalPage"), target: oneLine(stringValue(args.url) || t("conversation.tool.externalUrl"), 180) };
     case "http":
     case "http_request":
     case "fetch":
-      return { label: "External request", target: oneLine(stringValue(args.url) || "External service", 180) };
+      return { label: t("conversation.tool.externalRequest"), target: oneLine(stringValue(args.url) || t("conversation.tool.externalService"), 180) };
     case "search_compacted_history":
-      return { label: "Search compacted history", target: oneLine(stringValue(args.query) || "Session history", 180) };
+      return { label: t("conversation.tool.searchCompactedHistory"), target: oneLine(stringValue(args.query) || t("conversation.tool.sessionHistory"), 180) };
     case "ask_user": {
       const questions = Array.isArray(args.questions) ? args.questions : [];
       return {
-        label: "Ask user",
-        target: questions.length === 1 ? "1 question" : `${questions.length} questions`,
+        label: t("conversation.tool.askUser"),
+        target: t(questions.length === 1 ? "conversation.tool.questionCountOne" : "conversation.tool.questionCountOther", { count: questions.length }),
       };
     }
     case "delegate_tasks":
@@ -83,15 +85,15 @@ export function summarizeToolCall(toolName: string, rawArguments: unknown): Tool
       const heroes = tasks.map(item => objectArguments(item))
         .map(item => stringValue(item.role ?? item.heroHandle)).filter(Boolean);
       return {
-        label: "Delegate tasks",
-        target: tasks.length === 1 ? "1 task" : `${tasks.length} tasks`,
+        label: t("conversation.tool.delegateTasks"),
+        target: t(tasks.length === 1 ? "conversation.tool.taskCountOne" : "conversation.tool.taskCountOther", { count: tasks.length }),
         detail: heroes.length ? heroes.map(handle => `@${handle}`).join(", ") : undefined,
       };
     }
     case "todo": {
       const todos = Array.isArray(rawArguments && typeof rawArguments === "object" && "todos" in (rawArguments as Record<string, unknown>) ? (rawArguments as { todos: unknown[] }).todos : undefined) ? (rawArguments as { todos: unknown[] }).todos : [];
       const completed = todos.filter((item: unknown) => item && typeof item === "object" && (item as Record<string, unknown>).status === "completed").length;
-      return { label: "Update task list", target: `${completed}/${todos.length} completed` };
+      return { label: t("conversation.tool.updateTaskList"), target: t("conversation.tool.todoProgress", { completed, total: todos.length }) };
     }
     default: {
       // MCP tools expose as {server}__{remoteTool}. Split so the timeline
@@ -102,14 +104,14 @@ export function summarizeToolCall(toolName: string, rawArguments: unknown): Tool
         const remote = toolName.slice(separator + 2);
         return { label: remote || toolName, target: `MCP · ${server}` };
       }
-      return { label: toolName || "Unknown tool", target: "Sensitive tool call" };
+      return { label: toolName || t("conversation.tool.unknownTool"), target: t("conversation.tool.sensitiveToolCall") };
     }
   }
 }
 
-export function boundedToolOutput(value: string, limit = 4000): string {
+export function boundedToolOutput(value: string, limit: number, t: Translator): string {
   if (value.length <= limit) return value;
-  return `${value.slice(0, limit)}\n[${value.length - limit} characters omitted]`;
+  return `${value.slice(0, limit)}\n${t("conversation.tool.omittedCharacters", { count: value.length - limit })}`;
 }
 
 export function defaultToolExpanded(risk: DisplayRiskClass, state: ToolActivityState): boolean {
@@ -129,8 +131,8 @@ function numberValue(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
-function contentSize(value: unknown): string | undefined {
-  return typeof value === "string" ? `${value.length.toLocaleString()} characters` : undefined;
+function contentSize(value: unknown, t: Translator): string | undefined {
+  return typeof value === "string" ? t("conversation.tool.characterCount", { count: value.length.toLocaleString() }) : undefined;
 }
 
 function oneLine(value: string, limit: number): string {
