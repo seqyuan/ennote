@@ -797,6 +797,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{projectID}/workspace/trust": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectID: components["parameters"]["ProjectID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Re-approve the workspace config, pinning its current content
+         * @description Grants (or re-grants) trust for the project workspace and pins the
+         *     current `.ennote/config.json` content as the approved config digest.
+         *     Runs fail closed when the config drifts from this digest; this is the
+         *     action that re-authorizes it, including for legacy trust records that
+         *     predate config pinning. The answer echoes the pinned digest so the
+         *     operator can verify what was approved.
+         */
+        post: operations["trustProjectWorkspace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{projectID}/files": {
         parameters: {
             query?: never;
@@ -2946,6 +2973,14 @@ export interface components {
             pathFingerprint: string;
             /** Format: date-time */
             createdAt: string;
+        };
+        WorkspaceTrust: {
+            workspaceId: string;
+            canonicalRoot: string;
+            /** @description sha256 of the canonical JSON of the approved .ennote/config.json; empty when no config exists */
+            approvedConfigDigest: string;
+            /** Format: date-time */
+            trustedAt: string;
         };
         HostDirectoryEntry: {
             name: string;
@@ -6223,6 +6258,32 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Envelope"] & {
                         data?: components["schemas"]["ProjectWorkspace"];
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    trustProjectWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectID: components["parameters"]["ProjectID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trust granted and the current config digest pinned */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["WorkspaceTrust"];
                     };
                 };
             };

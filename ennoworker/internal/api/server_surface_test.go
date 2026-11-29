@@ -78,6 +78,7 @@ var serverSurface = map[string][]string{
 	},
 	"skills.go":          {"Projects", "SkillRoots", "Skills", "Trust"},
 	"workspace_files.go": {"Projects"},
+	"workspace_trust.go": {"Trust"},
 	// server.go is the widest row for two different reasons, and only the first is a
 	// handler dependency: SessionStores, GraphBuilder, MCP and SkillRoots are nil
 	// guards in routes(), not fields a handler reads.

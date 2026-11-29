@@ -32,6 +32,7 @@
   "publishGraph",
   "submitInvocation",
   "submitTurn",
+  "trustProjectWorkspace",
   "unpinArtifact",
   "updateGlobalHero",
   "updateGraph",

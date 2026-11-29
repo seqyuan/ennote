@@ -521,6 +521,7 @@ export const en: Record<string, string> = {
   "conversation.compaction.cancelled": "Context compaction was cancelled.",
   "conversation.run.failed": "The run failed.",
   "conversation.run.failedWithCode": "The run failed ({code}).",
+  "conversation.run.workspaceConfigChanged": "The workspace config changed since it was approved. Re-approve it in the Files panel to run its hooks and tool policy.",
   "conversation.providerError.configurationInvalid": "The provider runtime configuration is invalid.",
   "conversation.providerError.credentialUnavailable": "The configured credential could not be resolved.",
   "conversation.providerError.authenticationFailed": "The provider rejected the configured credential.",

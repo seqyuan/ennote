@@ -23,6 +23,7 @@ import (
 	"github.com/seqyuan/ennote/ennoworker/internal/globalsource"
 	"github.com/seqyuan/ennote/ennoworker/internal/projectstore"
 	"github.com/seqyuan/ennote/ennoworker/internal/skillsmgmt"
+	"github.com/seqyuan/ennote/ennoworker/internal/workspace"
 	"github.com/stretchr/testify/require"
 	"github.com/xuri/excelize/v2"
 )
@@ -411,6 +412,14 @@ func TestContractSamples(t *testing.T) {
 			[]byte("---\nname: "+id+"\ndescription: fixture.\n---\n\nbody\n"), 0o644))
 	}
 	server.Skills = &skillsmgmt.Service{UserRoot: skillRoot, HomeDir: t.TempDir()}
+	// The trust grant pins the workspace config, so the fixture needs a trust
+	// store and a config file to pin a non-empty digest.
+	trustStore, err := workspace.NewTrustStore(t.TempDir())
+	require.NoError(t, err)
+	server.Trust = trustStore
+	require.NoError(t, os.MkdirAll(filepath.Join(hostPath, ".ennote"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(hostPath, ".ennote", "config.json"),
+		[]byte(`{"hooks":[],"toolPolicyPatch":null}`), 0o644))
 
 	samples := &contractSamples{
 		t:          t,
@@ -463,6 +472,13 @@ func TestContractSamples(t *testing.T) {
 		method: http.MethodPost, route: "/v1/projects/{projectID}/files/move", auth: true,
 		values: projectRoute, status: http.StatusOK,
 		body: map[string]any{"from": "/workspace/sample.txt", "to": "/workspace/renamed.txt"},
+	})
+
+	// The trust grant: the only production entry to TrustStore.Trust, answering
+	// the pinned config digest the operator reads back.
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/projects/{projectID}/workspace/trust", auth: true,
+		values: projectRoute, status: http.StatusOK,
 	})
 
 	// Authoring surfaces: a Portable Hero document and the Graph draft it can be

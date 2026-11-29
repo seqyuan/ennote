@@ -517,6 +517,7 @@ export const zhCN: Record<string, string> = {
   "conversation.compaction.cancelled": "上下文压缩已取消。",
   "conversation.run.failed": "运行失败。",
   "conversation.run.failedWithCode": "运行失败（{code}）。",
+  "conversation.run.workspaceConfigChanged": "工作区配置自批准后已变更。请在文件面板重新批准，才能运行其 hooks 与工具策略。",
   "conversation.providerError.configurationInvalid": "Provider 运行时配置无效。",
   "conversation.providerError.credentialUnavailable": "无法解析所配置的凭据。",
   "conversation.providerError.authenticationFailed": "Provider 拒绝了所配置的凭据。",

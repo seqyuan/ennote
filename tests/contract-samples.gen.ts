@@ -128,20 +128,20 @@ export const createProjectFileEntry201: WorkerOperationResponse<"createProjectFi
 export const createSession201: WorkerOperationResponse<"createSession", 201> = {
   "data": {
     "activeBranchId": "00000000-0000-0000-0000-000000000004",
-    "createdAt": "2026-01-01T00:00:03Z",
+    "createdAt": "2026-01-01T00:00:04Z",
     "id": "00000000-0000-0000-0000-000000000005",
     "mode": "hosted",
     "projectId": "00000000-0000-0000-0000-000000000002",
     "status": "active",
     "title": "contract",
-    "updatedAt": "2026-01-01T00:00:03Z"
+    "updatedAt": "2026-01-01T00:00:04Z"
   }
 };
 
 /** getArtifact answering 200. */
 export const getArtifact200: WorkerOperationResponse<"getArtifact", 200> = {
   "data": {
-    "createdAt": "2026-01-01T00:00:06Z",
+    "createdAt": "2026-01-01T00:00:07Z",
     "id": "00000000-0000-0000-0000-000000000013",
     "kind": "widget",
     "mimeType": "text/html; charset=utf-8",
@@ -149,7 +149,7 @@ export const getArtifact200: WorkerOperationResponse<"getArtifact", 200> = {
     "projectId": "00000000-0000-0000-0000-000000000002",
     "retentionClass": "project",
     "sessionId": "00000000-0000-0000-0000-000000000005",
-    "sha256": "0000000000000000000000000000000000000000000000000000000000000004",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000005",
     "sizeBytes": 75,
     "sourceKind": "workspace_publish"
   }
@@ -293,7 +293,7 @@ export const getRun200: WorkerOperationResponse<"getRun", 200> = {
     "baseMessageId": "00000000-0000-0000-0000-000000000006",
     "commitFormatVersion": 1,
     "contextSnapshot": {},
-    "createdAt": "2026-01-01T00:00:04Z",
+    "createdAt": "2026-01-01T00:00:05Z",
     "effectiveConfig": {},
     "executionDepth": 0,
     "id": "00000000-0000-0000-0000-000000000007",
@@ -316,7 +316,7 @@ export const getRun404: WorkerOperationResponse<"getRun", 404> = {
   "error": {
     "code": "session_resource_not_found",
     "message": "Session resource not found",
-    "requestId": "00000000000000000000000000000003",
+    "requestId": "00000000000000000000000000000004",
     "retryable": false
   }
 };
@@ -349,7 +349,7 @@ export const getSessionActiveRun200: WorkerOperationResponse<"getSessionActiveRu
       "baseMessageId": "00000000-0000-0000-0000-000000000006",
       "commitFormatVersion": 1,
       "contextSnapshot": {},
-      "createdAt": "2026-01-01T00:00:04Z",
+      "createdAt": "2026-01-01T00:00:05Z",
       "effectiveConfig": {},
       "executionDepth": 0,
       "id": "00000000-0000-0000-0000-000000000007",
@@ -395,8 +395,8 @@ export const getSessionGraphRun200: WorkerOperationResponse<"getSessionGraphRun"
           "result": "holds"
         },
         "budget": {},
-        "createdAt": "2026-01-01T00:00:10Z",
-        "finishedAt": "2026-01-01T00:00:10Z",
+        "createdAt": "2026-01-01T00:00:11Z",
+        "finishedAt": "2026-01-01T00:00:11Z",
         "handle": "collect",
         "readOnly": true,
         "runId": "00000000-0000-0000-0000-000000000014",
@@ -422,8 +422,8 @@ export const getSessionGraphRun200: WorkerOperationResponse<"getSessionGraphRun"
           "result": "unverified"
         },
         "budget": {},
-        "createdAt": "2026-01-01T00:00:10Z",
-        "finishedAt": "2026-01-01T00:00:10Z",
+        "createdAt": "2026-01-01T00:00:11Z",
+        "finishedAt": "2026-01-01T00:00:11Z",
         "handle": "validate",
         "runId": "00000000-0000-0000-0000-000000000014",
         "taskIndex": 1,
@@ -448,9 +448,9 @@ export const getSessionGraphRun200: WorkerOperationResponse<"getSessionGraphRun"
           "result": "does_not_hold"
         },
         "budget": {},
-        "createdAt": "2026-01-01T00:00:10Z",
+        "createdAt": "2026-01-01T00:00:11Z",
         "errorCode": "acceptance_failed",
-        "finishedAt": "2026-01-01T00:00:10Z",
+        "finishedAt": "2026-01-01T00:00:11Z",
         "handle": "report",
         "outputRef": {
           "changedFiles": [
@@ -469,8 +469,8 @@ export const getSessionGraphRun200: WorkerOperationResponse<"getSessionGraphRun"
           }
         ],
         "budget": {},
-        "createdAt": "2026-01-01T00:00:10Z",
-        "finishedAt": "2026-01-01T00:00:10Z",
+        "createdAt": "2026-01-01T00:00:11Z",
+        "finishedAt": "2026-01-01T00:00:11Z",
         "handle": "audit",
         "runId": "00000000-0000-0000-0000-000000000014",
         "taskIndex": 3,
@@ -483,8 +483,8 @@ export const getSessionGraphRun200: WorkerOperationResponse<"getSessionGraphRun"
           "child-a",
           "child-b"
         ],
-        "createdAt": "2026-01-01T00:00:10Z",
-        "finishedAt": "2026-01-01T00:00:10Z",
+        "createdAt": "2026-01-01T00:00:11Z",
+        "finishedAt": "2026-01-01T00:00:11Z",
         "handle": "summarize",
         "optional": true,
         "runId": "00000000-0000-0000-0000-000000000014",
@@ -502,21 +502,21 @@ export const getSessionGraphRun200: WorkerOperationResponse<"getSessionGraphRun"
         "total": 4,
         "unverified": 1
       },
-      "createdAt": "2026-01-01T00:00:10Z",
-      "finishedAt": "2026-01-01T00:00:10Z",
+      "createdAt": "2026-01-01T00:00:11Z",
+      "finishedAt": "2026-01-01T00:00:11Z",
       "flowVersionId": "qc-sample@v000001",
       "inputs": {
         "inputs": {},
         "vars": {}
       },
-      "manifestDigest": "0000000000000006",
+      "manifestDigest": "0000000000000007",
       "projectId": "00000000-0000-0000-0000-000000000002",
       "runId": "00000000-0000-0000-0000-000000000014",
       "sessionId": "00000000-0000-0000-0000-000000000015",
       "state": "failed",
       "terminalReason": "task \"report\" acceptance_failed",
       "totalTokensUsed": 4200,
-      "updatedAt": "2026-01-01T00:00:10Z"
+      "updatedAt": "2026-01-01T00:00:11Z"
     }
   }
 };
@@ -562,7 +562,7 @@ export const listGraphVersions200: WorkerOperationResponse<"listGraphVersions", 
       "heroDigests": {
         "qc-check": "sha256:6924d24224de5bda36dcdab73bb06bed98b2e5d5180ba0fd3ad981a0ea1edbe1"
       },
-      "publishedAt": "2026-01-01T00:00:09Z",
+      "publishedAt": "2026-01-01T00:00:10Z",
       "resourceId": "qc",
       "schemaVersion": 1,
       "sourceKind": "graph",
@@ -589,16 +589,16 @@ export const listPinnedArtifacts200: WorkerOperationResponse<"listPinnedArtifact
   "data": {
     "artifacts": [
       {
-        "createdAt": "2026-01-01T00:00:06Z",
+        "createdAt": "2026-01-01T00:00:07Z",
         "id": "00000000-0000-0000-0000-000000000013",
         "kind": "widget",
         "mimeType": "text/html; charset=utf-8",
         "name": "canvas.html",
-        "pinnedAt": "2026-01-01T00:00:07Z",
+        "pinnedAt": "2026-01-01T00:00:08Z",
         "projectId": "00000000-0000-0000-0000-000000000002",
         "retentionClass": "project",
         "sessionId": "00000000-0000-0000-0000-000000000005",
-        "sha256": "0000000000000000000000000000000000000000000000000000000000000004",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000005",
         "sizeBytes": 75,
         "sourceKind": "workspace_publish"
       }
@@ -611,7 +611,7 @@ export const listPinnedArtifacts503: WorkerOperationResponse<"listPinnedArtifact
   "error": {
     "code": "artifacts_unavailable",
     "message": "the project canvas could not be read because every Session in the project failed to open",
-    "requestId": "00000000000000000000000000000005",
+    "requestId": "00000000000000000000000000000006",
     "retryable": true
   }
 };
@@ -649,21 +649,21 @@ export const listSessionGraphRuns200: WorkerOperationResponse<"listSessionGraphR
         "total": 4,
         "unverified": 1
       },
-      "createdAt": "2026-01-01T00:00:10Z",
-      "finishedAt": "2026-01-01T00:00:10Z",
+      "createdAt": "2026-01-01T00:00:11Z",
+      "finishedAt": "2026-01-01T00:00:11Z",
       "flowVersionId": "qc-sample@v000001",
       "inputs": {
         "inputs": {},
         "vars": {}
       },
-      "manifestDigest": "0000000000000006",
+      "manifestDigest": "0000000000000007",
       "projectId": "00000000-0000-0000-0000-000000000002",
       "runId": "00000000-0000-0000-0000-000000000014",
       "sessionId": "00000000-0000-0000-0000-000000000015",
       "state": "failed",
       "terminalReason": "task \"report\" acceptance_failed",
       "totalTokensUsed": 4200,
-      "updatedAt": "2026-01-01T00:00:10Z"
+      "updatedAt": "2026-01-01T00:00:11Z"
     }
   ]
 };
@@ -676,9 +676,9 @@ export const listSessionMessages200: WorkerOperationResponse<"listSessionMessage
     "messages": [
       {
         "addresseeKind": "host",
-        "createdAt": "2026-01-01T00:00:04Z",
+        "createdAt": "2026-01-01T00:00:05Z",
         "id": "00000000-0000-0000-0000-000000000006",
-        "originatedAt": "2026-01-01T00:00:04Z",
+        "originatedAt": "2026-01-01T00:00:05Z",
         "parts": [
           {
             "text": "hello",
@@ -759,16 +759,16 @@ export const moveProjectFileEntry200: WorkerOperationResponse<"moveProjectFileEn
 /** pinArtifact answering 200. */
 export const pinArtifact200: WorkerOperationResponse<"pinArtifact", 200> = {
   "data": {
-    "createdAt": "2026-01-01T00:00:06Z",
+    "createdAt": "2026-01-01T00:00:07Z",
     "id": "00000000-0000-0000-0000-000000000013",
     "kind": "widget",
     "mimeType": "text/html; charset=utf-8",
     "name": "canvas.html",
-    "pinnedAt": "2026-01-01T00:00:07Z",
+    "pinnedAt": "2026-01-01T00:00:08Z",
     "projectId": "00000000-0000-0000-0000-000000000002",
     "retentionClass": "project",
     "sessionId": "00000000-0000-0000-0000-000000000005",
-    "sha256": "0000000000000000000000000000000000000000000000000000000000000004",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000005",
     "sizeBytes": 75,
     "sourceKind": "workspace_publish"
   }
@@ -806,7 +806,7 @@ export const publishGlobalHero201: WorkerOperationResponse<"publishGlobalHero", 
     "heroId": "reviewer",
     "revision": {
       "digest": "sha256:fabb5d92472b01edac64a13050328e1c9f63b755e9c6d535cd5a20ca62fab5d4",
-      "publishedAt": "2026-01-01T00:00:08Z",
+      "publishedAt": "2026-01-01T00:00:09Z",
       "resourceId": "reviewer",
       "schemaVersion": 1,
       "version": 1
@@ -822,7 +822,7 @@ export const publishGraph201: WorkerOperationResponse<"publishGraph", 201> = {
     "heroDigests": {
       "qc-check": "sha256:6924d24224de5bda36dcdab73bb06bed98b2e5d5180ba0fd3ad981a0ea1edbe1"
     },
-    "publishedAt": "2026-01-01T00:00:09Z",
+    "publishedAt": "2026-01-01T00:00:10Z",
     "resourceId": "qc",
     "schemaVersion": 1,
     "sourceKind": "graph",
@@ -839,7 +839,7 @@ export const submitInvocation202: WorkerOperationResponse<"submitInvocation", 20
       "baseMessageId": "00000000-0000-0000-0000-000000000009",
       "commitFormatVersion": 1,
       "contextSnapshot": {},
-      "createdAt": "2026-01-01T00:00:05Z",
+      "createdAt": "2026-01-01T00:00:06Z",
       "effectiveConfig": {},
       "executionDepth": 0,
       "id": "00000000-0000-0000-0000-000000000010",
@@ -869,7 +869,7 @@ export const submitTurn202: WorkerOperationResponse<"submitTurn", 202> = {
       "baseMessageId": "00000000-0000-0000-0000-000000000006",
       "commitFormatVersion": 1,
       "contextSnapshot": {},
-      "createdAt": "2026-01-01T00:00:04Z",
+      "createdAt": "2026-01-01T00:00:05Z",
       "effectiveConfig": {},
       "executionDepth": 0,
       "id": "00000000-0000-0000-0000-000000000007",
@@ -890,10 +890,20 @@ export const submitTurn202: WorkerOperationResponse<"submitTurn", 202> = {
   }
 };
 
+/** trustProjectWorkspace answering 200. */
+export const trustProjectWorkspace200: WorkerOperationResponse<"trustProjectWorkspace", 200> = {
+  "data": {
+    "approvedConfigDigest": "0000000000000000000000000000000000000000000000000000000000000003",
+    "canonicalRoot": "<temp-path>",
+    "trustedAt": "2026-01-01T00:00:03Z",
+    "workspaceId": "00000000-0000-0000-0000-000000000003"
+  }
+};
+
 /** unpinArtifact answering 200. */
 export const unpinArtifact200: WorkerOperationResponse<"unpinArtifact", 200> = {
   "data": {
-    "createdAt": "2026-01-01T00:00:06Z",
+    "createdAt": "2026-01-01T00:00:07Z",
     "id": "00000000-0000-0000-0000-000000000013",
     "kind": "widget",
     "mimeType": "text/html; charset=utf-8",
@@ -901,7 +911,7 @@ export const unpinArtifact200: WorkerOperationResponse<"unpinArtifact", 200> = {
     "projectId": "00000000-0000-0000-0000-000000000002",
     "retentionClass": "project",
     "sessionId": "00000000-0000-0000-0000-000000000005",
-    "sha256": "0000000000000000000000000000000000000000000000000000000000000004",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000005",
     "sizeBytes": 75,
     "sourceKind": "workspace_publish"
   }

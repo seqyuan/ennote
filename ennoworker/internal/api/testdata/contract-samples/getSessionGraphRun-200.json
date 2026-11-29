@@ -24,8 +24,8 @@
           "result": "holds"
         },
         "budget": {},
-        "createdAt": "2026-01-01T00:00:10Z",
-        "finishedAt": "2026-01-01T00:00:10Z",
+        "createdAt": "2026-01-01T00:00:11Z",
+        "finishedAt": "2026-01-01T00:00:11Z",
         "handle": "collect",
         "readOnly": true,
         "runId": "00000000-0000-0000-0000-000000000014",
@@ -51,8 +51,8 @@
           "result": "unverified"
         },
         "budget": {},
-        "createdAt": "2026-01-01T00:00:10Z",
-        "finishedAt": "2026-01-01T00:00:10Z",
+        "createdAt": "2026-01-01T00:00:11Z",
+        "finishedAt": "2026-01-01T00:00:11Z",
         "handle": "validate",
         "runId": "00000000-0000-0000-0000-000000000014",
         "taskIndex": 1,
@@ -77,9 +77,9 @@
           "result": "does_not_hold"
         },
         "budget": {},
-        "createdAt": "2026-01-01T00:00:10Z",
+        "createdAt": "2026-01-01T00:00:11Z",
         "errorCode": "acceptance_failed",
-        "finishedAt": "2026-01-01T00:00:10Z",
+        "finishedAt": "2026-01-01T00:00:11Z",
         "handle": "report",
         "outputRef": {
           "changedFiles": [
@@ -98,8 +98,8 @@
           }
         ],
         "budget": {},
-        "createdAt": "2026-01-01T00:00:10Z",
-        "finishedAt": "2026-01-01T00:00:10Z",
+        "createdAt": "2026-01-01T00:00:11Z",
+        "finishedAt": "2026-01-01T00:00:11Z",
         "handle": "audit",
         "runId": "00000000-0000-0000-0000-000000000014",
         "taskIndex": 3,
@@ -112,8 +112,8 @@
           "child-a",
           "child-b"
         ],
-        "createdAt": "2026-01-01T00:00:10Z",
-        "finishedAt": "2026-01-01T00:00:10Z",
+        "createdAt": "2026-01-01T00:00:11Z",
+        "finishedAt": "2026-01-01T00:00:11Z",
         "handle": "summarize",
         "optional": true,
         "runId": "00000000-0000-0000-0000-000000000014",
@@ -131,21 +131,21 @@
         "total": 4,
         "unverified": 1
       },
-      "createdAt": "2026-01-01T00:00:10Z",
-      "finishedAt": "2026-01-01T00:00:10Z",
+      "createdAt": "2026-01-01T00:00:11Z",
+      "finishedAt": "2026-01-01T00:00:11Z",
       "flowVersionId": "qc-sample@v000001",
       "inputs": {
         "inputs": {},
         "vars": {}
       },
-      "manifestDigest": "0000000000000006",
+      "manifestDigest": "0000000000000007",
       "projectId": "00000000-0000-0000-0000-000000000002",
       "runId": "00000000-0000-0000-0000-000000000014",
       "sessionId": "00000000-0000-0000-0000-000000000015",
       "state": "failed",
       "terminalReason": "task \"report\" acceptance_failed",
       "totalTokensUsed": 4200,
-      "updatedAt": "2026-01-01T00:00:10Z"
+      "updatedAt": "2026-01-01T00:00:11Z"
     }
   }
 }

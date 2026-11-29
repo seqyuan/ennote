@@ -14,6 +14,7 @@ const messageKeys: Record<string, string> = {
   context_overflow: "conversation.providerError.contextOverflow",
   context_overflow_after_compaction: "conversation.providerError.contextOverflowAfterCompaction",
   context_overflow_in_run: "conversation.providerError.contextOverflowInRun",
+  workspace_config_changed: "conversation.run.workspaceConfigChanged",
 };
 
 export function runFailureMessage(errorCode: unknown, t: Translator): string {

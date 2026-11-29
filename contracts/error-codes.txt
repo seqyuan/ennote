@@ -4,7 +4,7 @@
 # ErrorCode constants, and literal envelope codes. Do not edit by hand: run
 # `npm run generate:error-codes` and commit the diff, which makes a vocabulary
 # change visible in review instead of at runtime.
-# 270 codes.
+# 271 codes.
 active_runs_unavailable
 approval_checkpoint_invalid
 approval_conflict
@@ -266,6 +266,7 @@ validation_failed
 vision_fallback_failed
 vision_unsupported
 workspace_config_changed
+workspace_config_invalid
 workspace_not_found
 workspace_path_escape
 workspace_path_exists

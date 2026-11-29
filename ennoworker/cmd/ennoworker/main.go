@@ -1688,7 +1688,7 @@ func (e *agentExecutor) verifyWorkspaceConfigPinned(workspaceID, canonicalRoot s
 	}
 	if approved != current {
 		return domain.NewCodedError(domain.ErrorWorkspaceConfigChanged,
-			fmt.Errorf("workspace config changed since trust was granted; re-approve the workspace to run its hooks and tool policy patch"))
+			fmt.Errorf("workspace config changed since trust was granted (current digest %s); re-approve the workspace in the Files panel to run its hooks and tool policy patch", current))
 	}
 	return nil
 }

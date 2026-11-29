@@ -221,6 +221,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("PATCH /v1/projects/{projectID}", s.updateProject)
 	mux.HandleFunc("DELETE /v1/projects/{projectID}", s.deleteProject)
 	mux.HandleFunc("GET /v1/projects/{projectID}/workspace", s.getProjectWorkspace)
+	mux.HandleFunc("POST /v1/projects/{projectID}/workspace/trust", s.trustProjectWorkspace)
 	mux.HandleFunc("GET /v1/projects/{projectID}/files", s.listProjectFiles)
 	mux.HandleFunc("POST /v1/projects/{projectID}/files/create", s.createProjectFileEntry)
 	mux.HandleFunc("POST /v1/projects/{projectID}/files/move", s.moveProjectFileEntry)

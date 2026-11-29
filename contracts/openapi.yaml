@@ -1204,6 +1204,32 @@ paths:
                       data: { $ref: "#/components/schemas/ProjectWorkspace" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /v1/projects/{projectID}/workspace/trust:
+    parameters:
+      - $ref: "#/components/parameters/ProjectID"
+    post:
+      operationId: trustProjectWorkspace
+      summary: Re-approve the workspace config, pinning its current content
+      description: |
+        Grants (or re-grants) trust for the project workspace and pins the
+        current `.ennote/config.json` content as the approved config digest.
+        Runs fail closed when the config drifts from this digest; this is the
+        action that re-authorizes it, including for legacy trust records that
+        predate config pinning. The answer echoes the pinned digest so the
+        operator can verify what was approved.
+      responses:
+        "200":
+          description: Trust granted and the current config digest pinned
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/WorkspaceTrust" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /v1/projects/{projectID}/files:
     parameters:
       - $ref: "#/components/parameters/ProjectID"
@@ -4417,6 +4443,17 @@ components:
         status: { type: string }
         pathFingerprint: { type: string }
         createdAt: { type: string, format: date-time }
+    WorkspaceTrust:
+      type: object
+      required: [workspaceId, canonicalRoot, approvedConfigDigest, trustedAt]
+      additionalProperties: false
+      properties:
+        workspaceId: { type: string }
+        canonicalRoot: { type: string }
+        approvedConfigDigest:
+          type: string
+          description: sha256 of the canonical JSON of the approved .ennote/config.json; empty when no config exists
+        trustedAt: { type: string, format: date-time }
     HostDirectoryEntry:
       type: object
       required: [name, path, hidden]
