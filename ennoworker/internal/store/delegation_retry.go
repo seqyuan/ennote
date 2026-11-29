@@ -126,131 +126,17 @@ func (r *DelegationRepo) RetryGeneration(ctx context.Context, groupID string,
 	if err != nil {
 		return nil, nil, nil, err
 	}
-
-	// Validate selection: every selected item must exist and be retry-eligible.
-	selected := make(map[string]struct{}, len(input.ItemIDs))
-	for _, itemID := range input.ItemIDs {
-		if strings.TrimSpace(itemID) == "" {
-			return nil, nil, nil, fmt.Errorf("retry selection contains an empty item id")
-		}
-		selected[itemID] = struct{}{}
-	}
-	// v1.5: expand the selection with the transitive blocked descendants of the
-	// explicitly selected items. A blocked descendant depends (directly or
-	// transitively) on a selected item; it is retried automatically so the task
-	// graph resumes when its dependency retry succeeds. Its new attempt is
-	// enqueued only after the dependency attempt settles successfully (the DAG
-	// readiness filter in the coordinator).
-	autoSelected := blockedDescendants(items, selected)
-	for itemID := range autoSelected {
-		selected[itemID] = struct{}{}
-	}
-	reused := make([]domain.DelegationAttemptReference, 0, len(items))
-	retryItems := make([]itemState, 0, len(selected))
-	for index := range items {
-		state := &items[index]
-		_, isSelected := selected[state.item.ID]
-		if !isSelected {
-			reused = append(reused, domain.DelegationAttemptReference{
-				ItemID: state.item.ID, AttemptID: state.attemptID,
-				Generation: state.attemptGen, ChildRunID: state.attemptChild,
-				ResultDigest: state.resultDigest,
-			})
-			continue
-		}
-		if _, wasAuto := autoSelected[state.item.ID]; wasAuto {
-			// Blocked descendants are automatically retried without an explicit
-			// user selection; their blocked attempt is the only valid source.
-			if state.attemptStatus != domain.DelegationAttemptBlocked {
-				return nil, nil, nil, domain.NewCodedError(domain.ErrorDelegationRetryIneligible,
-					fmt.Errorf("auto-selected descendant for item %s has status %s", state.item.ID, state.attemptStatus))
-			}
-			retryItems = append(retryItems, *state)
-			continue
-		}
-		if !domain.AttemptRetryEligible(state.attemptStatus) {
-			return nil, nil, nil, domain.NewCodedError(domain.ErrorDelegationRetryIneligible,
-				fmt.Errorf("attempt for item %s has status %s", state.item.ID, state.attemptStatus))
-		}
-		retryItems = append(retryItems, *state)
-	}
-	if len(retryItems) == 0 {
-		return nil, nil, nil, domain.NewCodedError(domain.ErrorDelegationRetryIneligible,
-			errors.New("no selected item is retry-eligible"))
-	}
-
-	// Freeze authorization and budget snapshots for the new generation. The
-	// Hero version is the frozen item version — a republished or archived Hero
-	// never replaces it, but a disabled identity fails closed.
-	authSnapshot := make([]map[string]string, 0, len(items))
-	var budgetSum domain.BudgetCeilingJSON
-	approvalRequired := false
-	for index := range retryItems {
-		state := &retryItems[index]
-		effective := string(state.item.BudgetJSON)
-		ceiling := domain.BudgetCeilingJSON{}
-		if err := json.Unmarshal(state.item.BudgetJSON, &ceiling); err != nil {
-			return nil, nil, nil, err
-		}
-		if override, ok := input.BudgetOverrides[state.item.ID]; ok {
-			if err := r.validateRetryHeroAndCeilingTx(ctx, tx, state.item.ID, override); err != nil {
-				return nil, nil, nil, err
-			}
-			if budgetIncreased(ceiling, override) {
-				approvalRequired = true
-			}
-			ceiling = override
-			effective = mustMarshalJSON(ceiling)
-		} else {
-			if err := r.validateRetryHeroAndCeilingTx(ctx, tx, state.item.ID, ceiling); err != nil {
-				return nil, nil, nil, err
-			}
-		}
-		state.item.BudgetJSON = json.RawMessage(effective)
-		budgetSum.MaxModelCalls += ceiling.MaxModelCalls
-		budgetSum.MaxToolCalls += ceiling.MaxToolCalls
-		budgetSum.MaxTotalTokens += ceiling.MaxTotalTokens
-		budgetSum.MaxOutputTokens += ceiling.MaxOutputTokens
-		budgetSum.MaxCostMicros += ceiling.MaxCostMicros
-		authSnapshot = append(authSnapshot, map[string]string{
-			"itemId": state.item.ID, "heroVersionId": state.item.HeroVersionID,
-		})
-	}
-	for _, reference := range reused {
-		authSnapshot = append(authSnapshot, map[string]string{
-			"itemId": reference.ItemID, "heroVersionId": referenceAttemptHeroVersion(ctx, tx, reference.AttemptID),
-		})
-	}
-	authDigest, err := digestJSON(authSnapshot)
+	reused, retryItems, err := retrySelection(items, input.ItemIDs)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	budgetJSON, err := json.Marshal(budgetSum)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	budgetDigest, err := digestJSON(budgetSum)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	reusedJSON, err := json.Marshal(reused)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	// The persisted selection is the full set actually rerun (explicit user
-	// selection plus automatically expanded blocked descendants), so audit and
-	// resume see exactly which attempts this generation materialized.
-	retrySelection := make([]string, 0, len(retryItems))
-	for index := range retryItems {
-		retrySelection = append(retrySelection, retryItems[index].item.ID)
-	}
-	retrySelectionJSON, err := json.Marshal(retrySelection)
+	snapshots, err := r.freezeRetrySnapshotsTx(ctx, tx, retryItems, reused, input)
 	if err != nil {
 		return nil, nil, nil, err
 	}
 
 	generationStatus := domain.DelegationGenerationRunning
-	if approvalRequired {
+	if snapshots.ApprovalRequired {
 		generationStatus = domain.DelegationGenerationAwaitingAuthorization
 	}
 	now := time.Now().UTC()
@@ -261,8 +147,8 @@ func (r *DelegationRepo) RetryGeneration(ctx context.Context, groupID string,
 		 client_request_id,request_digest,created_at)
 		VALUES(?,?,?, 'retry',?,?,?,?,?,?,?,?,?,?)`,
 		generationID, groupID, nextGeneration, string(generationStatus),
-		string(retrySelectionJSON), string(reusedJSON), authSnapshotJSON(authSnapshot),
-		authDigest, string(budgetJSON), budgetDigest, input.ClientRequestID, requestDigest,
+		string(snapshots.RetrySelectionJSON), string(snapshots.ReusedJSON), authSnapshotJSON(snapshots.Authorization),
+		snapshots.AuthorizationDigest, string(snapshots.BudgetJSON), snapshots.BudgetDigest, input.ClientRequestID, requestDigest,
 		now.Format(time.RFC3339Nano)); err != nil {
 		if strings.Contains(strings.ToLower(err.Error()), "unique") {
 			// Either the same client request id (idempotent replay) or a
@@ -307,12 +193,12 @@ func (r *DelegationRepo) RetryGeneration(ctx context.Context, groupID string,
 	generation := &domain.DelegationGeneration{
 		ID: generationID, GroupID: groupID, Generation: nextGeneration,
 		Kind: domain.DelegationGenerationRetry, Status: generationStatus,
-		RetrySelection: retrySelection, ReusedAttempts: reused,
-		AuthorizationSnapshot: authSnapshotJSON(authSnapshot), BudgetSnapshot: budgetJSON,
+		RetrySelection: snapshots.RetrySelection, ReusedAttempts: reused,
+		AuthorizationSnapshot: authSnapshotJSON(snapshots.Authorization), BudgetSnapshot: snapshots.BudgetJSON,
 		ClientRequestID: input.ClientRequestID, CreatedAt: now,
 	}
 
-	if approvalRequired {
+	if snapshots.ApprovalRequired {
 		approval, err := insertRetryBudgetApprovalTx(ctx, tx, groupID, nextGeneration, parentRunID, sessionID, retryItems, input)
 		if err != nil {
 			return nil, nil, nil, err

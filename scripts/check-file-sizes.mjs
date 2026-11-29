@@ -57,7 +57,7 @@ export const RECORDED_CEILINGS = {
   "ennoworker/internal/store/run_config_files.go": 594, // Hero resolution moved to run_config_hero.go
   "ennoworker/internal/store/mcp_profiles.go": 700,
   "ennoworker/internal/store/agent_flow_runs.go": 680,
-  "ennoworker/internal/store/delegation_retry.go": 650,
+  "ennoworker/internal/store/delegation_retry.go": 497, // selection + snapshot freeze moved to delegation_retry_freeze.go
   "ennoworker/internal/store/compactions.go": 620,
   "ennoworker/internal/tools/webfetch.go": 620,
   "ennoworker/internal/skills/snapshot.go": 800,
