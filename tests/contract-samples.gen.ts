@@ -11,6 +11,31 @@
 
 import type { WorkerOperationResponse } from "@/lib/contract-samples";
 
+/** cancelRun answering 200. */
+export const cancelRun200: WorkerOperationResponse<"cancelRun", 200> = {
+  "data": {
+    "attempt": 1,
+    "baseMessageId": "00000000-0000-0000-0000-000000000006",
+    "commitFormatVersion": 1,
+    "contextSnapshot": {},
+    "createdAt": "2026-01-01T00:00:05Z",
+    "effectiveConfig": {},
+    "executionDepth": 0,
+    "id": "00000000-0000-0000-0000-000000000007",
+    "publishMode": "public_final",
+    "requestedConfig": {},
+    "rootRunId": "00000000-0000-0000-0000-000000000007",
+    "runKind": "agent",
+    "sessionId": "00000000-0000-0000-0000-000000000005",
+    "speakerSnapshot": {
+      "displayName": "Host",
+      "kind": "host"
+    },
+    "status": "queued",
+    "turnId": "00000000-0000-0000-0000-000000000008"
+  }
+};
+
 /** createGlobalHero answering 201. */
 export const createGlobalHero201: WorkerOperationResponse<"createGlobalHero", 201> = {
   "data": {
@@ -138,6 +163,16 @@ export const createSession201: WorkerOperationResponse<"createSession", 201> = {
   }
 };
 
+/** decideToolApproval answering 404. */
+export const decideToolApproval404: WorkerOperationResponse<"decideToolApproval", 404> = {
+  "error": {
+    "code": "session_resource_not_found",
+    "message": "Session resource not found",
+    "requestId": "00000000000000000000000000000009",
+    "retryable": false
+  }
+};
+
 /** getArtifact answering 200. */
 export const getArtifact200: WorkerOperationResponse<"getArtifact", 200> = {
   "data": {
@@ -209,6 +244,35 @@ export const getGlobalHero200: WorkerOperationResponse<"getGlobalHero", 200> = {
     },
     "id": "reviewer",
     "name": "Reviewer",
+    "path": "<temp-path>"
+  }
+};
+
+/** getGraph answering 200. */
+export const getGraph200: WorkerOperationResponse<"getGraph", 200> = {
+  "data": {
+    "definition": {
+      "budget": {
+        "maxTotalTokens": 200000
+      },
+      "id": "qc",
+      "name": "QC",
+      "schemaVersion": 1,
+      "tasks": {
+        "qc-check": {
+          "goal": "Review the QC report.",
+          "hero": "local/qc-check",
+          "type": "hero"
+        }
+      }
+    },
+    "digest": "sha256:3f24a2d34d9850ba6d5db86eb9f00b8f9a5d7c18ecebd640636b00fa7cc8e145",
+    "heroDigests": {
+      "qc-check": "sha256:7a5d7733c8491cb50a646dee262a6cf0af495c2b8f3b923cd8ffb5d352eb0b20"
+    },
+    "id": "qc",
+    "latestVersion": 1,
+    "name": "QC",
     "path": "<temp-path>"
   }
 };
@@ -286,6 +350,69 @@ export const getReadiness200: WorkerOperationResponse<"getReadiness", 200> = {
   }
 };
 
+/** getResolvedGlobalHero answering 200. */
+export const getResolvedGlobalHero200: WorkerOperationResponse<"getResolvedGlobalHero", 200> = {
+  "data": {
+    "document": {
+      "allowedTools": [],
+      "authority": "read_only",
+      "color": "blue",
+      "context": {
+        "allowedModes": [
+          "room",
+          "task_only"
+        ],
+        "defaultMode": "room",
+        "ownExecutionContinuity": "none"
+      },
+      "delegation": {
+        "admission": "auto_within_budget",
+        "allowedCallerKinds": [
+          "host"
+        ],
+        "allowedStrategies": [
+          "single"
+        ],
+        "budgetCeiling": {
+          "maxCostUsdMicros": 0,
+          "maxModelCalls": 4,
+          "maxOutputTokens": 4000,
+          "maxToolCalls": 16,
+          "maxTotalTokens": 20000,
+          "maxWallTimeMs": 120000
+        },
+        "maxConcurrentInstances": 1,
+        "maxInvocationsPerParentRun": 1
+      },
+      "description": "reviews",
+      "handle": "reviewer",
+      "icon": "user",
+      "maxLoopIterations": 8,
+      "model": {
+        "fallbacks": [],
+        "ref": "anthropic/claude-sonnet-4",
+        "thinkingEffort": "default"
+      },
+      "name": "Reviewer",
+      "outputContract": "text-v1",
+      "permissionCeiling": "ask",
+      "positioning": "review",
+      "prompt": "You review a diff and report what is wrong with it.",
+      "schemaVersion": 1,
+      "skills": []
+    },
+    "heroId": "reviewer",
+    "revision": {
+      "digest": "sha256:fabb5d92472b01edac64a13050328e1c9f63b755e9c6d535cd5a20ca62fab5d4",
+      "publishedAt": "2026-01-01T00:00:09Z",
+      "resourceId": "reviewer",
+      "schemaVersion": 1,
+      "version": 1
+    },
+    "source": "global"
+  }
+};
+
 /** getRun answering 200. */
 export const getRun200: WorkerOperationResponse<"getRun", 200> = {
   "data": {
@@ -338,6 +465,21 @@ export const getRuntimeInfo401: WorkerOperationResponse<"getRuntimeInfo", 401> =
     "message": "worker authentication failed",
     "requestId": "00000000000000000000000000000001",
     "retryable": false
+  }
+};
+
+/** getSession answering 200. */
+export const getSession200: WorkerOperationResponse<"getSession", 200> = {
+  "data": {
+    "activeBranchId": "00000000-0000-0000-0000-000000000004",
+    "activeLeafMessageId": "00000000-0000-0000-0000-000000000006",
+    "createdAt": "2026-01-01T00:00:04Z",
+    "id": "00000000-0000-0000-0000-000000000005",
+    "mode": "hosted",
+    "projectId": "00000000-0000-0000-0000-000000000002",
+    "status": "active",
+    "title": "contract",
+    "updatedAt": "2026-01-01T00:00:05Z"
   }
 };
 
@@ -521,9 +663,48 @@ export const getSessionGraphRun200: WorkerOperationResponse<"getSessionGraphRun"
   }
 };
 
+/** getSessionStats answering 200. */
+export const getSessionStats200: WorkerOperationResponse<"getSessionStats", 200> = {
+  "data": {
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0,
+    "decodeMs": 0,
+    "decodeTokens": 0,
+    "llmMs": 0,
+    "outputTokens": 0,
+    "steps": 0,
+    "toolMs": 0,
+    "ttftMs": 0,
+    "ttftSteps": 0,
+    "turns": 0,
+    "uncachedInputTokens": 0
+  }
+};
+
+/** listAttention answering 200. */
+export const listAttention200: WorkerOperationResponse<"listAttention", 200> = {
+  "data": {
+    "hasMore": false,
+    "items": []
+  }
+};
+
 /** listContextCompactions answering 200. */
 export const listContextCompactions200: WorkerOperationResponse<"listContextCompactions", 200> = {
   "data": []
+};
+
+/** listGlobalHeroRevisions answering 200. */
+export const listGlobalHeroRevisions200: WorkerOperationResponse<"listGlobalHeroRevisions", 200> = {
+  "data": [
+    {
+      "digest": "sha256:fabb5d92472b01edac64a13050328e1c9f63b755e9c6d535cd5a20ca62fab5d4",
+      "publishedAt": "2026-01-01T00:00:09Z",
+      "resourceId": "reviewer",
+      "schemaVersion": 1,
+      "version": 1
+    }
+  ]
 };
 
 /** listGlobalHeroes answering 200. */
@@ -639,6 +820,57 @@ export const listProjects200: WorkerOperationResponse<"listProjects", 200> = {
   ]
 };
 
+/** listRunMessages answering 200. */
+export const listRunMessages200: WorkerOperationResponse<"listRunMessages", 200> = {
+  "data": {
+    "digest": "0000000000000000000000000000000000000000000000000000000000000008",
+    "formatVersion": 1,
+    "hasMore": false,
+    "messages": [
+      {
+        "content": [
+          {
+            "text": "contract answer",
+            "type": "text"
+          }
+        ],
+        "createdAt": "2026-01-01T00:00:12Z",
+        "id": "00000000-0000-0000-0000-000000000017",
+        "ordinal": 0,
+        "role": "assistant",
+        "runId": "00000000-0000-0000-0000-000000000018",
+        "visibility": "private"
+      }
+    ],
+    "runId": "00000000-0000-0000-0000-000000000018",
+    "source": "shadow"
+  }
+};
+
+/** listSessionAttention answering 200. */
+export const listSessionAttention200: WorkerOperationResponse<"listSessionAttention", 200> = {
+  "data": {
+    "hasMore": false,
+    "items": []
+  }
+};
+
+/** listSessionBranches answering 200. */
+export const listSessionBranches200: WorkerOperationResponse<"listSessionBranches", 200> = {
+  "data": [
+    {
+      "active": true,
+      "createdAt": "2026-01-01T00:00:04Z",
+      "id": "00000000-0000-0000-0000-000000000004",
+      "label": "Main",
+      "leafMessageId": "00000000-0000-0000-0000-000000000006",
+      "messageCount": 1,
+      "sessionId": "00000000-0000-0000-0000-000000000005",
+      "updatedAt": "2026-01-01T00:00:05Z"
+    }
+  ]
+};
+
 /** listSessionGraphRuns answering 200. */
 export const listSessionGraphRuns200: WorkerOperationResponse<"listSessionGraphRuns", 200> = {
   "data": [
@@ -742,6 +974,13 @@ export const listSkills200: WorkerOperationResponse<"listSkills", 200> = {
         }
       }
     ]
+  }
+};
+
+/** listStandingApprovals answering 200. */
+export const listStandingApprovals200: WorkerOperationResponse<"listStandingApprovals", 200> = {
+  "data": {
+    "items": []
   }
 };
 

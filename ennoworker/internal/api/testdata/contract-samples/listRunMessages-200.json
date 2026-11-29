@@ -1,0 +1,25 @@
+{
+  "data": {
+    "digest": "0000000000000000000000000000000000000000000000000000000000000008",
+    "formatVersion": 1,
+    "hasMore": false,
+    "messages": [
+      {
+        "content": [
+          {
+            "text": "contract answer",
+            "type": "text"
+          }
+        ],
+        "createdAt": "2026-01-01T00:00:12Z",
+        "id": "00000000-0000-0000-0000-000000000017",
+        "ordinal": 0,
+        "role": "assistant",
+        "runId": "00000000-0000-0000-0000-000000000018",
+        "visibility": "private"
+      }
+    ],
+    "runId": "00000000-0000-0000-0000-000000000018",
+    "source": "shadow"
+  }
+}

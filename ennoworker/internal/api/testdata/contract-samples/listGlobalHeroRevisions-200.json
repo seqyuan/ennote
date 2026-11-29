@@ -1,0 +1,11 @@
+{
+  "data": [
+    {
+      "digest": "sha256:fabb5d92472b01edac64a13050328e1c9f63b755e9c6d535cd5a20ca62fab5d4",
+      "publishedAt": "2026-01-01T00:00:09Z",
+      "resourceId": "reviewer",
+      "schemaVersion": 1,
+      "version": 1
+    }
+  ]
+}

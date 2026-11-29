@@ -23,6 +23,7 @@ import (
 	"github.com/seqyuan/ennote/ennoworker/internal/globalsource"
 	"github.com/seqyuan/ennote/ennoworker/internal/projectstore"
 	"github.com/seqyuan/ennote/ennoworker/internal/skillsmgmt"
+	"github.com/seqyuan/ennote/ennoworker/internal/store"
 	"github.com/seqyuan/ennote/ennoworker/internal/workspace"
 	"github.com/stretchr/testify/require"
 	"github.com/xuri/excelize/v2"
@@ -730,6 +731,16 @@ func TestContractSamples(t *testing.T) {
 	// two Sessions the fixture created in this Project are both corrupted, and the
 	// manager's open handles are dropped so the next read re-opens (and re-verifies)
 	// them; the project list cache was already primed by the 200 sample above.
+	// The originals are restored right after the sample: the R1 batch at the end
+	// of the test reads these Sessions again.
+	manifestBackups := map[string][]byte{}
+	for _, id := range []string{session.ID, invocationSessionBody.ID} {
+		path, err := server.SessionStores.SessionPath(id)
+		require.NoError(t, err)
+		contents, err := os.ReadFile(filepath.Join(path, "session.json"))
+		require.NoError(t, err)
+		manifestBackups[id] = contents
+	}
 	require.NoError(t, server.SessionStores.Close())
 	corruptSessionManifest(t, server, session.ID)
 	corruptSessionManifest(t, server, invocationSessionBody.ID)
@@ -737,6 +748,11 @@ func TestContractSamples(t *testing.T) {
 		method: http.MethodGet, route: "/v1/projects/{projectID}/pinned-artifacts", auth: true,
 		values: projectRoute, status: http.StatusServiceUnavailable,
 	})
+	for id, contents := range manifestBackups {
+		path, err := server.SessionStores.SessionPath(id)
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(path, "session.json"), contents, 0o600))
+	}
 
 	// The Graph version and Hero publish responses had no sample, which is why the
 	// contract could still point `publishGraph`/`listGraphVersions` at
@@ -974,6 +990,95 @@ func TestContractSamples(t *testing.T) {
 		values: map[string]string{"graphID": "qc", "heroID": "qc-check"},
 		body:   map[string]any{"expectedDigest": localHeroDetail.Digest, "document": editedLocalHero},
 		status: http.StatusOK,
+	})
+
+	// setupServer leaves StandingApprovals and Attention nil (their routes answer
+	// 503/500 without them); the scope middleware binds each repo's DB per request.
+	server.StandingApprovals = &store.StandingApprovalRepo{}
+	server.Attention = &store.AttentionRepo{}
+
+	// Review R1 batch 1: the Run/approval read paths a client polls while a turn
+	// is in flight, plus the authoring reads behind them. Recorded after every
+	// existing sample so the normaliser's encounter-order stand-ins do not
+	// renumber anything already captured. Empty-list samples pin the envelope;
+	// their element shapes need an executing-Run fixture (a later batch).
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/sessions/{sessionID}", auth: true,
+		values: sessionRoute, status: http.StatusOK,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/sessions/{sessionID}/stats", auth: true,
+		values: sessionRoute, status: http.StatusOK,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/sessions/{sessionID}/branches", auth: true,
+		values: sessionRoute, status: http.StatusOK,
+	})
+	// The transcript read needs a committed Run: the fixture's own Run stays
+	// queued so `cancelRun` below still answers 200, and a queued Run has no
+	// transcript (500). A fresh Session gets its own turn, claimed and finalized
+	// through the same scoped repos the middleware builds.
+	transcriptSession := request(t, handler, http.MethodPost,
+		"/v1/projects/"+project.Project.ID+"/sessions",
+		map[string]any{"title": "contract transcript"}, true)
+	require.Equal(t, http.StatusCreated, transcriptSession.Code, transcriptSession.Body.String())
+	var transcriptSessionBody domain.Session
+	decodeData(t, transcriptSession, &transcriptSessionBody)
+	transcriptTurn := request(t, handler, http.MethodPost,
+		"/v1/sessions/"+transcriptSessionBody.ID+"/turns",
+		map[string]any{"text": "transcript"}, true)
+	require.Equal(t, http.StatusAccepted, transcriptTurn.Code, transcriptTurn.Body.String())
+	var transcriptSubmission domain.TurnSubmission
+	decodeData(t, transcriptTurn, &transcriptSubmission)
+	transcriptDB, err := server.SessionStores.OpenSession(context.Background(), transcriptSessionBody.ID)
+	require.NoError(t, err)
+	transcriptRuns := server.withSessionDB(transcriptDB, transcriptSessionBody.ID).Runs
+	_, err = transcriptRuns.Claim(context.Background(), transcriptSubmission.Run.ID)
+	require.NoError(t, err)
+	require.NoError(t, transcriptRuns.FinalizeSuccess(context.Background(), transcriptSubmission.Run.ID, domain.RunOutput{
+		Messages: []domain.ChatMessage{{Role: domain.RoleAssistant, Content: []domain.ContentBlock{
+			{Kind: domain.ContentText, Text: "contract answer"},
+		}}},
+	}))
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/runs/{runID}/messages", auth: true,
+		values: map[string]string{"runID": transcriptSubmission.Run.ID}, status: http.StatusOK,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/graphs/{graphID}", auth: true,
+		values: map[string]string{"graphID": "qc"}, status: http.StatusOK,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/global-heroes/{heroID}/versions", auth: true,
+		values: map[string]string{"heroID": "reviewer"}, status: http.StatusOK,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/global-heroes/{heroID}/resolved", auth: true,
+		values: map[string]string{"heroID": "reviewer"}, status: http.StatusOK,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/sessions/{sessionID}/standing-approvals", auth: true,
+		values: sessionRoute, status: http.StatusOK,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/attention", auth: true, status: http.StatusOK,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/sessions/{sessionID}/attention", auth: true,
+		values: sessionRoute, status: http.StatusOK,
+	})
+	// The decision path's rejection envelope: a client that mis-parses this
+	// cannot tell "approval gone" from "decision failed".
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/approval-requests/{approvalID}/decision", auth: true,
+		values: map[string]string{"approvalID": "00000000-0000-0000-0000-000000000000"},
+		body:   map[string]any{"decision": "approved"},
+		status: http.StatusNotFound,
+	})
+	// Last: cancelling mutates the Run every earlier sample read.
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/runs/{runID}/cancel", auth: true,
+		values: runRoute, status: http.StatusOK,
 	})
 
 	if os.Getenv(contractSampleUpdateEnv) != "1" {

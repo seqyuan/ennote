@@ -1,0 +1,61 @@
+{
+  "data": {
+    "document": {
+      "allowedTools": [],
+      "authority": "read_only",
+      "color": "blue",
+      "context": {
+        "allowedModes": [
+          "room",
+          "task_only"
+        ],
+        "defaultMode": "room",
+        "ownExecutionContinuity": "none"
+      },
+      "delegation": {
+        "admission": "auto_within_budget",
+        "allowedCallerKinds": [
+          "host"
+        ],
+        "allowedStrategies": [
+          "single"
+        ],
+        "budgetCeiling": {
+          "maxCostUsdMicros": 0,
+          "maxModelCalls": 4,
+          "maxOutputTokens": 4000,
+          "maxToolCalls": 16,
+          "maxTotalTokens": 20000,
+          "maxWallTimeMs": 120000
+        },
+        "maxConcurrentInstances": 1,
+        "maxInvocationsPerParentRun": 1
+      },
+      "description": "reviews",
+      "handle": "reviewer",
+      "icon": "user",
+      "maxLoopIterations": 8,
+      "model": {
+        "fallbacks": [],
+        "ref": "anthropic/claude-sonnet-4",
+        "thinkingEffort": "default"
+      },
+      "name": "Reviewer",
+      "outputContract": "text-v1",
+      "permissionCeiling": "ask",
+      "positioning": "review",
+      "prompt": "You review a diff and report what is wrong with it.",
+      "schemaVersion": 1,
+      "skills": []
+    },
+    "heroId": "reviewer",
+    "revision": {
+      "digest": "sha256:fabb5d92472b01edac64a13050328e1c9f63b755e9c6d535cd5a20ca62fab5d4",
+      "publishedAt": "2026-01-01T00:00:09Z",
+      "resourceId": "reviewer",
+      "schemaVersion": 1,
+      "version": 1
+    },
+    "source": "global"
+  }
+}

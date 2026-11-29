@@ -1,0 +1,16 @@
+{
+  "data": {
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0,
+    "decodeMs": 0,
+    "decodeTokens": 0,
+    "llmMs": 0,
+    "outputTokens": 0,
+    "steps": 0,
+    "toolMs": 0,
+    "ttftMs": 0,
+    "ttftSteps": 0,
+    "turns": 0,
+    "uncachedInputTokens": 0
+  }
+}
