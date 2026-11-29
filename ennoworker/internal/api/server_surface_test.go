@@ -85,7 +85,7 @@ var serverSurface = map[string][]string{
 		"Artifacts", "Branches", "CatalogDB", "Compactions", "Control", "DB",
 		"GraphBuilder", "InstanceID", "MCP", "Messages", "Models", "Policies",
 		"Projection", "Projects", "PromptGate", "Providers", "Queue", "Runs",
-		"Sandbox", "SessionStores", "Sessions", "SkillRoots", "Token", "UsageDB",
+		"RuntimeHome", "Sandbox", "SessionStores", "Sessions", "SkillRoots", "Token", "UsageDB",
 	},
 }
 

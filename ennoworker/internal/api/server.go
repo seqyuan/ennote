@@ -161,6 +161,10 @@ type Server struct {
 	// ENNOTE_HOST_ROOTS. Every host path the picker lists, creates, or turns into
 	// a project must resolve inside Home or one of these roots.
 	HostRoots []string
+	// RuntimeHome is ENNOTE_HOME. A project workspace root must not contain it
+	// (or sit inside it): the sandbox would bind the bootstrap token and
+	// hook/policy config, and every Run would fail the runtime I/O overlap check.
+	RuntimeHome string
 }
 
 func (s *Server) Handler() http.Handler {
@@ -782,6 +786,18 @@ func (s *Server) createProject(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeHostDirectoryError(w, r, err)
 		return
+	}
+	if s.RuntimeHome != "" {
+		runtimeHome, err := canonicalHostRoot(s.RuntimeHome)
+		if err != nil {
+			writeInternal(w, r, err)
+			return
+		}
+		if pathInside(hostPath, runtimeHome) || pathInside(runtimeHome, hostPath) {
+			writeError(w, r, http.StatusBadRequest, "host_directory_contains_runtime",
+				"workspace root overlaps the Ennote runtime directory (ENNOTE_HOME); choose a directory outside it, or move ENNOTE_HOME elsewhere", false)
+			return
+		}
 	}
 	project, workspace, err := s.Projects.CreateWithWorkspace(r.Context(), domain.CreateProjectInput{
 		Name: input.Name, Description: input.Description, HostPath: hostPath,

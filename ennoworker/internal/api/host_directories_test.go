@@ -153,6 +153,49 @@ func TestCreateProjectRefusesHostPathsOutsideEveryRoot(t *testing.T) {
 	assert.Contains(t, relative.Body.String(), "invalid_host_directory")
 }
 
+func TestCreateProjectRefusesRootsOverlappingRuntimeHome(t *testing.T) {
+	server, handler := setupServer(t, nil)
+	runtimeHome := filepath.Join(server.HostHome, ".ennote")
+	require.NoError(t, os.MkdirAll(runtimeHome, 0o700))
+	server.RuntimeHome = runtimeHome
+
+	// Ancestor of ENNOTE_HOME (the $HOME-as-project-root shape).
+	refused := request(t, handler, http.MethodPost, "/v1/projects",
+		map[string]any{"name": "home", "hostPath": server.HostHome}, true)
+	require.Equal(t, http.StatusBadRequest, refused.Code, refused.Body.String())
+	assert.Contains(t, refused.Body.String(), "host_directory_contains_runtime")
+
+	// "~" expands to the same ancestor and must be refused too.
+	t.Setenv("HOME", server.HostHome)
+	refused = request(t, handler, http.MethodPost, "/v1/projects",
+		map[string]any{"name": "tilde", "hostPath": "~"}, true)
+	require.Equal(t, http.StatusBadRequest, refused.Code, refused.Body.String())
+	assert.Contains(t, refused.Body.String(), "host_directory_contains_runtime")
+
+	// Equal to ENNOTE_HOME, and inside it.
+	for _, root := range []string{runtimeHome, filepath.Join(runtimeHome, "projects")} {
+		refused = request(t, handler, http.MethodPost, "/v1/projects",
+			map[string]any{"name": "runtime", "hostPath": root}, true)
+		require.Equal(t, http.StatusBadRequest, refused.Code, refused.Body.String())
+		assert.Contains(t, refused.Body.String(), "host_directory_contains_runtime")
+	}
+
+	// A symlink resolving to the ancestor is refused after resolution.
+	link := filepath.Join(server.HostHome, "link-home")
+	require.NoError(t, os.Symlink(server.HostHome, link))
+	refused = request(t, handler, http.MethodPost, "/v1/projects",
+		map[string]any{"name": "link", "hostPath": link}, true)
+	require.Equal(t, http.StatusBadRequest, refused.Code, refused.Body.String())
+	assert.Contains(t, refused.Body.String(), "host_directory_contains_runtime")
+
+	// A normal sibling subdirectory still works.
+	okDir := filepath.Join(server.HostHome, "code", "myproj")
+	require.NoError(t, os.MkdirAll(okDir, 0o755))
+	accepted := request(t, handler, http.MethodPost, "/v1/projects",
+		map[string]any{"name": "ok", "hostPath": okDir}, true)
+	require.Equal(t, http.StatusCreated, accepted.Code, accepted.Body.String())
+}
+
 func crumbPaths(listing hostDirectoryListing) []string {
 	paths := make([]string, 0, len(listing.Crumbs))
 	for _, crumb := range listing.Crumbs {

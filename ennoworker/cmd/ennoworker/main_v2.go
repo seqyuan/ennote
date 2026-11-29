@@ -328,6 +328,7 @@ func run() error {
 		GraphBuilder:   &graphbuilder.Service{Sources: globalSources, Completer: builderCompleter, ValidatorFactory: builderValidators},
 		Packs:          packInstaller,
 		HostRoots:      cfg.HostRoots,
+		RuntimeHome:    cfg.HomeDir,
 		GraphRuns:      graphRuns,
 		SkillCatalog:   skillCatalog,
 		CheckRunner:    &store.CheckTaskRunner{PolicyResolver: store.FlowCheckPolicyResolver(policyFiles)},
