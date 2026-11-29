@@ -534,22 +534,6 @@ var resourceSources = map[string]resourceSource{
 	"mcp_request":         {"mcp_requests", "id"},
 }
 
-func (m *Manager) CloseIdle(before time.Time) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	var first error
-	for sessionID, current := range m.handles {
-		if !current.lastUsed.Before(before) {
-			continue
-		}
-		if err := current.db.Close(); err != nil && first == nil {
-			first = err
-		}
-		delete(m.handles, sessionID)
-	}
-	return first
-}
-
 func (m *Manager) Close() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
