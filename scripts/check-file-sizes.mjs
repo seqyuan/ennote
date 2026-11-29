@@ -41,7 +41,7 @@ export const BUDGETS = [
 export const RECORDED_CEILINGS = {
   "hooks/useAgentSession.ts": 700,
   "hooks/useChatComposer.ts": 520, // turn Skills/graph pill state + submit gates
-  "lib/session-store.ts": 600,
+  "lib/session-store.ts": 619, // streaming upsert notifications coalesce to one per frame (scheduleNotify)
   "lib/chat-messages.ts": 600,
   // The Graph editor carries a save session (a queue, a conflict choice, a
   // published/binding identity). Three presentational pieces already moved out —

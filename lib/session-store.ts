@@ -109,6 +109,7 @@ export class SessionStore {
 
   private listeners = new Set<Listener>();
   private snapshot: SessionStoreSnapshot | null = null;
+  private notifyFrame: number | null = null;
 
   constructor(sessionId: string) {
     this.sessionId = sessionId;
@@ -258,7 +259,7 @@ export class SessionStore {
       next[index] = { ...next[index], ...message };
       this.transient = next;
     }
-    this.notify();
+    this.scheduleNotify();
   };
 
   /**
@@ -317,6 +318,10 @@ export class SessionStore {
 
   dispose = (): void => {
     this.disposed = true;
+    if (this.notifyFrame !== null) {
+      if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(this.notifyFrame);
+      this.notifyFrame = null;
+    }
     this.requestController?.abort();
     this.streamController?.abort();
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
@@ -529,8 +534,30 @@ export class SessionStore {
   }
 
   private notify(): void {
+    if (this.notifyFrame !== null) {
+      if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(this.notifyFrame);
+      this.notifyFrame = null;
+    }
     this.snapshot = null;
     for (const listener of this.listeners) listener();
+  }
+
+  // Streaming deltas arrive faster than the display refreshes, and every
+  // notification re-renders the growing message (full markdown re-parse).
+  // Coalesce upsert notifications to one per frame. The state and snapshot
+  // invalidation stay immediate — only the subscriber callback is deferred —
+  // so projection reference semantics are unchanged.
+  private scheduleNotify(): void {
+    this.snapshot = null;
+    if (this.notifyFrame !== null) return;
+    if (typeof requestAnimationFrame !== "function") {
+      this.notify();
+      return;
+    }
+    this.notifyFrame = requestAnimationFrame(() => {
+      this.notifyFrame = null;
+      if (!this.disposed) this.notify();
+    });
   }
 }
 

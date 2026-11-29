@@ -130,6 +130,87 @@ describe("SessionStore residency (phase A)", () => {
     unsubscribe();
   });
 
+  it("coalesces streaming upsert notifications to one per frame", () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => frames.push(callback));
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    try {
+      const registry = createSessionRegistry();
+      const store = registry.getStore("s1");
+      const listener = vi.fn();
+      const unsubscribe = store.subscribe(listener);
+
+      store.upsertTransient({ id: "a1", role: "assistant", text: "one" });
+      store.upsertTransient({ id: "a1", role: "assistant", text: "one two" });
+      store.upsertTransient({ id: "a1", role: "assistant", text: "one two three" });
+
+      // State and snapshot are current immediately; only the callback waits.
+      expect(store.getSnapshot().transient[0].text).toBe("one two three");
+      expect(listener).not.toHaveBeenCalled();
+      expect(frames).toHaveLength(1);
+
+      frames.shift()!(0);
+      expect(listener).toHaveBeenCalledTimes(1);
+
+      // The next delta schedules a fresh frame.
+      store.upsertTransient({ id: "a1", role: "assistant", text: "one two three four" });
+      expect(frames).toHaveLength(1);
+      frames.shift()!(0);
+      expect(listener).toHaveBeenCalledTimes(2);
+      unsubscribe();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("an immediate notification supersedes a pending coalesced frame", () => {
+    const frames: FrameRequestCallback[] = [];
+    const cancelled: number[] = [];
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => frames.push(callback));
+    vi.stubGlobal("cancelAnimationFrame", (id: number) => cancelled.push(id));
+    try {
+      const registry = createSessionRegistry();
+      const store = registry.getStore("s1");
+      const listener = vi.fn();
+      const unsubscribe = store.subscribe(listener);
+
+      store.upsertTransient({ id: "a1", role: "assistant", text: "streaming" });
+      expect(frames).toHaveLength(1);
+      store.appendTransient({ id: "u1", role: "user", text: "meanwhile" });
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(cancelled).toHaveLength(1);
+
+      // The superseded frame must not fire a second notification.
+      frames.length = 0;
+      store.removeTransient("u1");
+      expect(listener).toHaveBeenCalledTimes(2);
+      unsubscribe();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("dispose cancels a pending coalesced frame", () => {
+    const frames: FrameRequestCallback[] = [];
+    const cancelled: number[] = [];
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => frames.push(callback));
+    vi.stubGlobal("cancelAnimationFrame", (id: number) => cancelled.push(id));
+    try {
+      const registry = createSessionRegistry();
+      const store = registry.getStore("s1");
+      const listener = vi.fn();
+      store.subscribe(listener);
+      store.upsertTransient({ id: "a1", role: "assistant", text: "streaming" });
+      store.dispose();
+      expect(cancelled).toHaveLength(1);
+      // Even if the frame callback still runs, a disposed store stays silent.
+      frames.shift()!(0);
+      expect(listener).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("evicts least-recently-used stores beyond the cap", () => {
     const registry = createSessionRegistry();
     for (let index = 0; index < 9; index += 1) registry.getStore(`s${index}`);
