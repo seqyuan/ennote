@@ -7,6 +7,7 @@ import type { AgentRun, ApprovalDecision, QuestionAnswer, ToolApprovalRequest } 
 import type { RunUsage, SessionContextUsage } from "@/hooks/chat-controller-types";
 import type { TurnMessage } from "@/lib/chat-messages";
 import { runFailureMessage, errorMessage } from "@/lib/provider-errors";
+import type { Translator } from "@/lib/messages";
 import { registerChildProgress } from "@/hooks/useChildProgress";
 import { apiFetch, apiResponse } from "@/lib/worker-api.client";
 import type { components } from "@/lib/worker-api.gen";
@@ -81,7 +82,7 @@ export function useAgentSession({ sessionId, lineageId, appendMessage, upsertMes
     let terminal = false;
     try {
       if (run.runKind === "context_compaction") {
-        terminal = await streamCompactionEvents(run.id, setStatus, signal);
+        terminal = await streamCompactionEvents(run.id, setStatus, signal, t);
       } else {
         const streamState = streamStates.current.get(run.id) ?? newAgentStreamState();
         streamStates.current.set(run.id, streamState);
@@ -99,7 +100,7 @@ export function useAgentSession({ sessionId, lineageId, appendMessage, upsertMes
             if (generation.current !== version) return;
             settleFollowUp(id);
           },
-        }, streamState, cursor);
+        }, streamState, cursor, t);
       }
     } catch (err) {
       terminal = err instanceof TerminalRunError;
@@ -240,7 +241,7 @@ export function useAgentSession({ sessionId, lineageId, appendMessage, upsertMes
       setStatus(activeRun.status === "waiting_for_approval" ? encodeRunStatus("waiting_approval") : "");
       return true;
     } catch (err) {
-      setError(errorMessage(err, "Failed to steer the run"));
+      setError(errorMessage(err, t("conversation.error.steer")));
       return false;
     }
   }, [activeRun, appendMessage, pendingApproval, t]);
@@ -260,7 +261,7 @@ export function useAgentSession({ sessionId, lineageId, appendMessage, upsertMes
     } catch (err) {
       // The run ended between render and submit: the caller can fall back to a
       // normal turn submission instead of dropping the message.
-      const message = errorMessage(err, "Failed to send follow-up");
+      const message = errorMessage(err, t("conversation.error.followUp"));
       const runEnded = /not active|not_active/i.test(message);
       if (!runEnded) setError(message);
       return { queued: false, runEnded };
@@ -275,10 +276,10 @@ export function useAgentSession({ sessionId, lineageId, appendMessage, upsertMes
       settleFollowUp(id);
       return true;
     } catch (err) {
-      setError(errorMessage(err, "Failed to cancel the queued message"));
+      setError(errorMessage(err, t("conversation.error.cancelFollowUp")));
       return false;
     }
-  }, [activeRun, settleFollowUp]);
+  }, [activeRun, settleFollowUp, t]);
 
   const answerQuestion = useCallback(async (answers: QuestionAnswer[]) => {
     const approval = pendingApproval;
@@ -295,11 +296,11 @@ export function useAgentSession({ sessionId, lineageId, appendMessage, upsertMes
         watchRun({ ...activeRun, status: "queued" });
       }
     } catch (err) {
-      setError(errorMessage(err, "Failed to answer the question"));
+      setError(errorMessage(err, t("conversation.error.answerQuestion")));
     } finally {
       setAnsweringQuestion(false);
     }
-  }, [activeRun, answeringQuestion, pendingApproval, watchRun]);
+  }, [activeRun, answeringQuestion, pendingApproval, watchRun, t]);
 
   const decideApproval = useCallback(async (decision: ApprovalDecision, standingGrantCallIndexes?: number[]) => {
     const approval = pendingApproval;
@@ -381,7 +382,7 @@ export function newAgentStreamState(): AgentStreamState {
   };
 }
 
-async function streamCompactionEvents(runId: string, setStatus: (status: string) => void, signal: AbortSignal): Promise<boolean> {
+async function streamCompactionEvents(runId: string, setStatus: (status: string) => void, signal: AbortSignal, t: Translator): Promise<boolean> {
   const response = await apiResponse(`/v1/runs/${encodeURIComponent(runId)}/events`, { signal });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const reader = response.body?.getReader();
@@ -404,11 +405,11 @@ async function streamCompactionEvents(runId: string, setStatus: (status: string)
           case "context_compaction_retry_scheduled": setStatus(encodeRunStatus("compaction_retry_wait", String(event.payload?.delayMs ?? 0))); break;
           case "context_compaction_retry_started": setStatus(encodeRunStatus("compaction_retry")); break;
           case "context_compaction_completed": setStatus(encodeRunStatus("checkpoint_ready")); break;
-          case "context_compaction_failed": throw new TerminalRunError("Context compaction failed.");
-          case "context_compaction_cancelled": throw new TerminalRunError("Context compaction was cancelled.");
+          case "context_compaction_failed": throw new TerminalRunError(t("conversation.compaction.failed"));
+          case "context_compaction_cancelled": throw new TerminalRunError(t("conversation.compaction.cancelled"));
           case "run_succeeded": return true;
-          case "run_failed": throw new TerminalRunError(runFailureMessage(event.payload?.errorCode));
-          case "run_cancelled": throw new TerminalRunError("Context compaction was cancelled.");
+          case "run_failed": throw new TerminalRunError(runFailureMessage(event.payload?.errorCode, t));
+          case "run_cancelled": throw new TerminalRunError(t("conversation.compaction.cancelled"));
         }
       }
     }
@@ -432,6 +433,7 @@ export async function streamAgentEvents(
   },
   state: AgentStreamState,
   cursor: { value?: string },
+  t: Translator,
 ): Promise<boolean> {
   const headers = new Headers();
   if (cursor.value) headers.set("Last-Event-ID", cursor.value);
@@ -484,7 +486,7 @@ export async function streamAgentEvents(
     const value = assistant(iteration);
     upsertMessage({ id: `${runId}-assistant-${iteration}`, role: "assistant", text: value.text, thinking: value.thinking });
   }
-  function upsertTool(payload: Record<string, unknown>, state: TurnMessage["toolState"], fallback: string) {
+  function upsertTool(payload: Record<string, unknown>, state: TurnMessage["toolState"]) {
     const callID = toolCallIdOf(payload);
     const args = payload.arguments && typeof payload.arguments === "object" && !Array.isArray(payload.arguments)
       ? payload.arguments as Record<string, unknown> : undefined;
@@ -494,7 +496,7 @@ export async function streamAgentEvents(
       kind: "tool",
       toolCallId: callID,
       toolName: String(payload.toolName ?? payload.name ?? "tool"),
-      text: String(payload.content ?? payload.reason ?? fallback),
+      text: String(payload.content ?? payload.reason ?? ""),
       arguments: args,
       argumentsFragment: typeof payload.argumentsFragment === "string" ? payload.argumentsFragment : undefined,
       isError: Boolean(payload.isError) || state === "failed",
@@ -578,7 +580,7 @@ export async function streamAgentEvents(
             partial.argumentsFragment += String(payload.argumentsFragment ?? "");
             toolDeltas.set(key, partial);
             upsertTool({ ...payload, toolCallId: partial.id || key, toolName: partial.name,
-              argumentsFragment: partial.argumentsFragment }, "pending", "Collecting tool arguments…");
+              argumentsFragment: partial.argumentsFragment }, "pending");
             break;
           }
           case "child_progress": {
@@ -635,7 +637,7 @@ export async function streamAgentEvents(
             const startedID = toolCallIdOf(payload);
             state.finishedTools.delete(startedID);
             state.toolOutputs.delete(startedID);
-            setStatus(encodeRunStatus("running_tool", String(payload.toolName ?? "tool"))); upsertTool(payload, "running", "Running");
+            setStatus(encodeRunStatus("running_tool", String(payload.toolName ?? "tool"))); upsertTool(payload, "running");
             break;
           }
           case "tool_call_completed": {
@@ -644,14 +646,14 @@ export async function streamAgentEvents(
             const callID = toolCallIdOf(payload);
             toolOutputs.delete(callID); // final result replaces the live preview
             state.finishedTools.add(callID);
-            upsertTool(payload, payload.isError ? "failed" : "completed", "No output");
+            upsertTool(payload, payload.isError ? "failed" : "completed");
             break;
           }
           case "tool_call_failed": {
             const callID = toolCallIdOf(payload);
             toolOutputs.delete(callID);
             state.finishedTools.add(callID);
-            upsertTool(payload, "failed", "Tool call failed.");
+            upsertTool(payload, "failed");
             break;
           }
           case "tool_policy_denied":
@@ -660,7 +662,7 @@ export async function streamAgentEvents(
             // Terminal for the call like a completion: a later delta would flip the
             // card back to running.
             state.finishedTools.add(toolCallIdOf(payload));
-            upsertTool(payload, String(payload.reason ?? "").includes("approval_rejected") ? "rejected" : "failed", "Tool call skipped."); break;
+            upsertTool(payload, String(payload.reason ?? "").includes("approval_rejected") ? "rejected" : "failed"); break;
           case "model_route_selected": setStatus(encodeRunStatus("using_model", String(payload.apiModel ?? "selected model"))); break;
           case "vision_fallback_started": setStatus(encodeRunStatus("describing_image")); break;
           case "vision_fallback_completed": setStatus(encodeRunStatus("image_ready")); break;
@@ -682,7 +684,7 @@ export async function streamAgentEvents(
           case "run_succeeded": setStatus(encodeRunStatus("completed")); return true;
           case "run_cancelled": setStatus(encodeRunStatus("cancelled")); return true;
           case "run_interrupted": setStatus(encodeRunStatus("interrupted")); return true;
-          case "run_failed": throw new TerminalRunError(runFailureMessage(payload.errorCode as string | undefined));
+          case "run_failed": throw new TerminalRunError(runFailureMessage(payload.errorCode as string | undefined, t));
         }
       }
     }

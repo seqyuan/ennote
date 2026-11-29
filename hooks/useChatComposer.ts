@@ -218,11 +218,11 @@ export function useChatComposer(deps: ChatComposerDeps): { composer: ComposerVie
         restoreAttachments(image, attachments);
         agent.removeTransient(optimisticId);
         agent.setStatus("");
-        agent.setError(errorMessage(reason, "Failed to send the message"));
+        agent.setError(errorMessage(reason, t("composer.error.send")));
       }
     }
   }, [selectedSession, pendingImage, textAttachments, agent, selectedModelId,
-    selectedHeroId, heroes, pendingSkills, setInputVersioned, thinkingEffort, clearAttachments, restoreAttachments]);
+    selectedHeroId, heroes, pendingSkills, setInputVersioned, thinkingEffort, clearAttachments, restoreAttachments, t]);
 
   // A Skill or graph pill is meaningless while a run is active: steer and follow-up
   // carry text only, so the picker must not offer them.
@@ -232,7 +232,7 @@ export function useChatComposer(deps: ChatComposerDeps): { composer: ComposerVie
   // the selected Session when it creates the Run.
   const invokeGraph = useCallback(async (name: string, version?: number, rawParams?: string) => {
     if (!selectedSession) {
-      agent.setError("Select a session before invoking a graph.");
+      agent.setError(t("composer.error.selectSessionForGraph"));
       return false;
     }
     const inputs: Record<string, string> = {};
@@ -254,10 +254,10 @@ export function useChatComposer(deps: ChatComposerDeps): { composer: ComposerVie
       agent.setError(null);
       return true;
     } catch (reason) {
-      agent.setError(reason instanceof Error ? reason.message : "Failed to invoke graph");
+      agent.setError(reason instanceof Error ? reason.message : t("composer.error.invokeGraph"));
       return false;
     }
-  }, [selectedSession, agent, setInputVersioned]);
+  }, [selectedSession, agent, setInputVersioned, t]);
 
   const policyId = selectedPermissionPolicyID();
 
@@ -303,11 +303,11 @@ export function useChatComposer(deps: ChatComposerDeps): { composer: ComposerVie
     if (input.startsWith("/") && expandedVersion !== draftVersion && selectedProject) {
       const outcome = await expandDraftOrFallback(input, {
         project: selectedProject, session: selectedSession, draftVersion,
-      }, "Failed to expand prompt template");
+      }, t("composer.error.expandTemplate"));
       if (!outcome) return; // aborted or stale
       if (outcome.status === "matched") {
         if (outcome.diagnostics.some((d) => d.code === "arguments_fallback")) {
-          setExpandDiag("Arguments could not be fully parsed; using raw input.");
+          setExpandDiag(t("composer.expand.argumentsFallback"));
         }
         return;
       }
@@ -320,7 +320,7 @@ export function useChatComposer(deps: ChatComposerDeps): { composer: ComposerVie
 
     void sendTurn(input, policyId ?? "");
   }, [selectedSession, input, pendingImage, textAttachments.length, policyId, permissionMode, pendingGraph,
-     agent, sendTurn, selectedProject, selectedHeroId, expandedVersion, draftVersion, invokeGraph, expandDraftOrFallback, setExpandDiag]);
+     agent, sendTurn, selectedProject, selectedHeroId, expandedVersion, draftVersion, invokeGraph, expandDraftOrFallback, setExpandDiag, t]);
 
   const steer = useCallback(async () => {
     if (!agent.activeRunID || !input.trim()) return;
@@ -333,7 +333,7 @@ export function useChatComposer(deps: ChatComposerDeps): { composer: ComposerVie
     if (input.startsWith("/") && expandedVersion !== draftVersion && selectedProject) {
       const outcome = await expandDraftOrFallback(input, {
         project: selectedProject, session: selectedSession, draftVersion,
-      }, "Failed to expand");
+      }, t("composer.error.expand"));
       if (!outcome) return; // aborted or stale
       if (outcome.status === "matched") return;
       if (outcome.status === "fallthrough") {
@@ -387,20 +387,20 @@ export function useChatComposer(deps: ChatComposerDeps): { composer: ComposerVie
       void agent.refreshSelectedSession();
     }).catch((reason) => {
       if (selectedSessionRef.current === selectedSession) {
-        agent.setError(errorMessage(reason, "Failed to select model"));
+        agent.setError(errorMessage(reason, t("composer.error.selectModel")));
       }
     });
-  }, [agent, selectedSession]);
+  }, [agent, selectedSession, t]);
 
   const startCompaction = useCallback(async () => {
     if (!selectedSession || agent.activeRunID) return;
     const session = await agent.refreshSelectedSession();
     if (!session?.activeLeafMessageId) {
-      agent.setError("This session has no conversation history to compact.");
+      agent.setError(t("composer.error.noHistoryToCompact"));
       return;
     }
     setCompactionPrompt({ open: true, instructions: "", busy: false });
-  }, [agent, selectedSession]);
+  }, [agent, selectedSession, t]);
 
   const confirmCompaction = useCallback(async () => {
     if (!selectedSession || agent.activeRunID) return;
@@ -409,7 +409,7 @@ export function useChatComposer(deps: ChatComposerDeps): { composer: ComposerVie
     try {
       const session = await agent.refreshSelectedSession();
       if (!session?.activeLeafMessageId) {
-        agent.setError("This session has no conversation history to compact.");
+        agent.setError(t("composer.error.noHistoryToCompact"));
         setCompactionPrompt({ open: false, instructions: "", busy: false });
         return;
       }
@@ -425,7 +425,7 @@ export function useChatComposer(deps: ChatComposerDeps): { composer: ComposerVie
       agent.setError((reason as Error).message);
       setCompactionPrompt((current) => ({ ...current, busy: false }));
     }
-  }, [agent, compactionPrompt.instructions, selectedSession]);
+  }, [agent, compactionPrompt.instructions, selectedSession, t]);
 
   const cancelCompaction = useCallback(() => {
     setCompactionPrompt((current) =>

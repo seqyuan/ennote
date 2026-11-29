@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useT } from "@/components/LocaleProvider";
 import type { TextAttachment } from "@/components/Composer";
 import { errorMessage } from "@/lib/provider-errors";
 import { encodeRunStatus } from "@/lib/run-status-copy";
@@ -40,6 +41,7 @@ export function useAttachments(deps: {
   selectedSession: string | null;
   runtime: AttachmentRuntime;
 }) {
+  const t = useT();
   const { selectedProject, selectedSession, runtime } = deps;
   const [pendingImage, setPendingImage] = useState<ImageArtifact | null>(null);
   const [textAttachments, setTextAttachments] = useState<TextAttachment[]>([]);
@@ -57,36 +59,36 @@ export function useAttachments(deps: {
       setPendingImage(artifact);
       runtime.setError(null);
     } catch (reason) {
-      runtime.setError(errorMessage(reason, "Failed to attach the image"));
+      runtime.setError(errorMessage(reason, t("composer.attach.error.upload")));
     } finally {
       runtime.setStatus("");
     }
-  }, [selectedProject, selectedSession, runtime]);
+  }, [selectedProject, selectedSession, runtime, t]);
 
   const attachFiles = useCallback(async (files: File[]) => {
     if (!selectedSession) return;
     const images = files.filter((file) => file.type.startsWith("image/"));
     const documents = files.filter((file) => !file.type.startsWith("image/"));
     if (images[0]) await uploadImage(images[0]);
-    if (images.length > 1) runtime.setError("Only one image can be attached to a turn.");
+    if (images.length > 1) runtime.setError(t("composer.attach.error.oneImage"));
 
     const accepted: TextAttachment[] = [];
     for (const file of documents) {
       if (!isSupportedTextAttachment(file)) {
-        runtime.setError(`${file.name} is not a supported text attachment.`);
+        runtime.setError(t("composer.attach.error.unsupported", { name: file.name }));
         continue;
       }
       if (file.size > 1 << 20) {
-        runtime.setError(`${file.name} exceeds the 1 MiB text attachment limit.`);
+        runtime.setError(t("composer.attach.error.tooLarge", { name: file.name }));
         continue;
       }
       accepted.push({ id: genId(), name: file.name, size: file.size, text: await file.text() });
     }
     if (accepted.length) {
       setTextAttachments((current) => [...current, ...accepted].slice(0, 3));
-      if (textAttachments.length + accepted.length > 3) runtime.setError("A turn can include at most three text files.");
+      if (textAttachments.length + accepted.length > 3) runtime.setError(t("composer.attach.error.maxThree"));
     }
-  }, [selectedSession, runtime, textAttachments.length, uploadImage]);
+  }, [selectedSession, runtime, textAttachments.length, uploadImage, t]);
 
   const removeTextAttachment = useCallback((id: string) => {
     setTextAttachments((current) => current.filter((item) => item.id !== id));

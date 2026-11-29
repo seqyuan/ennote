@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/LocaleProvider";
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/worker-api.client";
 import type { components } from "@/lib/worker-api.gen";
@@ -25,6 +26,7 @@ export function useRunTranscript(runId: string | null): {
   error: string | null;
   loadOlder: () => void;
 } {
+  const t = useT();
   const [messages, setMessages] = useState<RunMessagePage["messages"]>([]);
   const [nextBefore, setNextBefore] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
@@ -56,7 +58,7 @@ export function useRunTranscript(runId: string | null): {
           if (controller.signal.aborted) return;
           setMessages([]);
           setNextBefore(null);
-          setError(reason instanceof Error ? reason.message : "Failed to load the run transcript");
+          setError(reason instanceof Error ? reason.message : t("run.error.transcript"));
         })
         .finally(() => {
           if (!controller.signal.aborted) setLoading(false);
@@ -66,7 +68,7 @@ export function useRunTranscript(runId: string | null): {
       window.clearTimeout(start);
       controller.abort();
     };
-  }, [runId]);
+  }, [runId, t]);
 
   // Older pages prepend; the Worker reports a non-overlapping ordinal range, so
   // an ordinal already held is dropped rather than duplicated.
@@ -84,10 +86,10 @@ export function useRunTranscript(runId: string | null): {
         setError(null);
       })
       .catch((reason: unknown) => {
-        setError(reason instanceof Error ? reason.message : "Failed to load older transcript messages");
+        setError(reason instanceof Error ? reason.message : t("run.error.olderTranscript"));
       })
       .finally(() => setLoadingOlder(false));
-  }, [runId, nextBefore]);
+  }, [runId, nextBefore, t]);
 
   return { messages, hasMore: nextBefore !== null, loading, loadingOlder, error, loadOlder };
 }

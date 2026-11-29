@@ -8,7 +8,10 @@ vi.mock("@/lib/worker-api.client", () => ({
   WorkerGenerationChangedError: class WorkerGenerationChangedError extends Error {},
 }));
 
+import { translate } from "@/lib/messages";
 import { newAgentStreamState, streamAgentEvents } from "@/hooks/useAgentSession";
+
+const t = (key: string, params?: Record<string, string | number>) => translate("en", key, params);
 
 function sse(frames: string[]): Response {
   return new Response(frames.join(""), { status: 200, headers: { "Content-Type": "text/event-stream" } });
@@ -27,7 +30,7 @@ async function read(runId: string, response: Response, cursor: { value?: string 
   upsertMessage = vi.fn(), signal = new AbortController().signal) {
   apiResponse.mockResolvedValueOnce(response);
   const terminal = await streamAgentEvents(
-    runId, upsertMessage, vi.fn(), vi.fn(), vi.fn(), signal, approvals(), state, cursor,
+    runId, upsertMessage, vi.fn(), vi.fn(), vi.fn(), signal, approvals(), state, cursor, t,
   );
   return { terminal, state, upsertMessage };
 }

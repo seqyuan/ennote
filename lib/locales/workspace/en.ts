@@ -41,4 +41,9 @@ export const workspaceEn: Record<string, string> = {
   "fileTree.rename": "Rename",
   "fileTree.delete": "Delete",
   "fileTree.copyPath": "Copy path",
+  "fileTree.error.nameSegment": "A name cannot contain a slash or be . or ..",
+  "fileTree.deleteConfirm.title": "Delete {name}?",
+  "fileTree.deleteConfirm.dirDescription": "The directory and everything inside it is deleted. There is no trash.",
+  "fileTree.deleteConfirm.fileDescription": "The file is deleted. There is no trash.",
+  "fileTree.deleteConfirm.confirm": "Delete",
 };

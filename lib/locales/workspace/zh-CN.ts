@@ -40,4 +40,9 @@ export const workspaceZhCN: Record<string, string> = {
   "fileTree.rename": "重命名",
   "fileTree.delete": "删除",
   "fileTree.copyPath": "复制路径",
+  "fileTree.error.nameSegment": "名称不能包含斜杠，也不能是 . 或 ..",
+  "fileTree.deleteConfirm.title": "删除 {name}？",
+  "fileTree.deleteConfirm.dirDescription": "目录及其中的所有内容将被删除，没有回收站。",
+  "fileTree.deleteConfirm.fileDescription": "文件将被删除，没有回收站。",
+  "fileTree.deleteConfirm.confirm": "删除",
 };

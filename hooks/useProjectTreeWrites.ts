@@ -3,6 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 
 import { confirmAction } from "@/components/ui/confirm";
+import { useT } from "@/components/LocaleProvider";
 import {
   createProjectEntry,
   deleteProjectEntry,
@@ -42,6 +43,7 @@ export function useProjectTreeWrites(input: {
   forgetDir: (path: string) => void;
   setError: (message: string | null) => void;
 }) {
+  const t = useT();
   const { projectId, rows, focusedPath, menuPath, expand, focusRow, refreshDir, forgetDir, setError } = input;
   // One slot, because one name is being typed at a time.
   const [pending, setPending] = useState<PendingName | null>(null);
@@ -49,12 +51,12 @@ export function useProjectTreeWrites(input: {
   const inFlight = useRef(false);
 
   /** A name is a path segment, never a path. */
-  const nameProblem = (name: string): string | null => {
+  const nameProblem = useCallback((name: string): string | null => {
     if (name.includes("/") || name === "." || name === "..") {
-      return "A name cannot contain a slash or be . or ..";
+      return t("fileTree.error.nameSegment");
     }
     return null;
-  };
+  }, [t]);
 
   const joinPath = (parent: string, name: string): string =>
     `${parent === "/workspace" ? "/workspace" : parent}/${name}`;
@@ -111,7 +113,7 @@ export function useProjectTreeWrites(input: {
       inFlight.current = false;
       setBusy(false);
     }
-  }, [pending, projectId, refreshDir, focusRow, setError]);
+  }, [pending, projectId, nameProblem, refreshDir, focusRow, setError]);
 
   const submitRename = useCallback(async (entry: WorkspaceFileEntry, rawName: string) => {
     if (!projectId) return;
@@ -139,7 +141,7 @@ export function useProjectTreeWrites(input: {
       inFlight.current = false;
       setBusy(false);
     }
-  }, [projectId, refreshDir, forgetDir, focusRow, setError]);
+  }, [projectId, nameProblem, refreshDir, forgetDir, focusRow, setError]);
 
   const requestDelete = useCallback(async () => {
     if (!projectId) return;
@@ -147,11 +149,11 @@ export function useProjectTreeWrites(input: {
     if (!row) return;
     const { entry } = row;
     const confirmed = await confirmAction({
-      title: `Delete ${entry.name}?`,
+      title: t("fileTree.deleteConfirm.title", { name: entry.name }),
       description: entry.isDir
-        ? "The directory and everything inside it is deleted. There is no trash."
-        : "The file is deleted. There is no trash.",
-      confirmLabel: "Delete",
+        ? t("fileTree.deleteConfirm.dirDescription")
+        : t("fileTree.deleteConfirm.fileDescription"),
+      confirmLabel: t("fileTree.deleteConfirm.confirm"),
       tone: "danger",
     });
     if (!confirmed) return;
@@ -168,7 +170,7 @@ export function useProjectTreeWrites(input: {
       inFlight.current = false;
       setBusy(false);
     }
-  }, [projectId, rows, menuPath, refreshDir, forgetDir, setError]);
+  }, [projectId, rows, menuPath, t, refreshDir, forgetDir, setError]);
 
 
   return {

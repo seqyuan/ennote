@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/LocaleProvider";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { HeroSummary } from "@/components/settings/types";
 import { errorMessage } from "@/lib/provider-errors";
@@ -49,6 +50,7 @@ export function usePromptExpansion(deps: PromptExpansionDeps): {
   expandDiag: string | null;
   setExpandDiag: (diag: string | null) => void;
 } {
+  const t = useT();
   const { selectedProject, selectedSession, input, promptCatalog, heroes, setInput, setError } = deps;
 
   const [draftVersion, setDraftVersion] = useState(0);
@@ -143,7 +145,7 @@ export function usePromptExpansion(deps: PromptExpansionDeps): {
         case "matched": {
           const text = result.text.trim();
           if (!text) {
-            setError("Expanded prompt is empty.");
+            setError(t("composer.expand.empty"));
             return { status: "empty" };
           }
           setInput(text);
@@ -161,7 +163,7 @@ export function usePromptExpansion(deps: PromptExpansionDeps): {
     } finally {
       setExpanding(false);
     }
-  }, [setError, selectedProject, selectedSession, draftVersion, handleExpand, setInput, setDraftVersion, setExpandedVersion, setExpanding, setExpandDiag]);
+  }, [setError, selectedProject, selectedSession, draftVersion, handleExpand, setInput, setDraftVersion, setExpandedVersion, setExpanding, setExpandDiag, t]);
 
   return {
     setInputVersioned,

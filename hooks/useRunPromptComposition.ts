@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/LocaleProvider";
 import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/worker-api.client";
 import type { components } from "@/lib/worker-api.gen";
@@ -18,6 +19,7 @@ export function useRunPromptComposition(runId: string | null): {
   loading: boolean;
   error: string | null;
 } {
+  const t = useT();
   const [composition, setComposition] = useState<RunPromptComposition | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,7 +45,7 @@ export function useRunPromptComposition(runId: string | null): {
         .catch((reason: unknown) => {
           if (controller.signal.aborted) return;
           setComposition(null);
-          setError(reason instanceof Error ? reason.message : "Failed to load the run prompt");
+          setError(reason instanceof Error ? reason.message : t("run.error.prompt"));
         })
         .finally(() => {
           if (!controller.signal.aborted) setLoading(false);
@@ -53,7 +55,7 @@ export function useRunPromptComposition(runId: string | null): {
       window.clearTimeout(start);
       controller.abort();
     };
-  }, [runId]);
+  }, [runId, t]);
 
   return { composition, loading, error };
 }
