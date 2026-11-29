@@ -80,3 +80,26 @@ workspace writable.
 anything that could assemble a protected path (unquoted globs, brace expansion, variable expansion,
 command substitution, `$'...'`), and refuses access to `~/.ennote`. It is still static analysis —
 `sh -c "$(cat x)"` and friends are only stopped by a real sandbox.
+
+## Workspace config trust
+
+A workspace may carry `.ennote/config.json` with a `toolPolicyPatch` and `toolPolicyHooks`. These layers
+apply only to a **trusted** workspace, and only to a fresh Run (a resume keeps its frozen config). Trust
+is granted outside the workspace — the record lives under `~/.ennote`, so cloning a repository cannot
+grant itself trust — and it **pins the config content**: the sha256 of the canonical JSON of
+`.ennote/config.json` at grant time.
+
+Because the config lives inside the writable workspace, trust in the root alone must not authorize
+whatever the config says later. If the file changes after approval, every Run fails closed with
+`workspace_config_changed` until you re-approve it. The Files panel has an **Approve workspace config**
+button (shield icon) that re-pins the current content and echoes the digest prefix so you can verify
+what was approved; a trust record predating config pinning is re-pinned the same way.
+
+!!! warning "The pin covers the config, not scripts a hook delegates to"
+    Hooks run on the **host** (`sh -c <command>`, working directory in the workspace), outside the
+    sandbox. The digest pins `config.json` — including the hook's command string — but **not** the
+    content of a script that command calls. A hook like `sh scripts/hook.sh` therefore executes a
+    workspace-writable script on the host: an agent that can write `scripts/hook.sh` can change what
+    the hook does without changing the pinned digest. Do not delegate hooks to scripts inside the
+    writable workspace; keep hook commands self-contained, or point them at host-side scripts outside
+    the workspace that the agent cannot write.

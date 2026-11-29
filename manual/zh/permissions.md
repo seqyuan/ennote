@@ -72,3 +72,22 @@ Hero 编辑器里的 Permission ceiling 下拉就是这三个值，按严格程�
 路径的写法（未加引号的通配符、花括号展开、变量展开、命令替换、`$'...'` 等），并拒绝访问
 `~/.ennote`。但它毕竟是静态分析：`sh -c "$(cat x)"` 这类间接执行只有真正的沙箱能挡住。
 
+## 工作区配置信任
+
+工作区可以带一份 `.ennote/config.json`，内含 `toolPolicyPatch` 与 `toolPolicyHooks`。这两层只对
+**已信任**的工作区生效，且只作用于全新 Run（resume 沿用已冻结的配置）。信任在工作区之外授予——
+记录存放在 `~/.ennote` 下，因此克隆仓库无法给自己授信——并且会**钉住配置内容**：授权时刻
+`.ennote/config.json` 规范化 JSON 的 sha256。
+
+由于配置就在可写的工作区内，仅信任根目录不能授权它之后任意改写的内容。批准后一旦文件变化，
+每个 Run 都会 fail closed 报 `workspace_config_changed`，直到你重新批准。文件面板有一个
+**批准工作区配置**按钮（盾牌图标），它会以当前内容重新 pin 并回显 digest 前缀，便于你核对所批准的内容；
+早于配置 pinning 的信任记录也用同一动作重新 pin。
+
+!!! warning "pin 钉的是配置，不是 hook 委派的脚本"
+    hook 在**宿主机**上运行（`sh -c <command>`，工作目录在工作区内），不在沙箱里。digest 钉住
+    `config.json`——包括 hook 的命令字符串——但**不**钉该命令所调用脚本的内容。因此 `sh scripts/hook.sh`
+    这样的 hook 会在宿主机执行一个工作区内可写的脚本：能写 `scripts/hook.sh` 的 agent 可以在不改变
+    已 pin digest 的情况下改变 hook 的行为。不要把 hook 委派给可写工作区内的脚本；让 hook 命令自包含，
+    或指向工作区之外、agent 写不到的宿主机脚本。
+
