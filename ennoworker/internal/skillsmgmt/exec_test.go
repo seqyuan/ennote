@@ -132,6 +132,44 @@ func TestUpdateBuildsArgs(t *testing.T) {
 	assert.Contains(t, joined, "-g")
 }
 
+// npx runs arbitrary npm code, so the child must never see the worker's
+// ENNOTE_* variables (the bootstrap token among them), and HOME must point
+// at the scratch dir rather than the user's real home.
+func TestRealRunNpxDoesNotLeakWorkerEnvironment(t *testing.T) {
+	fakeNpx := filepath.Join(t.TempDir(), "npx")
+	require.NoError(t, os.WriteFile(fakeNpx, []byte("#!/bin/sh\nenv\n"), 0o755))
+	t.Setenv("PATH", filepath.Dir(fakeNpx)+":"+os.Getenv("PATH"))
+	t.Setenv("ENNOTE_BOOTSTRAP_TOKEN", "super-secret-token")
+	t.Setenv("ENNOTE_HOME", "/should/not/leak")
+
+	output, err := realRunNpx(context.Background(), []string{"skills", "add", "acme/skills@web"}, execTimeout, "", nil)
+	require.NoError(t, err)
+	assert.NotContains(t, output, "ENNOTE_")
+	assert.NotContains(t, output, "super-secret-token")
+	assert.Contains(t, output, "FORCE_COLOR=0")
+	assert.Contains(t, output, "PATH=")
+	home, _ := os.UserHomeDir()
+	for _, line := range strings.Split(output, "\n") {
+		if strings.HasPrefix(line, "HOME=") {
+			assert.NotEqual(t, "HOME="+home, line)
+			assert.Contains(t, line, "ennote-npx-home-")
+		}
+	}
+}
+
+func TestInstallAndRemoveRejectFlagLikeNames(t *testing.T) {
+	runNpx = func(_ context.Context, _ []string, _ time.Duration, _ string, _ []string) (string, error) {
+		t.Fatal("runNpx must not be called for flag-like names")
+		return "", nil
+	}
+	defer func() { runNpx = realRunNpx }()
+
+	_, err := Install(context.Background(), "--agent=other", "global", "")
+	assert.ErrorContains(t, err, "must not start with '-'")
+	_, err = Remove(context.Background(), "-rf", true)
+	assert.ErrorContains(t, err, "must not start with '-'")
+}
+
 func TestSkillHelpers(t *testing.T) {
 	assert.Equal(t, "web", skillNameFromPackage("acme/skills@web"))
 	assert.Equal(t, "web-search", skillSlug("Web Search"))

@@ -158,6 +158,12 @@ func TestInstallSkillValidatesBodyAndScope(t *testing.T) {
 	response = request(t, handler, http.MethodPost, "/v1/skills/install",
 		map[string]any{"package": "acme/skills@web", "scope": "project"}, true)
 	assert.Equal(t, http.StatusBadRequest, response.Code)
+
+	// Flag-like package must never reach the skills CLI as an argument.
+	response = request(t, handler, http.MethodPost, "/v1/skills/install",
+		map[string]any{"package": "--agent=other", "scope": "global"}, true)
+	assert.Equal(t, http.StatusBadRequest, response.Code)
+	assert.Contains(t, response.Body.String(), "invalid_package")
 }
 
 func TestInstallProjectScopeRequiresTrust(t *testing.T) {

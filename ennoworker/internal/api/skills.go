@@ -186,6 +186,10 @@ func (s *Server) installSkill(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusBadRequest, "package_required", "package is required", false)
 		return
 	}
+	if strings.HasPrefix(pkg, "-") {
+		writeError(w, r, http.StatusBadRequest, "invalid_package", "package must not start with '-'", false)
+		return
+	}
 	if body.Scope != "global" && body.Scope != "project" {
 		writeError(w, r, http.StatusBadRequest, "invalid_scope", "scope must be global or project", false)
 		return

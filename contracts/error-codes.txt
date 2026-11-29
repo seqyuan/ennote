@@ -4,7 +4,7 @@
 # ErrorCode constants, and literal envelope codes. Do not edit by hand: run
 # `npm run generate:error-codes` and commit the diff, which makes a vocabulary
 # change visible in review instead of at runtime.
-# 267 codes.
+# 268 codes.
 active_runs_unavailable
 approval_checkpoint_invalid
 approval_conflict
@@ -134,6 +134,7 @@ invalid_message_cursor
 invalid_message_limit
 invalid_model_profile
 invalid_move_target
+invalid_package
 invalid_page
 invalid_policy_profile
 invalid_project

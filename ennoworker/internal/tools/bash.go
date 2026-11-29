@@ -6,13 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"github.com/seqyuan/ennote/ennoworker/internal/proc"
-	"os"
 	"os/exec"
 	"strings"
 	"syscall"
 	"time"
 
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
+	"github.com/seqyuan/ennote/ennoworker/internal/safeenv"
 	"github.com/seqyuan/ennote/ennoworker/internal/workspace"
 )
 
@@ -112,14 +112,7 @@ func (t *BashTool) execute(ctx context.Context, call domain.ToolCall, sink domai
 }
 
 func safeEnvironment(runtimeDir string) []string {
-	allowed := map[string]bool{"PATH": true, "LANG": true, "LC_ALL": true, "LC_CTYPE": true, "TERM": true, "TZ": true}
-	var environment []string
-	for _, entry := range os.Environ() {
-		name, _, _ := strings.Cut(entry, "=")
-		if allowed[name] {
-			environment = append(environment, entry)
-		}
-	}
+	environment := safeenv.Whitelist()
 	if runtimeDir != "" {
 		environment = append(environment, "HOME="+runtimeDir, "ENNOTE_RUNTIME="+runtimeDir)
 	}

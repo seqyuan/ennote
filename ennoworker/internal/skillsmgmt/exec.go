@@ -12,7 +12,10 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
+
+	"github.com/seqyuan/ennote/ennoworker/internal/safeenv"
 )
 
 const (
@@ -196,7 +199,11 @@ func parseFindOutput(raw string) []SearchResult {
 // Install runs `npx skills add <pkg> -y --agent pi [-g]`. cwd is required for
 // project scope. Returns the trimmed ANSI-free combined output.
 func Install(ctx context.Context, pkg, scope, cwd string) (string, error) {
-	args := []string{"skills", "add", strings.TrimSpace(pkg), "-y", "--agent", "pi"}
+	pkg = strings.TrimSpace(pkg)
+	if strings.HasPrefix(pkg, "-") {
+		return "", fmt.Errorf("package must not start with '-'")
+	}
+	args := []string{"skills", "add", pkg, "-y", "--agent", "pi"}
 	if scope == "global" {
 		args = append(args, "-g")
 	}
@@ -218,6 +225,9 @@ func installSucceeded(output string) bool {
 
 // Remove runs `npx skills remove --global <name> -y` (or project-scoped).
 func Remove(ctx context.Context, name string, global bool) (string, error) {
+	if strings.HasPrefix(name, "-") {
+		return "", fmt.Errorf("skill name must not start with '-'")
+	}
 	args := []string{"skills", "remove"}
 	if global {
 		args = append(args, "--global")
@@ -426,7 +436,11 @@ func realRunNpx(ctx context.Context, args []string, timeout time.Duration, cwd s
 		cmd.Dir = cwd
 	}
 	if env == nil {
-		env = osEnvironWith("FORCE_COLOR=0")
+		var err error
+		env, err = npxEnvironment()
+		if err != nil {
+			return "", err
+		}
 	}
 	cmd.Env = env
 	var out bytes.Buffer
@@ -506,7 +520,24 @@ func lastLines(s string, maxBytes int) string {
 
 // Thin wrappers for testability (httptest + fake bins swap these).
 var (
-	osMkdirTemp   = os.MkdirTemp
-	osRemoveAll   = os.RemoveAll
-	osEnvironWith = func(extra string) []string { return append(os.Environ(), extra) }
+	osMkdirTemp    = os.MkdirTemp
+	osRemoveAll    = os.RemoveAll
+	npxEnvironment = realNpxEnvironment
 )
+
+// realNpxEnvironment never passes the ambient environment through: npx runs
+// arbitrary npm code, and the worker environment carries ENNOTE_BOOTSTRAP_TOKEN.
+// HOME points at a process-lifetime scratch dir so npm neither reads the user's
+// ~/.npmrc nor writes cache into the real home; the dir persists across calls
+// so the npx cache survives within a worker lifetime.
+func realNpxEnvironment() ([]string, error) {
+	home, err := npxScratchHome()
+	if err != nil {
+		return nil, err
+	}
+	return append(safeenv.Whitelist(), "FORCE_COLOR=0", "HOME="+home), nil
+}
+
+var npxScratchHome = sync.OnceValues(func() (string, error) {
+	return os.MkdirTemp("", "ennote-npx-home-")
+})
