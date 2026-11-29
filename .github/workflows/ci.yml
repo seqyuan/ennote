@@ -93,6 +93,13 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run check:file-sizes
+      # Build-time supply-chain warning, not a gate: the product ships no
+      # Next.js server (output: "export"; ennogate serves the static files),
+      # so these advisories are build-time risk. Start non-blocking — a hard
+      # gate on build-time highs would go red immediately and invite bypasses.
+      - name: Audit production dependencies (warning only)
+        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=high
 
   js-test:
     runs-on: ubuntu-latest
