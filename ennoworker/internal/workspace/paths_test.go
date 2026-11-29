@@ -60,3 +60,33 @@ func TestJailAllowsInternalSymlink(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, filepath.Join(root, "real", "new.txt"), path)
 }
+
+// .ennote holds the trust-gated workspace config (tool policy patch, hooks).
+// The agent's write tools must not author it; reads stay allowed.
+func TestJailRejectsWritesIntoConfigDir(t *testing.T) {
+	root := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(root, ".ennote"), 0o755))
+	jail, err := NewJail(root)
+	require.NoError(t, err)
+
+	for _, path := range []string{
+		".ennote/config.json",
+		"/workspace/.ennote/config.json",
+		".ennote/new/nested.json",
+		".ENNOTE/config.json",
+	} {
+		_, err := jail.ResolveForWrite(path)
+		assert.ErrorIs(t, err, ErrPathEscape, path)
+	}
+
+	// A symlink aliasing .ennote is caught after resolution.
+	require.NoError(t, os.Symlink(filepath.Join(root, ".ennote"), filepath.Join(root, "alias")))
+	_, err = jail.ResolveForWrite("alias/config.json")
+	assert.ErrorIs(t, err, ErrPathEscape)
+
+	// Reads and ordinary writes are unaffected.
+	_, err = jail.ResolveExisting(".ennote")
+	assert.NoError(t, err)
+	_, err = jail.ResolveForWrite("src/main.go")
+	assert.NoError(t, err)
+}

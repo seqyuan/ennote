@@ -100,6 +100,10 @@ func newManagerWithJail(jail *Jail, runtimeHostDir, runtimeVisibleDir, skillsDir
 		SkillsDir:         skillsDir,
 		Mode:              mode,
 	}
+	// The workspace .ennote dir holds trust-gated config the agent must not
+	// rewrite. bwrap masks it; in degraded mode the command guard rejects it
+	// (its hidden-dir basename matches as a path component).
+	m.ProtectedPaths = append(m.ProtectedPaths, filepath.Join(jail.Root(), ".ennote"))
 
 	// Verify runtime I/O
 	if err := m.verifyRuntimeIO(); err != nil {

@@ -1902,7 +1902,12 @@ func (e *agentExecutor) applyWorkspaceToolPolicy(ctx context.Context, run *domai
 			return domain.NewCodedError(domain.ErrorToolPolicyFailed,
 				fmt.Errorf("tool policy patch id %q does not match effective profile %q", patch.ID, effective.ToolPolicy.ID))
 		}
-		patchedConfig, source, applyErr := fileconfig.ApplyToolPolicyPatch(*patch)
+		var baseConfig domain.ToolPolicyConfig
+		if decodeErr := json.Unmarshal(effective.ToolPolicy.Config, &baseConfig); decodeErr != nil {
+			return domain.NewCodedError(domain.ErrorToolPolicyFailed,
+				fmt.Errorf("decode effective tool policy config: %w", decodeErr))
+		}
+		patchedConfig, source, applyErr := fileconfig.ApplyToolPolicyPatch(*patch, baseConfig)
 		if applyErr != nil {
 			return domain.NewCodedError(domain.ErrorToolPolicyFailed, applyErr)
 		}

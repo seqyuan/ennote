@@ -228,7 +228,27 @@ func (j *Jail) ResolveForWrite(input string) (string, error) {
 	if !j.containsMount(canonical, mount) {
 		return "", fmt.Errorf("%w: %s", ErrPathEscape, input)
 	}
+	if err := rejectConfigDir(canonical, mount); err != nil {
+		return "", err
+	}
 	return canonical, nil
+}
+
+// rejectConfigDir keeps write tools out of .ennote: that directory holds the
+// trust-gated workspace config (tool policy patch, hooks), which the agent must
+// not author itself. Matched case-insensitively because a case-insensitive
+// filesystem would alias .ENNOTE onto the same file.
+func rejectConfigDir(canonical string, mount *mountEntry) error {
+	rel, err := filepath.Rel(mount.hostRoot, canonical)
+	if err != nil {
+		return nil
+	}
+	for _, segment := range strings.Split(filepath.ToSlash(rel), "/") {
+		if strings.EqualFold(segment, ".ennote") {
+			return fmt.Errorf("%w: .ennote is reserved for workspace configuration", ErrPathEscape)
+		}
+	}
+	return nil
 }
 
 func (j *Jail) DisplayPath(hostPath string) (string, error) {

@@ -91,6 +91,10 @@ func buildBwrapArgsMode(m *Manager, readOnlyWorkspace bool) []string {
 		workspaceBind = "--ro-bind"
 	}
 	args = append(args, workspaceBind, m.Jail.Root(), "/workspace")
+	// Mask the workspace config dir: hooks and tool policy patches are loaded
+	// from the host side, and the agent must not be able to rewrite them from
+	// inside the sandbox (a shell redirect bypasses the write-tool jail check).
+	args = append(args, "--tmpfs", "/workspace/.ennote")
 
 	// Bind skills read-only
 	if m.SkillsDir != "" {

@@ -46,3 +46,25 @@ func TestSandboxNoneRejectsProtectedHomePaths(t *testing.T) {
 	require.NoError(t, manager.ValidateCommand("cat "+home+"/config/provider-auth.json"))
 	require.NoError(t, manager.ValidateCommand("echo $PATH"))
 }
+
+func TestBubblewrapMasksWorkspaceConfigDir(t *testing.T) {
+	manager, err := NewManager(t.TempDir(), t.TempDir(), "", SandboxBubblewrap)
+	require.NoError(t, err)
+	args := buildBwrapArgs(manager)
+	found := false
+	for i, value := range args {
+		if value == "--tmpfs" && i+1 < len(args) && args[i+1] == "/workspace/.ennote" {
+			found = true
+		}
+	}
+	assert.True(t, found, "bwrap must mask /workspace/.ennote so shell redirects cannot rewrite trust-gated config")
+}
+
+func TestSandboxNoneRejectsWorkspaceConfigDir(t *testing.T) {
+	root := t.TempDir()
+	manager, err := NewManager(root, t.TempDir(), "", SandboxNone)
+	require.NoError(t, err)
+	require.Error(t, manager.ValidateCommand("echo '{}' > .ennote/config.json"))
+	require.Error(t, manager.ValidateCommand("cat "+root+"/.ennote/config.json"))
+	require.NoError(t, manager.ValidateCommand("echo hello > notes.txt"))
+}
