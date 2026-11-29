@@ -268,6 +268,7 @@ const (
 	ErrorRunCancelled                   ErrorCode = "run_cancelled"
 	ErrorToolPolicyFailed               ErrorCode = "tool_policy_failed"
 	ErrorToolPolicyTerminated           ErrorCode = "tool_policy_terminated"
+	ErrorWorkspaceConfigChanged         ErrorCode = "workspace_config_changed"
 	ErrorTurnPolicyFailed               ErrorCode = "turn_policy_failed"
 	ErrorModelRouteFailed               ErrorCode = "model_route_failed"
 	ErrorVisionUnsupported              ErrorCode = "vision_unsupported"

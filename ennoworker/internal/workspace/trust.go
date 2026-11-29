@@ -1,6 +1,8 @@
 package workspace
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,6 +17,37 @@ type TrustRecord struct {
 	WorkspaceID   string    `json:"workspaceId"`
 	CanonicalRoot string    `json:"canonicalRoot"`
 	TrustedAt     time.Time `json:"trustedAt"`
+	// ApprovedConfigDigest pins the workspace .ennote/config.json content at
+	// grant time. The config lives inside the writable workspace, so trust in
+	// the root alone must not authorize whatever the config says later. Empty
+	// on records written before pinning existed: treated as "no config
+	// approved", so a workspace that grew a config after the grant fails
+	// closed until trust is re-granted.
+	ApprovedConfigDigest string `json:"approvedConfigDigest,omitempty"`
+}
+
+// WorkspaceConfigDigest returns the sha256 of the canonical JSON of
+// <root>/.ennote/config.json, or "" when the file does not exist. Canonical
+// JSON (sorted keys, compact) makes the pin insensitive to formatting. A
+// malformed file is an error, never a silent empty digest.
+func WorkspaceConfigDigest(canonicalRoot string) (string, error) {
+	data, err := os.ReadFile(filepath.Join(canonicalRoot, ".ennote", "config.json"))
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return "", nil
+		}
+		return "", fmt.Errorf("read workspace config: %w", err)
+	}
+	var parsed any
+	if err := json.Unmarshal(data, &parsed); err != nil {
+		return "", fmt.Errorf("parse workspace config: %w", err)
+	}
+	canonical, err := json.Marshal(parsed)
+	if err != nil {
+		return "", fmt.Errorf("canonicalize workspace config: %w", err)
+	}
+	sum := sha256.Sum256(canonical)
+	return hex.EncodeToString(sum[:]), nil
 }
 
 // TrustStore manages the external workspace trust file at
@@ -56,8 +89,30 @@ func (s *TrustStore) IsTrusted(workspaceID, canonicalRoot string) (bool, error) 
 	return false, nil
 }
 
-// Trust adds or updates a trust record for the workspace.
+// Record returns the trust record for the workspace, or nil when the
+// workspaceId/canonicalRoot pair is not trusted.
+func (s *TrustStore) Record(workspaceID, canonicalRoot string) (*TrustRecord, error) {
+	records, err := s.readAll()
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range records {
+		if r.WorkspaceID == workspaceID && r.CanonicalRoot == canonicalRoot {
+			record := r
+			return &record, nil
+		}
+	}
+	return nil, nil
+}
+
+// Trust adds or updates a trust record for the workspace. The workspace
+// config digest is pinned here, at grant time: whatever .ennote/config.json
+// holds when the operator grants trust is what later runs may execute.
 func (s *TrustStore) Trust(workspaceID, canonicalRoot string) error {
+	digest, err := WorkspaceConfigDigest(canonicalRoot)
+	if err != nil {
+		return fmt.Errorf("trust store: pin workspace config: %w", err)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	records, err := s.readAllLocked()
@@ -70,15 +125,17 @@ func (s *TrustStore) Trust(workspaceID, canonicalRoot string) error {
 		if r.WorkspaceID == workspaceID {
 			records[i].CanonicalRoot = canonicalRoot
 			records[i].TrustedAt = now
+			records[i].ApprovedConfigDigest = digest
 			found = true
 			break
 		}
 	}
 	if !found {
 		records = append(records, TrustRecord{
-			WorkspaceID:   workspaceID,
-			CanonicalRoot: canonicalRoot,
-			TrustedAt:     now,
+			WorkspaceID:          workspaceID,
+			CanonicalRoot:        canonicalRoot,
+			TrustedAt:            now,
+			ApprovedConfigDigest: digest,
 		})
 	}
 	return s.writeAllLocked(records)

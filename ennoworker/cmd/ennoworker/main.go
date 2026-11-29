@@ -339,6 +339,11 @@ func (e *agentExecutor) Execute(ctx context.Context, run *domain.AgentRun) (doma
 	if trustErr != nil {
 		return domain.RunOutput{}, fmt.Errorf("check workspace trust: %w", trustErr)
 	}
+	if trusted {
+		if err := e.verifyWorkspaceConfigPinned(wSpace.ID, canonicalRoot); err != nil {
+			return domain.RunOutput{}, err
+		}
+	}
 	var trustedAt time.Time
 	if trusted && e.trustStore != nil {
 		records, _ := e.trustStore.List()
@@ -1889,6 +1894,32 @@ func (e *agentExecutor) resolveAndFreezeHooks(ctx context.Context, run *domain.A
 // toolPolicyHooks to the effective config for a FRESH run only (design 一
 // Stage 2a/2b). Resume (run.BaseMessageID already set) and untrusted workspaces
 // are no-ops: the already-frozen config must not be re-derived from files (G5).
+// verifyWorkspaceConfigPinned fails closed when the workspace config differs
+// from what was approved at trust-grant time. The trust record lives outside
+// the workspace, but the config it authorizes lives inside the writable root,
+// so a trusted workspace could otherwise rewrite its own hooks/policy patch
+// after approval. A record without a pinned digest (pre-pinning grant, or no
+// config at grant time) approves no config: any config present now is refused.
+func (e *agentExecutor) verifyWorkspaceConfigPinned(workspaceID, canonicalRoot string) error {
+	current, err := workspace.WorkspaceConfigDigest(canonicalRoot)
+	if err != nil {
+		return domain.NewCodedError(domain.ErrorWorkspaceConfigChanged, err)
+	}
+	record, err := e.trustStore.Record(workspaceID, canonicalRoot)
+	if err != nil {
+		return fmt.Errorf("read trust record: %w", err)
+	}
+	approved := ""
+	if record != nil {
+		approved = record.ApprovedConfigDigest
+	}
+	if approved != current {
+		return domain.NewCodedError(domain.ErrorWorkspaceConfigChanged,
+			fmt.Errorf("workspace config changed since trust was granted; re-approve the workspace to run its hooks and tool policy patch"))
+	}
+	return nil
+}
+
 func (e *agentExecutor) applyWorkspaceToolPolicy(ctx context.Context, run *domain.AgentRun, effective *domain.EffectiveRunConfig, canonicalRoot string, trusted bool) error {
 	if !trusted || run.BaseMessageID != "" {
 		return nil
@@ -2004,6 +2035,9 @@ func (e *agentExecutor) CheckPrompt(ctx context.Context, sessionID, prompt strin
 	}
 	var wsLayer *hooks.HookLayer
 	if trusted {
+		if err := e.verifyWorkspaceConfigPinned(wSpace.ID, canonicalRoot); err != nil {
+			return api.PromptHookOutcome{Error: err}
+		}
 		wsLayer, err = hooks.LoadWorkspaceHookLayer(canonicalRoot)
 		if err != nil {
 			return api.PromptHookOutcome{Error: err}

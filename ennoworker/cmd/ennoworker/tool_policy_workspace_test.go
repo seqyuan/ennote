@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
+	"github.com/seqyuan/ennote/ennoworker/internal/workspace"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -96,4 +97,53 @@ func TestApplyWorkspaceToolPolicyMalformedHookFails(t *testing.T) {
 	err := executor.applyWorkspaceToolPolicy(context.Background(), run, effective, root, true)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "unknown project hook kind")
+}
+
+// TestVerifyWorkspaceConfigPinned pins the H2 gate: a trusted workspace may
+// only run the config content that was present when trust was granted.
+func TestVerifyWorkspaceConfigPinned(t *testing.T) {
+	root := t.TempDir()
+	writeWorkspaceToolPolicyConfig(t, root, `{"toolPolicyHooks":[{"kind":"deny","code":"block_rm"}]}`)
+	store, err := workspace.NewTrustStore(t.TempDir())
+	require.NoError(t, err)
+	require.NoError(t, store.Trust("ws-1", root))
+	executor := &agentExecutor{trustStore: store}
+
+	// Unchanged config passes.
+	require.NoError(t, executor.verifyWorkspaceConfigPinned("ws-1", root))
+
+	// Rewriting the config after the grant fails closed with a coded error.
+	writeWorkspaceToolPolicyConfig(t, root, `{"toolPolicyHooks":[{"kind":"deny","code":"other"}]}`)
+	err = executor.verifyWorkspaceConfigPinned("ws-1", root)
+	require.Error(t, err)
+	assert.Equal(t, domain.ErrorWorkspaceConfigChanged, domain.ErrorCodeOf(err))
+	assert.Contains(t, err.Error(), "changed since trust was granted")
+
+	// Re-granting trust approves the new content.
+	require.NoError(t, store.Trust("ws-1", root))
+	require.NoError(t, executor.verifyWorkspaceConfigPinned("ws-1", root))
+
+	// Deleting the config also deviates from the pinned digest.
+	require.NoError(t, os.Remove(filepath.Join(root, ".ennote", "config.json")))
+	err = executor.verifyWorkspaceConfigPinned("ws-1", root)
+	require.Error(t, err)
+	assert.Equal(t, domain.ErrorWorkspaceConfigChanged, domain.ErrorCodeOf(err))
+}
+
+// TestVerifyWorkspaceConfigPinnedLegacyRecord covers a pre-pinning trust
+// record: no digest means no config was approved, so any config fails closed.
+func TestVerifyWorkspaceConfigPinnedLegacyRecord(t *testing.T) {
+	root := t.TempDir()
+	store, err := workspace.NewTrustStore(t.TempDir())
+	require.NoError(t, err)
+	// Grant with no config present: digest pinned as "".
+	require.NoError(t, store.Trust("ws-1", root))
+	executor := &agentExecutor{trustStore: store}
+	require.NoError(t, executor.verifyWorkspaceConfigPinned("ws-1", root))
+
+	// A config appearing after the grant is unapproved.
+	writeWorkspaceToolPolicyConfig(t, root, `{"toolPolicyHooks":[{"kind":"deny","code":"block_rm"}]}`)
+	err = executor.verifyWorkspaceConfigPinned("ws-1", root)
+	require.Error(t, err)
+	assert.Equal(t, domain.ErrorWorkspaceConfigChanged, domain.ErrorCodeOf(err))
 }
