@@ -153,6 +153,16 @@ func TestCreateProjectRefusesHostPathsOutsideEveryRoot(t *testing.T) {
 	assert.Contains(t, relative.Body.String(), "invalid_host_directory")
 }
 
+func TestCreateProjectFailsClosedWithoutRuntimeHome(t *testing.T) {
+	server, handler := setupServer(t, nil)
+	server.RuntimeHome = ""
+	root := hostWorkspace(t, server, "unwired")
+	refused := request(t, handler, http.MethodPost, "/v1/projects",
+		map[string]any{"name": "unwired", "hostPath": root}, true)
+	require.Equal(t, http.StatusInternalServerError, refused.Code, refused.Body.String())
+	assert.Contains(t, refused.Body.String(), "internal_error")
+}
+
 func TestCreateProjectRefusesRootsOverlappingRuntimeHome(t *testing.T) {
 	server, handler := setupServer(t, nil)
 	runtimeHome := filepath.Join(server.HostHome, ".ennote")

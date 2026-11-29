@@ -787,17 +787,21 @@ func (s *Server) createProject(w http.ResponseWriter, r *http.Request) {
 		writeHostDirectoryError(w, r, err)
 		return
 	}
-	if s.RuntimeHome != "" {
-		runtimeHome, err := canonicalHostRoot(s.RuntimeHome)
-		if err != nil {
-			writeInternal(w, r, err)
-			return
-		}
-		if pathInside(hostPath, runtimeHome) || pathInside(runtimeHome, hostPath) {
-			writeError(w, r, http.StatusBadRequest, "host_directory_contains_runtime",
-				"workspace root overlaps the Ennote runtime directory (ENNOTE_HOME); choose a directory outside it, or move ENNOTE_HOME elsewhere", false)
-			return
-		}
+	// Fail closed when unwired: skipping the overlap check on an empty
+	// RuntimeHome is the same fail-open shape A0 removed from the jail.
+	if s.RuntimeHome == "" {
+		writeInternal(w, r, fmt.Errorf("runtime home is not configured"))
+		return
+	}
+	runtimeHome, err := canonicalHostRoot(s.RuntimeHome)
+	if err != nil {
+		writeInternal(w, r, err)
+		return
+	}
+	if pathInside(hostPath, runtimeHome) || pathInside(runtimeHome, hostPath) {
+		writeError(w, r, http.StatusBadRequest, "host_directory_contains_runtime",
+			"workspace root overlaps the Ennote runtime directory (ENNOTE_HOME); choose a directory outside it, or move ENNOTE_HOME elsewhere", false)
+		return
 	}
 	project, workspace, err := s.Projects.CreateWithWorkspace(r.Context(), domain.CreateProjectInput{
 		Name: input.Name, Description: input.Description, HostPath: hostPath,
