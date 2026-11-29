@@ -54,7 +54,7 @@ export const RECORDED_CEILINGS = {
   "ennoworker/internal/store/delegation.go": 2650,
   "ennoworker/internal/store/runs.go": 1517, // the run telemetry aggregation moved to run_telemetry.go
   "ennoworker/internal/store/approvals.go": 750,
-  "ennoworker/internal/store/run_config_files.go": 740, // turn Skills loader + freeze merge
+  "ennoworker/internal/store/run_config_files.go": 594, // Hero resolution moved to run_config_hero.go
   "ennoworker/internal/store/mcp_profiles.go": 700,
   "ennoworker/internal/store/agent_flow_runs.go": 680,
   "ennoworker/internal/store/delegation_retry.go": 650,

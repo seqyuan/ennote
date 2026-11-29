@@ -14,17 +14,6 @@ import (
 	"github.com/seqyuan/ennote/ennoworker/internal/fileconfig"
 )
 
-// loadTurnTargetKind reads the invocation target kind of a turn so a format-2
-// config freeze can tell a Hero turn (which must resolve a Hero revision) from
-// a Host turn (which must not). A missing turn is an invalid invocation target.
-func loadTurnTargetKind(ctx context.Context, tx *sql.Tx, turnID string) (string, error) {
-	var kind string
-	if err := tx.QueryRowContext(ctx, `SELECT target_kind FROM turns WHERE id=?`, turnID).Scan(&kind); err != nil {
-		return "", domain.NewCodedError(domain.ErrorInvocationTargetInvalid, fmt.Errorf("load invocation target: %w", err))
-	}
-	return kind, nil
-}
-
 // loadTurnSkills reads the global Skills the user attached to the turn.
 // A missing turn or an empty list means "none": only a malformed blob is an
 // error, and even then the freeze refuses rather than silently dropping a
@@ -201,134 +190,9 @@ func (r *RunRepo) resolveAndFreezeFileConfig(ctx context.Context, run *domain.Ag
 			return nil, fmt.Errorf("decode requested config: %w", err)
 		}
 	}
-	var frozenHero *domain.FrozenHeroExecution
-	var heroDefinition domain.HeroDefinition
-	var heroPrompt string
-	if run.CommitFormatVersion == domain.CommitFormatSpeakerV2 {
-		if run.RunKind == domain.RunKindDelegatedAgent {
-			// Private children resolve the exact Hero facts frozen on the
-			// delegation item at Run start; no global hero SQL is consulted.
-			var metaJSON string
-			if err := tx.QueryRowContext(ctx, `SELECT COALESCE(di.hero_meta_json, '{}')
-				FROM delegation_item_attempts a
-				JOIN delegation_items di ON di.id=a.item_id
-				WHERE a.child_run_id=?`, run.ID).Scan(&metaJSON); err != nil {
-				if errors.Is(err, sql.ErrNoRows) {
-					return nil, domain.NewCodedError(domain.ErrorInvocationTargetInvalid,
-						errors.New("child Run has no frozen delegation Hero meta"))
-				}
-				return nil, err
-			}
-			if strings.TrimSpace(metaJSON) == "" || strings.TrimSpace(metaJSON) == "{}" {
-				return nil, domain.NewCodedError(domain.ErrorInvocationTargetInvalid,
-					errors.New("file-backed delegated Hero execution requires a frozen Hero meta"))
-			}
-			var meta DelegationHeroMeta
-			if err := json.Unmarshal([]byte(metaJSON), &meta); err != nil {
-				return nil, domain.NewCodedError(domain.ErrorProviderConfigurationInvalid,
-					fmt.Errorf("decode frozen delegation Hero meta: %w", err))
-			}
-			if err := validateFrozenDelegationMeta(meta); err != nil {
-				return nil, domain.NewCodedError(domain.ErrorProviderConfigurationInvalid, err)
-			}
-			heroDefinition = meta.Definition
-			var frozenSpeaker struct {
-				ObjectID     string `json:"objectId"`
-				VersionID    string `json:"versionId"`
-				Handle       string `json:"handle"`
-				DisplayName  string `json:"displayName"`
-				ConfigDigest string `json:"configDigest"`
-			}
-			if err := json.Unmarshal(run.SpeakerSnapshot, &frozenSpeaker); err != nil || frozenSpeaker.ObjectID != meta.ObjectID ||
-				frozenSpeaker.VersionID != meta.VersionID || frozenSpeaker.ConfigDigest != meta.ConfigDigest ||
-				frozenSpeaker.Handle != meta.Handle || frozenSpeaker.Handle == "" {
-				return nil, domain.NewCodedError(domain.ErrorProviderConfigurationInvalid,
-					errors.New("child speaker snapshot does not match the frozen Hero meta"))
-			}
-			allowedContext := false
-			for _, allowed := range heroDefinition.ContextPolicy.AllowedModes {
-				allowedContext = allowedContext || allowed == domain.HeroContextTask
-			}
-			if !allowedContext {
-				return nil, domain.NewCodedError(domain.ErrorInvocationTargetInvalid,
-					errors.New("frozen Hero revision does not allow task_only context"))
-			}
-			if heroDefinition.Authority == domain.HeroAuthorityReadOnly {
-				for _, tool := range heroDefinition.AllowedTools {
-					if domain.HeroToolRequiresMutation(tool) {
-						return nil, domain.NewCodedError(domain.ErrorProviderConfigurationInvalid,
-							fmt.Errorf("read-only Hero revision contains mutation tool %s", tool))
-					}
-				}
-			}
-			frozenHero = &domain.FrozenHeroExecution{
-				ObjectID: meta.ObjectID, VersionID: meta.VersionID, Version: frozenHeroVersion(meta.VersionID),
-				Handle: meta.Handle, DisplayName: meta.DisplayName, ConfigDigest: meta.ConfigDigest,
-				Authority: heroDefinition.Authority, PermissionCeiling: heroDefinition.PermissionCeiling,
-				AllowedTools: append([]string(nil), heroDefinition.AllowedTools...), Skills: heroDefinition.Skills,
-				OutputContract: heroDefinition.OutputContract,
-				ReportContract: domain.CloneHeroReportContract(heroDefinition.ReportContract),
-			}
-			heroPrompt = heroDefinition.HeroPrompt
-		} else if targetKind, kindErr := loadTurnTargetKind(ctx, tx, run.TurnID); kindErr != nil {
-			return nil, kindErr
-		} else if targetKind == "hero" {
-			// Only a Hero turn carries a Hero target to resolve. A format-2 Host
-			// turn (a plain user message on a room lineage already upgraded to the
-			// speaker ledger) must keep the Agent/default base prompt instead of
-			// failing as if its Hero target were missing.
-			var heroID, versionID, contextMode string
-			if err := tx.QueryRowContext(ctx, `SELECT target_object_id,target_version_id,context_mode
-				FROM turns WHERE id=? AND target_kind='hero'`, run.TurnID).Scan(&heroID, &versionID, &contextMode); err != nil {
-				return nil, domain.NewCodedError(domain.ErrorInvocationTargetInvalid, fmt.Errorf("load Hero target: %w", err))
-			}
-			resolvedHero, err := r.resolveFileHero(ctx, heroID, versionID)
-			if err != nil {
-				return nil, domain.NewCodedError(domain.ErrorInvocationTargetInvalid, err)
-			}
-			heroDefinition = resolvedHero.Definition
-			allowedContext := false
-			for _, allowed := range heroDefinition.ContextPolicy.AllowedModes {
-				allowedContext = allowedContext || string(allowed) == contextMode ||
-					(allowed == domain.HeroContextReply && contextMode == string(domain.InvocationContextReplyTo))
-			}
-			if !allowedContext {
-				return nil, domain.NewCodedError(domain.ErrorInvocationTargetInvalid,
-					fmt.Errorf("Hero revision does not allow %s context", contextMode))
-			}
-			var speaker struct {
-				ObjectID, VersionID, Handle, DisplayName, ConfigDigest string
-			}
-			if err := json.Unmarshal(run.SpeakerSnapshot, &speaker); err != nil || speaker.ObjectID != heroID ||
-				speaker.VersionID != versionID || speaker.ConfigDigest != resolvedHero.Revision.Digest || speaker.Handle != resolvedHero.Document.Handle {
-				return nil, domain.NewCodedError(domain.ErrorProviderConfigurationInvalid,
-					errors.New("Hero speaker snapshot does not match the immutable revision"))
-			}
-			if requestedConfig.ModelProfileID != "" || len(requestedConfig.CandidateModelProfileIDs) != 0 ||
-				requestedConfig.AllowAutoRoute || requestedConfig.ThinkingEffort != "" || requestedConfig.MaxIterations != 0 ||
-				requestedConfig.ToolPolicyProfileID != "" {
-				return nil, domain.NewCodedError(domain.ErrorProviderConfigurationInvalid,
-					errors.New("direct Hero execution does not allow runtime identity, model, loop, or permission overrides"))
-			}
-			if heroDefinition.Authority == domain.HeroAuthorityReadOnly {
-				for _, tool := range heroDefinition.AllowedTools {
-					if domain.HeroToolRequiresMutation(tool) {
-						return nil, domain.NewCodedError(domain.ErrorProviderConfigurationInvalid,
-							fmt.Errorf("read-only Hero revision contains mutation tool %s", tool))
-					}
-				}
-			}
-			frozenHero = &domain.FrozenHeroExecution{
-				ObjectID: heroID, VersionID: versionID, Version: resolvedHero.Revision.Version,
-				Handle: resolvedHero.Document.Handle, DisplayName: resolvedHero.Document.Name,
-				ConfigDigest: resolvedHero.Revision.Digest, Authority: heroDefinition.Authority,
-				PermissionCeiling: heroDefinition.PermissionCeiling,
-				AllowedTools:      append([]string(nil), heroDefinition.AllowedTools...), Skills: heroDefinition.Skills,
-				OutputContract: heroDefinition.OutputContract,
-				ReportContract: domain.CloneHeroReportContract(heroDefinition.ReportContract),
-			}
-			heroPrompt = heroDefinition.HeroPrompt
-		}
+	frozenHero, heroDefinition, heroPrompt, err := r.resolveFrozenHero(ctx, tx, run, requestedConfig)
+	if err != nil {
+		return nil, err
 	}
 	if err := r.freezeHeroPreloadSkills(frozenHero); err != nil {
 		return nil, err
