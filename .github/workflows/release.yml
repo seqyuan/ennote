@@ -10,10 +10,10 @@ on:
   # hatch — see "Require ennote CI To Be Green".
   workflow_dispatch:
     inputs:
-      skip_ci_gate:
-        description: "Publish even though ennote CI is not green for this commit (recorded exception, see AGENTS.md)"
-        type: boolean
-        default: false
+      skip_ci_gate_reason:
+        description: "Publish even though ennote CI is not green for this commit. The reason is recorded in the release notes; empty means the gate applies (see AGENTS.md)."
+        type: string
+        default: ""
 
 env:
   ENNOTE_NPM_PACKAGE: "@seqyuan/ennote"
@@ -46,6 +46,7 @@ jobs:
       # never ran a single test because apt could not resolve DNS. The release must
       # not produce artifacts for a commit the project's own CI rejected.
       - name: Require ennote CI To Be Green
+        id: ci-gate
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -53,10 +54,11 @@ jobs:
           REF_NAME: ${{ github.ref_name }}
           # Escape hatch, and only that: an infrastructure outage that stops CI from
           # running at all is a maintainer decision, not a red build to ignore. Set
-          # the repository variable for that decision, or tick the dispatch input for
-          # one run, and say why in the release notes. Unset means the gate applies.
+          # the repository variable for that decision, or give the dispatch input a
+          # reason for one run; either way the reason lands in the release notes.
+          # Empty means the gate applies.
           SKIP_REASON_VARIABLE: ${{ vars.ENNOTE_SKIP_CI_GATE }}
-          SKIP_REASON_INPUT: ${{ github.event.inputs.skip_ci_gate }}
+          SKIP_REASON_INPUT: ${{ github.event.inputs.skip_ci_gate_reason }}
         run: |
           set -euo pipefail
 
@@ -72,10 +74,11 @@ jobs:
           skip_reason=""
           if [ -n "${SKIP_REASON_VARIABLE:-}" ]; then
             skip_reason="repository variable ENNOTE_SKIP_CI_GATE=${SKIP_REASON_VARIABLE}"
-          elif [ "${SKIP_REASON_INPUT:-}" = "true" ]; then
-            skip_reason="workflow_dispatch input skip_ci_gate=true"
+          elif [ -n "${SKIP_REASON_INPUT:-}" ]; then
+            skip_reason="workflow_dispatch reason: ${SKIP_REASON_INPUT}"
           fi
           if [ -n "$skip_reason" ]; then
+            printf 'skip_reason=%s\n' "$skip_reason" >> "$GITHUB_OUTPUT"
             echo "########################################################################"
             echo "# CI GATE SKIPPED: ${skip_reason}"
             echo "# Publishing ${REF_NAME} (${SHA}) WITHOUT a green ennote CI run."
@@ -216,6 +219,7 @@ jobs:
           npm test
           npm run test:go
           npm run check:error-codes
+          npm run check:contract-samples
 
       - name: Build Frontend
         run: npm run build:web
@@ -318,6 +322,23 @@ jobs:
             worker/ennoworker-*
             worker/SHA256SUMS
           fail_on_unmatched_files: true
+
+      # The exception leaves a trace where a downloader can see it, not only in
+      # the workflow log: a release that shipped without a green CI run says so,
+      # and why, in its own notes.
+      - name: Record CI gate exception in release notes
+        if: steps.ci-gate.outputs.skip_reason != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          SKIP_REASON: ${{ steps.ci-gate.outputs.skip_reason }}
+        run: |
+          set -euo pipefail
+          existing="$(gh release view "$TAG" --json body --jq .body)"
+          gh release edit "$TAG" --notes "${existing}
+
+          ---
+          **CI gate exception:** this release shipped without a green ennote CI run for its commit. Reason: ${SKIP_REASON}"
 
       # The binaries users actually run are published from the public repository:
       # a release asset in a private repository is authenticated, so `npx` cannot
