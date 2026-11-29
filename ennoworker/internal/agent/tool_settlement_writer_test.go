@@ -34,7 +34,7 @@ func TestToolSettlementHasNoUnlistedWriter(t *testing.T) {
 		"dispatcher.go *Loop.settleToolPlan recordToolCompleted",
 		"dispatcher.go *Loop.settleToolPlan recordToolFailed",
 		"dispatcher.go *Loop.settleToolPlan recordToolFailed",
-		"loop.go *Loop.Run recordToolCompleted",
+		"loop_phases.go *Loop.recordTerminalSubmit recordToolCompleted",
 	}
 
 	entries, err := os.ReadDir(".")

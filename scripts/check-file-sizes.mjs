@@ -66,7 +66,7 @@ export const RECORDED_CEILINGS = {
   "ennoworker/internal/api/server.go": 1644, // createProject gained the runtime-home overlap guard (host_directory_contains_runtime)
   "ennoworker/internal/agentflow/orchestrator.go": 1570,
   "ennoworker/internal/packinstall/plan.go": 1300,
-  "ennoworker/internal/agent/loop.go": 1320,
+  "ennoworker/internal/agent/loop.go": 1210, // settlement recording phases moved to loop_phases.go
 };
 
 /** Generated or vendored files: not hand-written, so no budget applies. */

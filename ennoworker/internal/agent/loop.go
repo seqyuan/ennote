@@ -429,34 +429,9 @@ func (l *Loop) Run(ctx context.Context, input RunInput) (RunResult, error) {
 		generated = append(generated, assistant)
 
 		if completion.StopReason == domain.StopReasonLength {
-			if err := l.appendEvent(ctx, input.RunID, "output_truncated", map[string]any{
-				"iteration": iteration, "partialToolCallCount": len(completion.ToolCalls),
-			}); err != nil {
+			messages, generated, err = l.recordTruncatedToolCalls(ctx, input, iteration, completion, messages, generated)
+			if err != nil {
 				return runResult(messages, generated, completion, iteration), err
-			}
-			if len(completion.ToolCalls) == 0 {
-				return runResult(messages, generated, completion, iteration),
-					domain.NewCodedError(domain.ErrorModelOutputTruncated, errors.New("model text output was truncated"))
-			}
-			for _, call := range completion.ToolCalls {
-				if call.ID == "" || call.Name == "" {
-					return runResult(messages, generated, completion, iteration),
-						domain.NewCodedError(domain.ErrorModelProtocol, errors.New("truncated tool call is missing id or name"))
-				}
-			}
-			for index, call := range completion.ToolCalls {
-				result := domain.ToolResult{
-					ToolCallID: call.ID, ToolName: call.Name, IsError: true,
-					Content: "Tool not executed because the model output was truncated. Re-issue the call with complete arguments.",
-				}
-				if err := l.recordToolSkipped(ctx, input.RunID, iteration, index, call, result, "output_truncated"); err != nil {
-					return runResult(messages, generated, completion, iteration), err
-				}
-				toolMessage := domain.ChatMessage{Role: domain.RoleTool, Content: []domain.ContentBlock{{
-					Kind: domain.ContentToolResult, ToolResult: &result,
-				}}}
-				messages = append(messages, toolMessage)
-				generated = append(generated, toolMessage)
 			}
 			truncationRecoveries++
 			if truncationRecoveries >= 2 {
@@ -482,35 +457,10 @@ func (l *Loop) Run(ctx context.Context, input RunInput) (RunResult, error) {
 					return runResult(messages, generated, completion, iteration),
 						fmt.Errorf("%w: %v", ErrInvalidTerminalContract, err)
 				}
-				l.SubmitResultGate.Result = result
-				// Record the terminal tool call as an executed tool so the child
-				// transcript is complete.
-				toolResult := domain.ToolResult{ToolCallID: completion.ToolCalls[0].ID, ToolName: "submit_result",
-					Content: result.Summary, IsError: false}
-				if l.BudgetController != nil {
-					if err := l.BudgetController.AdmitToolCalls(ctx, input.RunID, 1); err != nil {
-						return runResult(messages, generated, completion, iteration),
-							domain.NewCodedError(domain.ErrorDelegationBudgetExceeded, err)
-					}
-				}
-				startID := uuid.NewString()
-				// Start + complete in one step (bypasses the dispatcher).
-				if err := l.recordToolStarted(ctx, domain.ToolCallStart{
-					ID: startID, RunID: input.RunID, Iteration: iteration, CallIndex: 0, Call: completion.ToolCalls[0],
-				}); err != nil {
+				messages, generated, err = l.recordTerminalSubmit(ctx, input, iteration, completion, result, messages, generated)
+				if err != nil {
 					return runResult(messages, generated, completion, iteration), err
 				}
-				if err := l.recordToolCompleted(ctx, domain.ToolCallFinish{
-					ID: startID, RunID: input.RunID, Iteration: iteration, CallIndex: 0,
-					Call: completion.ToolCalls[0], Result: toolResult, Status: "completed", AttemptCount: 1,
-				}); err != nil {
-					return runResult(messages, generated, completion, iteration), err
-				}
-				toolMessage := domain.ChatMessage{Role: domain.RoleTool, Content: []domain.ContentBlock{{
-					Kind: domain.ContentToolResult, ToolResult: &toolResult,
-				}}}
-				messages = append(messages, toolMessage)
-				generated = append(generated, toolMessage)
 				return runResult(messages, generated, completion, iteration), nil
 			}
 		}
@@ -578,36 +528,9 @@ func (l *Loop) Run(ctx context.Context, input RunInput) (RunResult, error) {
 			return runResult(messages, generated, completion, iteration), err
 		}
 		if !continueTurn {
-			// Stop hook: the run would end naturally. A hook may block and force
-			// continuation, bounded by maxStopHookBlocks consecutive blocks.
-			if l.HookLife != nil {
-				dec := l.HookLife.Stop(ctx, iteration, "natural")
-				if dec.Block {
-					l.stopHookBlocks++
-					if l.stopHookBlocks > maxStopHookBlocks {
-						// Hard cap: force end and record a durable event.
-						if eventErr := l.appendEvent(context.WithoutCancel(ctx), input.RunID,
-							"hook_stop_limit_reached", map[string]any{
-								"iteration": iteration, "limit": maxStopHookBlocks,
-							}); eventErr != nil {
-							return runResult(messages, generated, completion, iteration), eventErr
-						}
-						return runResult(messages, generated, completion, iteration), nil
-					}
-					guidance := dec.Reason
-					if guidance == "" {
-						guidance = "Stop hook requested continuation."
-					}
-					messages = append(messages, domain.ChatMessage{
-						Role:    domain.RoleUser,
-						Content: []domain.ContentBlock{{Kind: domain.ContentText, Text: guidance}},
-					})
-					generated = append(generated, messages[len(messages)-1])
-					continueTurn = true
-				} else {
-					// Any allow resets the consecutive-block counter.
-					l.stopHookBlocks = 0
-				}
+			messages, generated, continueTurn, err = l.applyStopHook(ctx, input, iteration, messages, generated)
+			if err != nil {
+				return runResult(messages, generated, completion, iteration), err
 			}
 		}
 		if !continueTurn {
