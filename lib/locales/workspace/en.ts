@@ -33,7 +33,7 @@ export const workspaceEn: Record<string, string> = {
   "branch.loading": "Loading",
   "message.roleLabel": "Role",
   "message.imageDescription": "Image description",
-  "message.imageSize": "Image {width}\u00d7{height}",
+  "message.imageSize": "Image {width}×{height}",
   "topbar.renameSession": "Rename session",
   "sidebar.workspaceAria": "Workspace",
   "graph.task.advanced": "Advanced",

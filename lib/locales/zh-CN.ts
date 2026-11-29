@@ -80,7 +80,7 @@ export const zhCN: Record<string, string> = {
   "composer.picker": "插入",
   "composer.insert": "插入英雄、图谱、技能或文件",
   "picker.selected": "已选",
-  "picker.list": "\u9009\u9879",
+  "picker.list": "选项",
   "picker.filter": "筛选…",
   "picker.expand": "展开分组",
   "picker.collapse": "折叠分组",
