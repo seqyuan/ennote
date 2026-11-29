@@ -98,7 +98,7 @@ export function TaskAccordion({ id, task, expanded, onToggle, onChange, onRemove
           </label>
           {heroPanel}
           <details>
-            <summary>Advanced</summary>
+            <summary>{t("graph.task.advanced")}</summary>
             <ListField id={`${id}-writes`} label="Writes" value={task.writes ?? []}
               placeholder="data/**, reports/*.md"
               onChange={(writes) => onChange({ ...task, writes })} />

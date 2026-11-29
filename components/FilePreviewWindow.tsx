@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/LocaleProvider";
+
 
 import { Maximize2, Minimize2, X } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
@@ -25,6 +27,7 @@ const MIN_WIDTH = 360;
 const MIN_HEIGHT = 260;
 
 export function FilePreviewWindow({ projectId, filePath, fileName, onClose }: Props) {
+  const t = useT();
   const [bounds, setBounds] = useState<Bounds>(() => initialBounds());
   const restoredBounds = useRef<Bounds | null>(null);
   const interaction = useRef<{ kind: "move" | "resize"; x: number; y: number; bounds: Bounds } | null>(null);
@@ -94,7 +97,7 @@ export function FilePreviewWindow({ projectId, filePath, fileName, onClose }: Pr
           <button type="button" onClick={toggleMaximized} aria-label={bounds.maximized ? "Restore preview" : "Maximize preview"} title={bounds.maximized ? "Restore preview" : "Maximize preview"}>
             {bounds.maximized ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
           </button>
-          <button type="button" onClick={onClose} aria-label="Close preview" title="Close preview"><X size={15} /></button>
+          <button type="button" onClick={onClose} aria-label={t("fileTree.closePreview")} title={t("fileTree.closePreview")}><X size={15} /></button>
         </div>
       </header>
       <div className="file-preview-content"><FileViewer projectId={projectId} filePath={filePath} fileName={fileName} /></div>
@@ -102,7 +105,7 @@ export function FilePreviewWindow({ projectId, filePath, fileName, onClose }: Pr
         <div
           className="file-preview-resize"
           role="separator"
-          aria-label="Resize preview"
+          aria-label={t("fileTree.resizePreview")}
           onPointerDown={(event) => beginInteraction("resize", event)}
           onPointerMove={moveInteraction}
           onPointerUp={endInteraction}

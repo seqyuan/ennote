@@ -130,7 +130,7 @@ export function SessionSidebar({
 
       {/* Heroes / Graphs below New Session (dsh nav-item style). These switch
           the main-area view inside the shell — the sidebar never navigates away. */}
-      <nav className="sidebar-nav" aria-label="Workspace">
+      <nav className="sidebar-nav" aria-label={t("sidebar.workspaceAria")}>
         <NavLink active={view === "heroes"} label={t("sidebar.heroes")} icon={<Bot size={16} />} onClick={() => setView("heroes")} />
         <NavLink active={view === "graphs"} label={t("sidebar.graphs")} icon={<Workflow size={16} />} onClick={() => setView("graphs")} />
       </nav>

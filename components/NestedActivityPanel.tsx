@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/LocaleProvider";
+
 import { Ban, Check, RefreshCw, Users, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChildRunRow } from "@/components/ChildRunRow";
@@ -19,6 +21,7 @@ const emptyPollLimit = 20;
 const emptyProgress: ReadonlyMap<string, string> = new Map();
 
 export function NestedActivityPanel({ parentRunId, toolCallId }: { parentRunId: string; toolCallId: string }) {
+  const t = useT();
   const [page, setPage] = useState<ActivityPage | null>(null);
   const [inspections, setInspections] = useState<Record<string, DelegationInspection>>({});
   const [error, setError] = useState<string | null>(null);
@@ -156,17 +159,17 @@ export function NestedActivityPanel({ parentRunId, toolCallId }: { parentRunId: 
 
   return <details className="nested-activity" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
     <summary>
-      <span><Users size={14} aria-hidden="true" /> Delegated heroes</span>
-      <span>{children.length ? `${children.length} ${activeCount ? `· ${activeCount} active` : "· settled"}` : ""}</span>
+      <span><Users size={14} aria-hidden="true" /> {t("activity.delegatedHeroes")}</span>
+      <span>{children.length ? `${children.length} ${activeCount ? `· ${t("activity.activeCount", { count: activeCount })}` : `· ${t("activity.settled")}`}` : ""}</span>
     </summary>
     <div className="nested-activity-body">
-      {!page && !error && <div className="nested-activity-state">Loading delegated activity…</div>}
-      {page && groups.length === 0 && emptyPolling && <div className="nested-activity-state">Preparing delegated runs…</div>}
+      {!page && !error && <div className="nested-activity-state">{t("activity.loading")}</div>}
+      {page && groups.length === 0 && emptyPolling && <div className="nested-activity-state">{t("activity.preparing")}</div>}
       {page && groups.length === 0 && !emptyPolling && !error &&
-        <div className="nested-activity-state">No delegated runs were recorded.</div>}
+        <div className="nested-activity-state">{t("activity.none")}</div>}
       {error && <div className="nested-activity-error" role="status">
-        <span>Delegation activity unavailable</span>
-        <button type="button" aria-label="Retry delegation activity" title="Retry" onClick={() => setRetry(value => value + 1)}>
+        <span>{t("activity.unavailable")}</span>
+        <button type="button" aria-label={t("activity.retryAria")} title={t("activity.retry")} onClick={() => setRetry(value => value + 1)}>
           <RefreshCw size={14} aria-hidden="true" />
         </button>
       </div>}
@@ -200,6 +203,7 @@ function GroupBlock({ group, inspection, busy, onRetry, onCancel, onDecide, onCo
   onContinue: (itemID: string, itemName: string, kind: "input" | "follow_up", sourceAttemptID: string, expectedGeneration: number) => void;
   progress: ReadonlyMap<string, string>;
 }) {
+  const t = useT();
   const reusedChildRunIds = useMemo(() => {
     const ids = new Set<string>();
     for (const generation of inspection?.generations ?? []) {
@@ -213,7 +217,7 @@ function GroupBlock({ group, inspection, busy, onRetry, onCancel, onDecide, onCo
   const canCancel = inspection?.validActions.includes("cancel") ?? false;
   return <>
     {canCancel && <div className="delegation-group-actions">
-      <span>Delegation in progress</span>
+      <span>{t("activity.inProgress")}</span>
       <button type="button" className="child-run-reject" disabled={busy !== null}
         onClick={() => onCancel(group)}>
         <Ban size={13} aria-hidden="true" /> Cancel delegation
@@ -233,15 +237,15 @@ function GroupBlock({ group, inspection, busy, onRetry, onCancel, onDecide, onCo
       />)}
     </div>
     {pendingApproval && <div className="delegation-approval-banner" role="status">
-      <span>Retry budget increase awaits approval</span>
+      <span>{t("activity.retryBudget")}</span>
       <span className="banner-actions">
-        <button type="button" className="child-run-approve" aria-label="Approve retry budget" title="Approve"
+        <button type="button" className="child-run-approve" aria-label={t("activity.approveAria")} title={t("activity.approve")}
           disabled={busy !== null} onClick={() => onDecide(pendingApproval.id, "approved")}>
-          <Check size={13} aria-hidden="true" /> Approve
+          <Check size={13} aria-hidden="true" /> {t("activity.approve")}
         </button>
-        <button type="button" className="child-run-reject" aria-label="Reject retry budget" title="Reject"
+        <button type="button" className="child-run-reject" aria-label={t("activity.rejectAria")} title={t("activity.reject")}
           disabled={busy !== null} onClick={() => onDecide(pendingApproval.id, "rejected")}>
-          <X size={13} aria-hidden="true" /> Reject
+          <X size={13} aria-hidden="true" /> {t("activity.reject")}
         </button>
       </span>
     </div>}

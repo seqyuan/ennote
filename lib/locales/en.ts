@@ -7,6 +7,7 @@
 import { settingsEn } from "./settings/en";
 import { graphEn } from "./graph/en";
 import { workspaceEn } from "./workspace/en";
+import { activityEn } from "./activity/en";
 
 export const en: Record<string, string> = {
   "general.title": "General",
@@ -342,6 +343,7 @@ export const en: Record<string, string> = {
   ...settingsEn,
   ...graphEn,
   ...workspaceEn,
+  ...activityEn,
 
   "conversation.toolBatch.ariaOne": "Tool batch with 1 action",
   "conversation.toolBatch.ariaMany": "Tool batch with {count} actions",

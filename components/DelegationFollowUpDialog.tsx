@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/LocaleProvider";
+
 import { MessageSquareMore, Send, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useOverlayLayer } from "@/hooks/useOverlayLayer";
@@ -19,6 +21,7 @@ export function DelegationFollowUpDialog({ itemID, itemName, kind, sourceAttempt
   expectedGeneration: number;
   onDone: () => void;
 }) {
+  const t = useT();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,8 +60,8 @@ export function DelegationFollowUpDialog({ itemID, itemName, kind, sourceAttempt
   return <div className="follow-up-dialog" role="dialog" aria-label={`${kind === "input" ? "Reply" : "Follow up"} ${itemName}`}>
     <div className="follow-up-header">
       <span><MessageSquareMore size={14} aria-hidden="true" />
-        {kind === "input" ? "Reply to delegated task" : "Private follow-up"}</span>
-      <button type="button" className="follow-up-close" aria-label="Close" title="Close"
+        {kind === "input" ? t("delegation.reply") : t("delegation.privateFollowUp")}</span>
+      <button type="button" className="follow-up-close" aria-label={t("delegation.close")} title={t("delegation.close")}
         onClick={onDone}><X size={14} aria-hidden="true" /></button>
     </div>
     <div className="follow-up-meta">

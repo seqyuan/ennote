@@ -1,11 +1,14 @@
 "use client";
 
+import { useT } from "@/components/LocaleProvider";
+
 import { useEffect, useState } from "react";
 import type { ArtifactReference, TablePreview } from "@/lib/artifacts";
 import { artifactPreviewURL } from "@/lib/artifacts";
 import { apiFetch } from "@/lib/worker-api.client";
 
 export function ArtifactTablePreview({ sessionId, artifact }: { sessionId: string; artifact: ArtifactReference }) {
+  const t = useT();
   const [sheet, setSheet] = useState("");
   const [preview, setPreview] = useState<TablePreview | null>(null);
   const [error, setError] = useState(false);
@@ -23,12 +26,12 @@ export function ArtifactTablePreview({ sessionId, artifact }: { sessionId: strin
     return () => controller.abort();
   }, [artifact.artifactId, sessionId, sheet]);
 
-  if (!preview && !error) return <div className="artifact-preview-state" role="status" aria-live="polite">Loading preview...</div>;
-  if (error || !preview) return <div className="artifact-preview-state is-error" role="alert">Preview unavailable</div>;
+  if (!preview && !error) return <div className="artifact-preview-state" role="status" aria-live="polite">{t("artifact.loading")}</div>;
+  if (error || !preview) return <div className="artifact-preview-state is-error" role="alert">{t("artifact.unavailable")}</div>;
 
   return <div className="artifact-table-preview">
     {(preview.sheets?.length ?? 0) > 1 && <label className="artifact-sheet-control">
-      <span>Worksheet</span>
+      <span>{t("artifact.worksheet")}</span>
       <select value={sheet || preview.sheet || ""} onChange={event => setSheet(event.target.value)}>
         {preview.sheets?.map(name => <option value={name} key={name}>{name}</option>)}
       </select>

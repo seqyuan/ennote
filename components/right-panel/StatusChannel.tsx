@@ -69,7 +69,7 @@ export function RightPanelSummary({ selectedSession, sessionTitle, activeRun, st
           <div>Permission: {permissionMode}</div>
         </>
       ) : (
-        <div>No session selected</div>
+        <div>{t("status.noSession")}</div>
       )}
     </div>
   );

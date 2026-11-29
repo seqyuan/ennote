@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/LocaleProvider";
+
 import { memo } from "react";
 import { Bot, ImageIcon } from "lucide-react";
 import { MessageActions } from "@/components/MessageActions";
@@ -21,6 +23,7 @@ interface AssistantMessageProps {
 }
 
 export const AssistantMessage = memo(function AssistantMessage({ step, activeLeafMessageId, branchDisabled, createBranch, metrics, isFirst = true, isFinal = true }: AssistantMessageProps) {
+  const t = useT();
   const heroSpeaker = step.speaker?.kind === "hero";
   const label = step.speaker?.handle ? `@${step.speaker.handle}` : (step.speaker?.displayName || "Host");
   const modelName = step.speaker?.modelName;
@@ -30,16 +33,16 @@ export const AssistantMessage = memo(function AssistantMessage({ step, activeLea
     data-continuation={isFirst ? undefined : "true"}>
     {isFirst && <div className={heroSpeaker ? "assistant-speaker role" : "assistant-speaker"}>
       <span style={step.speaker?.color ? { color: step.speaker.color } : undefined}><Bot size={13} aria-hidden="true" /></span>
-      <strong>{label}</strong>{heroSpeaker && <small>Role</small>}{modelName && <small className="assistant-model">{modelName}</small>}
+      <strong>{label}</strong>{heroSpeaker && <small>{t("message.roleLabel")}</small>}{modelName && <small className="assistant-model">{modelName}</small>}
     </div>}
     {step.blocks.map((block, index) => {
       if (block.kind === "text") return <MessageView key={index} text={block.text} />;
       if (block.kind === "thinking") return <ThinkingBlock key={index} text={block.text} />;
       if (block.kind === "image") return <div className="image-reference" key={index}>
-        <ImageIcon size={15} aria-hidden="true" /> Image {block.width}×{block.height}
+        <ImageIcon size={15} aria-hidden="true" /> {t("message.imageSize", { width: block.width, height: block.height })}
       </div>;
       return <details className="image-description" key={index}>
-        <summary>Image description</summary><div>{block.text}</div>
+        <summary>{t("message.imageDescription")}</summary><div>{block.text}</div>
       </details>;
     })}
     <MessageActions text={copyText} time={step.createdAt}

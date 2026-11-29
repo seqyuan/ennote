@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/LocaleProvider";
+
 import { Bot, CircleAlert, CircleCheck, Clock3, MessageSquareMore, PauseCircle, RotateCcw, XCircle } from "lucide-react";
 import type { components } from "@/lib/worker-api.gen";
 import { boundedToolOutput } from "@/lib/tool-presentation";
@@ -20,6 +22,7 @@ export function ChildRunRow({ child, reused = false, activity, onRetry, onContin
   onRetry?: (itemId: string) => void;
   onContinue?: (itemId: string, kind: "input" | "follow_up") => void;
 }) {
+  const t = useT();
   const state = childState(child);
   const result = child.result?.summary || child.errorMessage || "";
   const retryable = onRetry !== undefined &&
@@ -31,11 +34,11 @@ export function ChildRunRow({ child, reused = false, activity, onRetry, onContin
     <span className="child-run-identity">
       <strong>{child.name}</strong>
       <span>@{child.heroHandle}</span>
-      {reused && <span className="child-run-reused">Reused</span>}
+      {reused && <span className="child-run-reused">{t("delegation.reused")}</span>}
     </span>
     <span className="child-run-actions">
       {retryable && <button type="button" className="child-run-retry"
-        aria-label={`Retry ${child.name}`} title="Retry this delegated task"
+        aria-label={t("delegation.retryAria", { name: child.name })} title={t("delegation.retryTitle")}
         onClick={() => onRetry(child.itemId)}>
         <RotateCcw size={13} aria-hidden="true" />
       </button>}

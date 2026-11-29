@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/LocaleProvider";
+
 import { Check, GitBranch } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useOverlayLayer } from "@/hooks/useOverlayLayer";
@@ -17,6 +19,7 @@ interface BranchControlProps {
 }
 
 export function BranchControl({ branches, activeBranchId, loading, changing, disabled, activate }: BranchControlProps) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const active = branches.find(branch => branch.id === activeBranchId);
@@ -33,14 +36,14 @@ export function BranchControl({ branches, activeBranchId, loading, changing, dis
   }, [open]);
 
   return <div className="branch-control" ref={root}>
-    <button type="button" className="branch-trigger" aria-label="Choose conversation branch" title="Choose conversation branch"
+    <button type="button" className="branch-trigger" aria-label={t("branch.choose")} title={t("branch.choose")}
       aria-haspopup="menu" aria-expanded={open} disabled={disabled || loading || changing}
       onClick={() => setOpen(value => !value)}>
       <GitBranch size={15} aria-hidden="true" />
-      <span>{active?.label ?? (loading ? "Loading" : "Main")}</span>
+      <span>{active?.label ?? (loading ? t("branch.loading") : "Main")}</span>
       {branches.length > 1 && <small>{branches.length}</small>}
     </button>
-    {open && <div className="branch-menu" role="menu" aria-label="Conversation branches">
+    {open && <div className="branch-menu" role="menu" aria-label={t("branch.menuAria")}>
       {branches.map(branch => <button type="button" role="menuitemradio" aria-checked={branch.id === activeBranchId}
         key={branch.id} onClick={() => { setOpen(false); activate(branch.id); }}>
         <GitBranch size={14} aria-hidden="true" />

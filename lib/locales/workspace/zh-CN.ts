@@ -27,4 +27,13 @@ export const workspaceZhCN: Record<string, string> = {
   "tabs.workspaceAria": "工作区面板标签",
   "tabs.close": "关闭",
   "tabs.closeAria": "关闭 {label}",
+  "branch.choose": "\u9009\u62e9\u5bf9\u8bdd\u5206\u652f",
+  "branch.menuAria": "\u5bf9\u8bdd\u5206\u652f",
+  "branch.loading": "\u52a0\u8f7d\u4e2d",
+  "message.roleLabel": "\u89d2\u8272",
+  "message.imageDescription": "\u56fe\u50cf\u63cf\u8ff0",
+  "message.imageSize": "\u56fe\u50cf {width}\u00d7{height}",
+  "topbar.renameSession": "\u91cd\u547d\u540d\u4f1a\u8bdd",
+  "sidebar.workspaceAria": "\u5de5\u4f5c\u533a",
+  "graph.task.advanced": "\u9ad8\u7ea7",
 };

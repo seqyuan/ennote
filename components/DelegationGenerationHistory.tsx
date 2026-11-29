@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/LocaleProvider";
+
 import { History } from "lucide-react";
 import type { components } from "@/lib/worker-api.gen";
 
@@ -17,6 +19,7 @@ function formatTime(value: string | undefined): string {
 // selection/reuse counts, and timestamps. It is read-only and derived from the
 // inspection projection.
 export function DelegationGenerationHistory({ inspection }: { inspection: DelegationInspection }) {
+  const t = useT();
   const generations = inspection.generations ?? [];
   if (generations.length === 0) return null;
   const current = inspection.currentGeneration ?? 0;
@@ -40,7 +43,7 @@ export function DelegationGenerationHistory({ inspection }: { inspection: Delega
           </span>
           <span className="generation-status-tag" data-status={generation.status}>{generation.status}</span>
           <details className="generation-detail">
-            <summary>Details</summary>
+            <summary>{t("delegation.details")}</summary>
             <ul>
               <li>Created: <time>{formatTime(generation.createdAt)}</time></li>
               {generation.completedAt && <li>Completed: <time>{formatTime(generation.completedAt)}</time></li>}

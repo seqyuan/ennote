@@ -97,8 +97,9 @@ export function ArtifactView({ sessionId, artifact, inCanvas = false }: {
 }
 
 function ArtifactImage({ artifact, previewURL }: { artifact: ArtifactReference; previewURL: string }) {
+  const t = useT();
   const [failed, setFailed] = useState(false);
-  if (failed) return <div className="artifact-preview-state is-error" role="alert">Preview unavailable</div>;
+  if (failed) return <div className="artifact-preview-state is-error" role="alert">{t("artifact.unavailable")}</div>;
   return <figure className="artifact-image-preview">
     {/* eslint-disable-next-line @next/next/no-img-element */}
     <img src={previewURL} alt={artifact.name} width={artifact.width} height={artifact.height}
@@ -108,6 +109,7 @@ function ArtifactImage({ artifact, previewURL }: { artifact: ArtifactReference; 
 }
 
 function ArtifactTextPreview({ sessionId, artifact }: { sessionId: string; artifact: ArtifactReference }) {
+  const t = useT();
   const [preview, setPreview] = useState<TextPreview | null>(null);
   const [error, setError] = useState(false);
   useEffect(() => {
@@ -119,11 +121,11 @@ function ArtifactTextPreview({ sessionId, artifact }: { sessionId: string; artif
       });
     return () => controller.abort();
   }, [artifact.artifactId, sessionId]);
-  if (error) return <div className="artifact-preview-state is-error" role="alert">Preview unavailable</div>;
-  if (!preview) return <div className="artifact-preview-state" role="status" aria-live="polite">Loading preview...</div>;
+  if (error) return <div className="artifact-preview-state is-error" role="alert">{t("artifact.unavailable")}</div>;
+  if (!preview) return <div className="artifact-preview-state" role="status" aria-live="polite">{t("artifact.loading")}</div>;
   return <div className="artifact-text-preview">
     <pre>{preview.text}</pre>
-    {preview.truncated && <span>Preview truncated</span>}
+    {preview.truncated && <span>{t("artifact.truncated")}</span>}
   </div>;
 }
 

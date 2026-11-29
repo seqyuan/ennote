@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/LocaleProvider";
+
 import type { ModelProfile } from "@/components/settings/types";
 import type { components } from "@/lib/worker-api.gen";
 
@@ -14,6 +16,7 @@ export function ModelRuntimeControl({ models, modelProfileId, thinkingEffort, on
   onEffortChange: (effort: ThinkingEffort) => void;
   disabledReason?: string;
 }) {
+  const t = useT();
   const selected = models.find((model) => model.id === modelProfileId);
   const efforts = selected?.supportedThinkingEfforts?.length
     ? selected.supportedThinkingEfforts
@@ -23,7 +26,7 @@ export function ModelRuntimeControl({ models, modelProfileId, thinkingEffort, on
     <label>Model
       <select value={modelProfileId} disabled={Boolean(disabledReason)}
         onChange={(event) => onModelChange(event.target.value)}>
-        <option value="" disabled>Select a model</option>
+        <option value="" disabled>{t("model.select")}</option>
         {models.map((model) => <option key={model.id} value={model.id}>
           {model.displayName || model.modelName}
         </option>)}

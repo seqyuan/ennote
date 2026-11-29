@@ -15,6 +15,10 @@
  * `scripts/hardcoded-copy-allowlist.json`; a file that reaches zero drops out of
  * the list.
  *
+ * The list is now empty, so the ratchet has become a prohibition: any counted
+ * string fails lint. An entry is still honoured if a panel ever has to land copy
+ * ahead of its translations, but the reason belongs in the file that adds it.
+ *
  * Usage:
  *   node scripts/check-hardcoded-copy.mjs           # check (fails over a ceiling)
  *   node scripts/check-hardcoded-copy.mjs --list    # print what it counts

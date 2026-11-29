@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/LocaleProvider";
+
 import type { RefObject } from "react";
 import { Menu, PanelLeft, PanelRight, Pencil } from "lucide-react";
 import { AttentionPanel } from "@/components/AttentionPanel";
@@ -33,6 +35,7 @@ export function TopBar(props: {
   onToggleRightPanel: () => void;
   attention: { projectId?: string; onNavigate: (item: AttentionItem) => void };
 }) {
+  const t = useT();
   const {
     sidebarOpen, onToggleSidebar, navigationTriggerRef, session,
     title, projectName, projectPath, branch, rightPanelOpen, onToggleRightPanel, attention,
@@ -80,8 +83,8 @@ export function TopBar(props: {
                   type="button"
                   className="topbar-title-edit"
                   onClick={handleStartTitleEdit}
-                  title="Rename session"
-                  aria-label="Rename session"
+                  title={t("topbar.renameSession")}
+                  aria-label={t("topbar.renameSession")}
                 >
                   <Pencil size={12} aria-hidden="true" />
                 </button>

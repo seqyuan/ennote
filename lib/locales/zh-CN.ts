@@ -8,6 +8,7 @@
 import { settingsZhCN } from "./settings/zh-CN";
 import { graphZhCN } from "./graph/zh-CN";
 import { workspaceZhCN } from "./workspace/zh-CN";
+import { activityZhCN } from "./activity/zh-CN";
 
 export const zhCN: Record<string, string> = {
   "general.title": "通用",
@@ -340,6 +341,7 @@ export const zhCN: Record<string, string> = {
   ...settingsZhCN,
   ...graphZhCN,
   ...workspaceZhCN,
+  ...activityZhCN,
 
   "conversation.toolBatch.ariaOne": "包含 1 个操作的工具批次",
   "conversation.toolBatch.ariaMany": "包含 {count} 个操作的工具批次",

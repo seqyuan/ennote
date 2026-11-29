@@ -28,4 +28,13 @@ export const workspaceEn: Record<string, string> = {
   "tabs.workspaceAria": "Workspace panel tabs",
   "tabs.close": "Close",
   "tabs.closeAria": "Close {label}",
+  "branch.choose": "Choose conversation branch",
+  "branch.menuAria": "Conversation branches",
+  "branch.loading": "Loading",
+  "message.roleLabel": "Role",
+  "message.imageDescription": "Image description",
+  "message.imageSize": "Image {width}\u00d7{height}",
+  "topbar.renameSession": "Rename session",
+  "sidebar.workspaceAria": "Workspace",
+  "graph.task.advanced": "Advanced",
 };

@@ -54,8 +54,9 @@ constraints, not a replacement for the local roadmap or detailed design plans.
   `npm run lint` enforces this through `scripts/check-hardcoded-copy.mjs`
   against `scripts/hardcoded-copy-allowlist.json`, a recorded-ceiling ratchet:
   wrap a panel's strings, add the keys to both locales, and lower its number.
-  `npm run check:copy:list` prints what is still counted where. A new panel
-  starts at zero rather than adding an entry.
+  `npm run check:copy:list` prints what is still counted where. The list is
+  empty, so this is a prohibition rather than a ratchet: new copy either goes
+  through `t()` or fails lint.
 
 - Never commit credentials, Provider keys, passwords, activation/reset codes,
   Connect Token plaintext, signing material, or decrypted user content.
