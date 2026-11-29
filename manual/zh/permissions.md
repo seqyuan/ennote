@@ -61,12 +61,13 @@ Hero 编辑器里的 Permission ceiling 下拉就是这三个值，按严格程�
 
 ## 沙箱
 
-默认模式是 `bwrap`（bubblewrap），**所有平台一致**：文件系统隔离，只有工作区可写。
+默认模式是 `bwrap`（bubblewrap）：文件系统隔离，只有工作区可写。
 
-!!! warning "macOS 上需要先装 bubblewrap 或改用降级模式"
-    macOS 不自带 `bwrap`。缺少它时，执行类工具会直接报错
+!!! warning "缺少 bubblewrap 的环境（如受限容器）"
+    Ennote 只支持 Linux。部分受限环境（无用户命名空间的容器等）无法运行 `bwrap`。
+    缺少它时，执行类工具会直接报错
     （`bubblewrap is required for sandbox mode bwrap`），而不是静默降级。
-    在 macOS 上要么装 bubblewrap，要么显式设置 `ENNOTE_SANDBOX=none` 使用降级模式。
+    要么安装 bubblewrap，要么显式设置 `ENNOTE_SANDBOX=none` 使用降级模式。
 
 降级模式（`ENNOTE_SANDBOX=none`）下，Worker 会对 shell 命令做静态分析，拒绝一切可能拼出受保护
 路径的写法（未加引号的通配符、花括号展开、变量展开、命令替换、`$'...'` 等），并拒绝访问

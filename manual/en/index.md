@@ -23,7 +23,7 @@ No account. No network needed to start working. The cloud only exists for option
 
 | Item | Requirement |
 |---|---|
-| OS | macOS or Linux (x64 / arm64) |
+| OS | Linux (x64 / arm64); macOS/Windows are not supported |
 | Node.js | 22 or newer |
 | Browser | any modern browser with SSE |
 | Network | needed for the first install; not needed afterwards |

@@ -76,8 +76,11 @@ ennote start
 
 - npm 包（`@seqyuan/ennote`）只包含 CLI 脚本和编译后的静态前端（约 12 MB）。
 - 首次 `ennote start` 时，CLI 会从公开的二进制仓库 [seqyuan/ennote-bin](https://github.com/seqyuan/ennote-bin) 的 GitHub Release 按当前平台/架构下载 Go 二进制（ennogate + ennoworker），缓存到 `~/.ennote/bin/`，后续启动不再下载。二进制放在公开仓库是有意的：私有仓库的 release 资产下载需要凭据，而 `npx` 首次运行没有。可用 `ENNOTE_RELEASES_BASE` 指向镜像。
-- 支持平台：linux-x64 / linux-arm64 / darwin-x64 / darwin-arm64。
-- 发布流程：打版本 tag（`vX.Y.Z`）后，[release workflow](.github/workflows/release.yml) 运行测试、构建四平台二进制、验证 npm 版本已生效，最后创建 GitHub Release。
+- 支持平台：linux-x64 / linux-arm64。**Ennote 只做 Linux**（见 AGENTS.md「Platform Scope」）；
+  macOS/Windows 不构建 Worker/gate/runner。未来的设备端 app 走中间服务器路径连接 Linux 上的 Worker。
+- 发布流程：打版本 tag（`vX.Y.Z`）后，[release workflow](.github/workflows/release.yml) 运行测试、构建两个架构的 Linux 二进制、验证 npm 版本已生效，最后创建 GitHub Release。
+- 验证下载的二进制：release 资产带 GitHub attestation，可用
+  `gh attestation verify <file> --repo seqyuan/ennote-bin`（或 `--repo seqyuan/ennote`）核验来源。
 
 ### 审查 Agent Pack
 
@@ -207,7 +210,7 @@ make lint         # ESLint + design token guard
 make typecheck    # tsc --noEmit
 make build        # 构建静态前端和本机 Go 产物
 npm run test:e2e  # Playwright
-npm run release:prepare   # 构建四个平台的发布包并检查 tarball
+npm run release:prepare   # 构建两个架构的 Linux 发布包并检查 tarball
 npm run smoke:installed   # 安装临时 tarball 并验证双进程生命周期
 ```
 

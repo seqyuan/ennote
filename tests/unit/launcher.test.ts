@@ -24,7 +24,8 @@ const launcher = require(resolve(root, "bin/ennote.js")) as {
 describe("ennote launcher", () => {
   it("selects matching ennogate and ennoworker binaries", () => {
     expect(launcher.platformSuffix("linux", "x64")).toBe("linux-x64");
-    expect(launcher.platformSuffix("darwin", "arm64")).toBe("darwin-arm64");
+    expect(launcher.platformSuffix("linux", "arm64")).toBe("linux-arm64");
+    expect(() => launcher.platformSuffix("darwin", "arm64")).toThrow("Linux only");
     expect(() => launcher.platformSuffix("win32", "x64")).toThrow("Unsupported platform");
 
     const paths = launcher.runtimePaths("/package", "/home", "1.0.0", "linux", "arm64");

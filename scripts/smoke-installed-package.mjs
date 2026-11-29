@@ -117,7 +117,7 @@ try {
     const suffix = installedPkg.version;
     await mkdir(resolve(home, "bin"), { recursive: true });
     for (const name of ["ennogate", "ennoworker"]) {
-      for (const arch of ["linux-x64", "darwin-arm64", "darwin-x64", "linux-arm64"]) {
+      for (const arch of ["linux-x64", "linux-arm64"]) {
         const src = resolve(smokeWorkerDir, `${name}-${arch}`);
         const dest = resolve(home, "bin", `${name}-${suffix}-${arch}`);
         try {

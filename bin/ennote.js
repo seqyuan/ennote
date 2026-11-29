@@ -35,8 +35,14 @@ function releasesBase() {
 const BINARY_NAMES = ["ennogate", "ennoworker"];
 
 function platformSuffix(platform = os.platform(), arch = os.arch()) {
-  if (!new Set(["linux", "darwin"]).has(platform)) {
-    throw new Error(`Unsupported platform: ${platform}`);
+  // Linux only (AGENTS.md "Platform Scope"). Other platforms are not a missing
+  // build: the planned device app connects to a Linux Worker through the
+  // intermediate-server path rather than running a Worker locally.
+  if (platform !== "linux") {
+    throw new Error(
+      `Unsupported platform: ${platform}. Ennote runs on Linux only (x64/arm64); ` +
+        "macOS/Windows workers are not built. See the project roadmap for the remote app direction.",
+    );
   }
   if (!new Set(["x64", "arm64"]).has(arch)) {
     throw new Error(`Unsupported architecture: ${arch}`);

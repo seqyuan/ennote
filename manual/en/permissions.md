@@ -68,11 +68,12 @@ which arguments.
 
 ## Sandbox
 
-The default mode is `bwrap` (bubblewrap) on **every platform**: filesystem isolation with only the
+The default mode is `bwrap` (bubblewrap): filesystem isolation with only the
 workspace writable.
 
-!!! warning "On macOS you need bubblewrap, or the degraded mode"
-    macOS does not ship `bwrap`. Without it, execution tools fail with
+!!! warning "Environments without bubblewrap (e.g. restricted containers)"
+    Ennote supports Linux only. Some restricted environments (containers without
+    user namespaces) cannot run `bwrap`. Without it, execution tools fail with
     `bubblewrap is required for sandbox mode bwrap` rather than silently degrading. Either install
     bubblewrap, or set `ENNOTE_SANDBOX=none` explicitly to use the degraded mode.
 

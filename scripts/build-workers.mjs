@@ -12,11 +12,12 @@ const packageVersion = JSON.parse(readFileSync(resolve(root, "package.json"), "u
 // Stamp the release version into the binary so /v1/runtime and every frozen Run
 // snapshot name the build that produced them instead of a placeholder.
 const ldflags = `-s -w -X github.com/seqyuan/ennote/ennoworker/internal/buildinfo.Version=${packageVersion}`;
+// Linux only (AGENTS.md "Platform Scope"): darwin/windows targets are a
+// discipline violation, not a missing feature. The future device app reaches
+// a Linux Worker through the intermediate-server path instead.
 const targets = [
   { platform: "linux", nodeArch: "x64", goArch: "amd64" },
   { platform: "linux", nodeArch: "arm64", goArch: "arm64" },
-  { platform: "darwin", nodeArch: "x64", goArch: "amd64" },
-  { platform: "darwin", nodeArch: "arm64", goArch: "arm64" },
 ];
 
 await mkdir(workerDir, { recursive: true });
