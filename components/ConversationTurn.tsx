@@ -36,7 +36,8 @@ export const ConversationTurn = memo(function ConversationTurn({ sessionId, turn
     pendingApproval.items.some(item => step.activities.some(activity => activity.toolCallId === item.toolCallId)))?.id : undefined;
   const lastAssistantIndex = turn.steps.map(step => step.kind).lastIndexOf("assistant");
   const firstAssistantIndex = turn.steps.map(step => step.kind).indexOf("assistant");
-  return <article className={`conversation-turn ${active ? "is-active" : ""}`} data-turn-id={turn.id}>
+  return <article className={`conversation-turn ${active ? "is-active" : ""}`} data-turn-id={turn.id}
+    aria-busy={active || undefined}>
     {turn.user && <div className="user-row" data-message-id={turn.user.sourceMessageId ?? turn.user.id}>
       <div className="user-message"><CollapsibleMessage text={turn.user.text}><MessageView text={turn.user.text} /></CollapsibleMessage></div>
       <MessageActions text={turn.user.text} time={turn.user.createdAt}

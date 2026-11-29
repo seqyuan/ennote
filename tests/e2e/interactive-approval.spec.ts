@@ -53,7 +53,7 @@ async function mockApprovalApp(page: Page, onDecision: (decision: string) => voi
 
 async function openApproval(page: Page) {
   await openSession(page, { projectId: project.id, sessionId: session.id });
-  await expect(page.getByRole("region", { name: "Tool approval required" })).toBeVisible();
+  await expect(page.getByRole("alert", { name: "Tool approval required" })).toBeVisible();
   await expect(page.locator(".pending-tool-batch .approval-panel")).toBeVisible();
 }
 
@@ -69,7 +69,7 @@ test("pending approval survives reload and resolves the whole batch", async ({ p
   await expect(page.getByRole("button", { name: "Approve batch" })).toBeVisible();
   await page.getByRole("button", { name: "Approve batch" }).click();
   await expect.poll(() => decision).toBe("approved");
-  await expect(page.getByRole("region", { name: "Tool approval required" })).toHaveCount(0);
+  await expect(page.getByRole("alert", { name: "Tool approval required" })).toHaveCount(0);
 });
 
 test("a stale approval refresh cannot reopen a resolved panel", async ({ page }) => {
@@ -77,9 +77,9 @@ test("a stale approval refresh cannot reopen a resolved panel", async ({ page })
   await openApproval(page);
   await page.waitForTimeout(50);
   await page.getByRole("button", { name: "Reject batch" }).click();
-  await expect(page.getByRole("region", { name: "Tool approval required" })).toHaveCount(0);
+  await expect(page.getByRole("alert", { name: "Tool approval required" })).toHaveCount(0);
   await page.waitForTimeout(300);
-  await expect(page.getByRole("region", { name: "Tool approval required" })).toHaveCount(0);
+  await expect(page.getByRole("alert", { name: "Tool approval required" })).toHaveCount(0);
 });
 
 test.describe("mobile", () => {

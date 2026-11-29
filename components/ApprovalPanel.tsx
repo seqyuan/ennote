@@ -1,7 +1,7 @@
 "use client";
 
 import { Users } from "lucide-react";
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { useT } from "@/components/LocaleProvider";
 import type { ApprovalDecision, ApprovalItem, ToolApprovalRequest } from "@/lib/approval";
 
@@ -64,6 +64,12 @@ function DelegationPreview({ item }: { item: ApprovalItem }) {
 
 export function ApprovalPanel({ approval, resolving, decide }: ApprovalPanelProps) {
   const t = useT();
+  const panelRef = useRef<HTMLElement>(null);
+  // An approval blocks the Run until a human decides: announce it assertively
+  // and move focus onto the panel so the decision is reachable without hunting.
+  useEffect(() => {
+    panelRef.current?.focus();
+  }, [approval.id]);
   const [selection, setSelection] = useState<{ approvalID: string; indexes: number[] }>(() => ({
     approvalID: approval.id,
     indexes: [],
@@ -100,7 +106,7 @@ export function ApprovalPanel({ approval, resolving, decide }: ApprovalPanelProp
     approval.items.length === 1 ? "conversation.approval.batchOne" : "conversation.approval.batchMany",
     { iteration: approval.iteration, count: approval.items.length },
   );
-  return <section className="approval-panel" aria-label={t("conversation.approval.panelAria")}>
+  return <section ref={panelRef} tabIndex={-1} role="alert" className="approval-panel" aria-label={t("conversation.approval.panelAria")}>
     <div className="approval-heading">
       <div>
         <strong>{delegationAdmission ? t("conversation.approval.delegationRequired") : t("conversation.approval.required")}</strong>

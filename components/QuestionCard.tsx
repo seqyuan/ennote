@@ -1,7 +1,7 @@
 "use client";
 
 import { CircleHelp } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "@/components/LocaleProvider";
 import type { QuestionAnswer, ToolApprovalRequest } from "@/lib/approval";
 import styles from "./QuestionCard.module.css";
@@ -27,6 +27,12 @@ export function QuestionCard({ approval, submitting, answer }: Props) {
   // disappearing (or reverting to an empty form) as soon as the POST returns.
   const [submittedAnswers, setSubmittedAnswers] = useState<QuestionAnswer[] | null>(null);
   const readOnly = approval.status !== "pending" || submittedAnswers !== null;
+  const cardRef = useRef<HTMLElement>(null);
+  // A pending question blocks the Run like an approval: announce it and move
+  // focus onto the card. An answered card is history, not an interruption.
+  useEffect(() => {
+    if (!readOnly) cardRef.current?.focus();
+  }, [approval.id, readOnly]);
 
   const answerFor = (questionID: string): QuestionAnswer | null => {
     if (other[questionID] === true) {
@@ -69,7 +75,8 @@ export function QuestionCard({ approval, submitting, answer }: Props) {
     return labels.join(", ");
   };
 
-  return <section className={styles.card} aria-label={t("conversation.question.title")}>
+  return <section ref={cardRef} tabIndex={readOnly ? undefined : -1} role={readOnly ? undefined : "alert"}
+    className={styles.card} aria-label={t("conversation.question.title")}>
     <header className={styles.header}>
       <span className={styles.icon}><CircleHelp size={16} aria-hidden="true" /></span>
       <div>

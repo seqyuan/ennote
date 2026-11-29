@@ -28,7 +28,10 @@ export function ConversationTimeline({ sessionId, nodes, pendingApproval, resolv
   for (let index = nodes.length - 1; index >= 0; index -= 1) {
     if (nodes[index].kind === "turn") { lastTurnIndex = index; break; }
   }
-  return <div className="conversation-list">
+  // role="log" announces newly added nodes; aria-relevant="additions" keeps a
+  // growing streaming message from being re-read on every delta. The active
+  // turn carries aria-busy so its content is announced once it settles.
+  return <div className="conversation-list" role="log" aria-live="polite" aria-relevant="additions">
     {nodes.map((node, index) => node.kind === "checkpoint"
       ? <CheckpointSeparator node={node} key={node.id} />
       : <ConversationTurn sessionId={sessionId} turn={node} key={node.id} active={index === lastTurnIndex && Boolean(runStatus?.active)}
@@ -37,7 +40,7 @@ export function ConversationTimeline({ sessionId, nodes, pendingApproval, resolv
           answeringQuestion={answeringQuestion} answerQuestion={answerQuestion}
           branchDisabled={branchDisabled} activeLeafMessageId={activeLeafMessageId} createBranch={createBranch}
           runStatus={index === lastTurnIndex ? runStatus : undefined} />)}
-    {lastTurnIndex < 0 && pendingApproval && <div className="orphan-active-flow">
+    {lastTurnIndex < 0 && pendingApproval && <div className="orphan-active-flow" aria-busy={Boolean(runStatus?.active) || undefined}>
       <PendingApprovalBatch approval={pendingApproval} resolving={resolvingApproval} decide={decideApproval}
         answering={answeringQuestion} answer={answerQuestion} />
       {runStatus && <RunStatus {...runStatus} />}
