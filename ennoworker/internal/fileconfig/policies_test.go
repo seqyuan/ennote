@@ -18,7 +18,7 @@ func TestPolicyStoreProvidesBuiltinsAndCustomVersions(t *testing.T) {
 	ctx := context.Background()
 	tool, err := store.Resolve(ctx, "", domain.PolicyKindTool)
 	require.NoError(t, err)
-	assert.Equal(t, "builtin-tool-allow-existing-v1", tool.ID)
+	assert.Equal(t, "builtin-tool-ask-v1", tool.ID)
 
 	custom, err := store.CreateVersion(ctx, "Team Policy", domain.PolicyKindTool, json.RawMessage(`{"mode":"discuss"}`))
 	require.NoError(t, err)
@@ -68,10 +68,14 @@ func TestBuiltinToolPoliciesCoverEveryPermissionMode(t *testing.T) {
 }
 
 // TestBuiltinToolPolicyDefaultIsResolvable guards the empty-id fallback that
-// runs which omit toolPolicyProfileId depend on.
+// runs which omit toolPolicyProfileId depend on. The default is ask: an
+// unspecified policy must not silently grant allow_existing_behavior.
 func TestBuiltinToolPolicyDefaultIsResolvable(t *testing.T) {
 	store := &fileconfig.PolicyStore{}
 	snapshot, err := store.Resolve(context.Background(), "", domain.PolicyKindTool)
 	require.NoError(t, err)
-	assert.Equal(t, "builtin-tool-allow-existing-v1", snapshot.ID)
+	assert.Equal(t, "builtin-tool-ask-v1", snapshot.ID)
+	var config domain.ToolPolicyConfig
+	require.NoError(t, json.Unmarshal(snapshot.Config, &config))
+	assert.Equal(t, "ask", config.Mode)
 }

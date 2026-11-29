@@ -220,7 +220,9 @@ func (s *PolicyStore) loadCustom() (PoliciesDocument, error) {
 func (s *PolicyStore) load() (map[string]PolicyDefinition, map[domain.PolicyKind]string, error) {
 	policies := builtinPolicies()
 	defaults := map[domain.PolicyKind]string{
-		domain.PolicyKindTool:           "builtin-tool-allow-existing-v1",
+		// A run that names no tool policy gets ask, not the legacy
+		// allow_existing_behavior passthrough: silence must not mean consent.
+		domain.PolicyKindTool:           "builtin-tool-ask-v1",
 		domain.PolicyKindTurn:           "builtin-turn-fixed-model-v1",
 		domain.PolicyKindVision:         "builtin-vision-reject-v1",
 		domain.PolicyKindCompaction:     "builtin-compaction-manual-only-v1",

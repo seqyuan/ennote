@@ -97,6 +97,7 @@ func TestFlowCheckPolicyAndAllowlistComeFromFileStore(t *testing.T) {
 
 	allowlist, unrestricted, err := store.CheckAllowlistFromPolicy(policies)
 	require.NoError(t, err)
-	assert.True(t, unrestricted, "the default builtin policy is allow_existing_behavior")
-	assert.Empty(t, allowlist)
+	assert.False(t, unrestricted, "the default builtin policy is ask, not allow_existing_behavior")
+	assert.Contains(t, allowlist, "go")
+	assert.NotContains(t, allowlist, "rm")
 }
