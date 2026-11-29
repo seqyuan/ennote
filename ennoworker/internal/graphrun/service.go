@@ -100,23 +100,28 @@ func (s *Service) Start(ctx context.Context, projectID, graphID string, version 
 // or mismatched binding fails before any Run row is written.
 func (s *Service) bindingRevision(ctx context.Context, projectID, graphID string, version int) (string, error) {
 	if s.Projects == nil {
-		return "", fmt.Errorf("graph_binding_required: Project %s has no enabled binding for Graph %s", projectID, graphID)
+		return "", domain.NewCodedError(domain.ErrorGraphBindingRequired,
+			fmt.Errorf("Project %s has no enabled binding for Graph %s", projectID, graphID))
 	}
 	binding, err := s.Projects.FindGraphBinding(ctx, projectID, projectstore.SourceKindGraph, graphID)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return "", fmt.Errorf("graph_binding_required: Project %s has no enabled binding for graph %s", projectID, graphID)
+			return "", domain.NewCodedError(domain.ErrorGraphBindingRequired,
+				fmt.Errorf("Project %s has no enabled binding for graph %s", projectID, graphID))
 		}
 		return "", err
 	}
 	if !binding.Enabled {
-		return "", fmt.Errorf("graph_binding_disabled: Project %s binding for graph %s is disabled", projectID, graphID)
+		return "", domain.NewCodedError(domain.ErrorGraphBindingDisabled,
+			fmt.Errorf("Project %s binding for graph %s is disabled", projectID, graphID))
 	}
 	if binding.Revision == "" {
-		return "", fmt.Errorf("graph_binding_revision_missing: graph %s has no pinned revision", graphID)
+		return "", domain.NewCodedError(domain.ErrorGraphBindingRevisionMissing,
+			fmt.Errorf("graph %s has no pinned revision", graphID))
 	}
 	if version > 0 && binding.Revision != fmt.Sprintf("v%06d", version) {
-		return "", fmt.Errorf("graph_binding_revision_mismatch: Project %s pins graph %s at %s, not v%06d", projectID, graphID, binding.Revision, version)
+		return "", domain.NewCodedError(domain.ErrorGraphBindingRevisionMismatch,
+			fmt.Errorf("Project %s pins graph %s at %s, not v%06d", projectID, graphID, binding.Revision, version))
 	}
 	return binding.Revision, nil
 }

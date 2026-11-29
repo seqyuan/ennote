@@ -209,20 +209,14 @@ func (s *Server) runGlobalGraph(w http.ResponseWriter, r *http.Request) {
 	run, err := s.GraphRuns.Start(r.Context(), session.ProjectID, r.PathValue("graphID"), body.Version,
 		body.SessionID, body.Inputs, body.Vars)
 	if err != nil {
-		message := err.Error()
 		// Surface the starter's binding errors with their own codes instead of
 		// flattening every failure into graph_run_failed.
-		switch {
-		case strings.Contains(message, "graph_binding_required"):
-			writeError(w, r, http.StatusUnprocessableEntity, "graph_binding_required", message, false)
-		case strings.Contains(message, "graph_binding_revision_mismatch"):
-			writeError(w, r, http.StatusUnprocessableEntity, "graph_binding_revision_mismatch", message, false)
-		case strings.Contains(message, "graph_binding_disabled"):
-			writeError(w, r, http.StatusUnprocessableEntity, "graph_binding_disabled", message, false)
-		case strings.Contains(message, "graph_binding_revision_missing"):
-			writeError(w, r, http.StatusUnprocessableEntity, "graph_binding_revision_missing", message, false)
+		switch code := domain.ErrorCodeOf(err); code {
+		case domain.ErrorGraphBindingRequired, domain.ErrorGraphBindingDisabled,
+			domain.ErrorGraphBindingRevisionMissing, domain.ErrorGraphBindingRevisionMismatch:
+			writeError(w, r, http.StatusUnprocessableEntity, string(code), err.Error(), false)
 		default:
-			writeError(w, r, http.StatusUnprocessableEntity, "graph_run_failed", message, false)
+			writeError(w, r, http.StatusUnprocessableEntity, "graph_run_failed", err.Error(), false)
 		}
 		return
 	}

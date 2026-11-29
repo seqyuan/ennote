@@ -108,7 +108,8 @@ func (s *stubGraphRunner) Start(ctx context.Context, projectID, graphID string, 
 
 // TestGlobalGraphRunSurfacesBindingErrors pins that a missing binding or a
 // revision pin mismatch is reported with its own code, not flattened to
-// graph_run_failed.
+// graph_run_failed. The code travels as a CodedError: an error whose message
+// merely mentions the prefix must not be classified by it.
 func TestGlobalGraphRunSurfacesBindingErrors(t *testing.T) {
 	for _, code := range []string{"graph_binding_required", "graph_binding_revision_mismatch"} {
 		t.Run(code, func(t *testing.T) {
@@ -122,7 +123,7 @@ func TestGlobalGraphRunSurfacesBindingErrors(t *testing.T) {
 			require.NoError(t, err)
 			server := &Server{Token: "test-token", Sessions: &store.SessionRepo{Files: projectSessions}}
 			server.GraphRuns = &stubGraphRunner{start: func(context.Context, string, string, int, string, map[string]any, map[string]any) (*domain.RunAgentFlow, error) {
-				return nil, fmt.Errorf("%s: refused", code)
+				return nil, domain.NewCodedError(domain.ErrorCode(code), fmt.Errorf("refused"))
 			}}
 			handler := server.Handler()
 			response := request(t, handler, http.MethodPost, "/v1/graphs/qc/runs", map[string]any{"sessionId": session.ID}, true)
@@ -131,6 +132,24 @@ func TestGlobalGraphRunSurfacesBindingErrors(t *testing.T) {
 			assert.NotContains(t, response.Body.String(), "graph_run_failed")
 		})
 	}
+	t.Run("message text alone does not classify", func(t *testing.T) {
+		ctx := context.Background()
+		projects := &projectstore.Store{Root: filepath.Join(t.TempDir(), "projects")}
+		project, _, err := projects.CreateWithWorkspace(ctx, domain.CreateProjectInput{Name: "Runtime Project", HostPath: t.TempDir()})
+		require.NoError(t, err)
+		projectSessions := sessionstore.NewManager(projects.Root, projects)
+		t.Cleanup(func() { _ = projectSessions.Close() })
+		session, err := projectSessions.Create(ctx, domain.CreateSessionInput{ProjectID: project.ID, Title: "Runtime Session"})
+		require.NoError(t, err)
+		server := &Server{Token: "test-token", Sessions: &store.SessionRepo{Files: projectSessions}}
+		server.GraphRuns = &stubGraphRunner{start: func(context.Context, string, string, int, string, map[string]any, map[string]any) (*domain.RunAgentFlow, error) {
+			return nil, fmt.Errorf("upstream said graph_binding_required but carries no code")
+		}}
+		handler := server.Handler()
+		response := request(t, handler, http.MethodPost, "/v1/graphs/qc/runs", map[string]any{"sessionId": session.ID}, true)
+		assert.Equal(t, http.StatusUnprocessableEntity, response.Code, response.Body.String())
+		assert.Contains(t, response.Body.String(), "graph_run_failed")
+	})
 }
 
 func TestGlobalGraphMutationRejectsUnknownDependencyWithoutWriting(t *testing.T) {

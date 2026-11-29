@@ -320,6 +320,10 @@ const (
 	ErrorTranscriptShadowMissing         ErrorCode = "transcript_shadow_missing"
 	ErrorTranscriptShadowMismatch        ErrorCode = "transcript_shadow_mismatch"
 	ErrorTranscriptCorrupt               ErrorCode = "transcript_corrupt"
+	ErrorGraphBindingRequired            ErrorCode = "graph_binding_required"
+	ErrorGraphBindingDisabled            ErrorCode = "graph_binding_disabled"
+	ErrorGraphBindingRevisionMissing     ErrorCode = "graph_binding_revision_missing"
+	ErrorGraphBindingRevisionMismatch    ErrorCode = "graph_binding_revision_mismatch"
 )
 
 type CodedError struct {
