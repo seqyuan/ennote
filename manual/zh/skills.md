@@ -96,6 +96,13 @@ skills/
 !!! note "project 作用域需要先信任工作区"
     装到 Project 作用域要求该工作区已被信任。没信任时只能用 global。
 
+!!! note "市场安装在隔离环境中运行"
+    `npx skills add` 使用最小化环境和一个临时 `HOME` 运行，worker 的密钥因此不会进入任意 npm 代码。
+    代价是你的 `~/.npmrc`、`NPM_TOKEN`、`HTTP(S)_PROXY`、`NODE_EXTRA_CA_CERTS` **不会**被透传：
+    依赖它们的私有 registry 或企业代理/CA 无法通过应用内安装器工作。这类技能请改在带外安装——
+    在你自己的 shell 里运行 `npx skills add <package>`（那里你的 registry/代理设置生效），再绑定装好的技能。
+    临时目录会在 worker 关闭时删除。
+
 ## 启用与禁用
 
 ```bash

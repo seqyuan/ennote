@@ -157,6 +157,22 @@ func TestRealRunNpxDoesNotLeakWorkerEnvironment(t *testing.T) {
 	}
 }
 
+func TestCleanupNpxScratchHome(t *testing.T) {
+	original := npxScratchDir.Load()
+	t.Cleanup(func() { npxScratchDir.Store(original) })
+
+	// Nothing created yet: cleanup is a no-op, not a panic.
+	npxScratchDir.Store(nil)
+	CleanupNpxScratchHome()
+
+	scratch := filepath.Join(t.TempDir(), "ennote-npx-home-test")
+	require.NoError(t, os.MkdirAll(scratch, 0o755))
+	npxScratchDir.Store(&scratch)
+	CleanupNpxScratchHome()
+	_, err := os.Stat(scratch)
+	assert.True(t, os.IsNotExist(err), "scratch home should be removed on shutdown")
+}
+
 func TestInstallAndRemoveRejectFlagLikeNames(t *testing.T) {
 	runNpx = func(_ context.Context, _ []string, _ time.Duration, _ string, _ []string) (string, error) {
 		t.Fatal("runNpx must not be called for flag-like names")

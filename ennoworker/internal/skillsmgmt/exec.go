@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/seqyuan/ennote/ennoworker/internal/safeenv"
@@ -529,7 +530,9 @@ var (
 // arbitrary npm code, and the worker environment carries ENNOTE_BOOTSTRAP_TOKEN.
 // HOME points at a process-lifetime scratch dir so npm neither reads the user's
 // ~/.npmrc nor writes cache into the real home; the dir persists across calls
-// so the npx cache survives within a worker lifetime.
+// so the npx cache survives within a worker lifetime. ~/.npmrc, NPM_TOKEN,
+// HTTP(S)_PROXY and NODE_EXTRA_CA_CERTS are deliberately not forwarded; see
+// manual/*/skills.md for the private-registry/proxy workaround.
 func realNpxEnvironment() ([]string, error) {
 	home, err := npxScratchHome()
 	if err != nil {
@@ -538,6 +541,21 @@ func realNpxEnvironment() ([]string, error) {
 	return append(safeenv.Whitelist(), "FORCE_COLOR=0", "HOME="+home), nil
 }
 
+// npxScratchDir records the scratch home once created so shutdown can remove it.
+var npxScratchDir atomic.Pointer[string]
+
 var npxScratchHome = sync.OnceValues(func() (string, error) {
-	return os.MkdirTemp("", "ennote-npx-home-")
+	dir, err := osMkdirTemp("", "ennote-npx-home-")
+	if err != nil {
+		return "", err
+	}
+	npxScratchDir.Store(&dir)
+	return dir, nil
 })
+
+// CleanupNpxScratchHome removes the scratch home on shutdown so no cache dir is left in /tmp.
+func CleanupNpxScratchHome() {
+	if dir := npxScratchDir.Load(); dir != nil {
+		_ = osRemoveAll(*dir)
+	}
+}

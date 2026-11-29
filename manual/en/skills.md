@@ -103,6 +103,15 @@ wrote yourself are just files and are not part of that management.
     Installing into project scope requires the workspace to be trusted. Without trust, only global
     scope is available.
 
+!!! note "Marketplace installs run in an isolated environment"
+    `npx skills add` runs with a minimal environment and a scratch `HOME`, so the worker's secrets
+    never reach arbitrary npm code. As a consequence your `~/.npmrc`, `NPM_TOKEN`, `HTTP(S)_PROXY`
+    and `NODE_EXTRA_CA_CERTS` are **not** forwarded: a private registry or an enterprise proxy/CA
+    that depends on them will not work from the in-app installer. Install such skills out-of-band
+    instead — run `npx skills add <package>` in your own shell, where your registry/proxy settings
+    apply — then bind the installed skill. The scratch directory is removed when the worker shuts
+    down.
+
 ## Disable and enable
 
 ```bash

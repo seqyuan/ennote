@@ -376,7 +376,9 @@ func run() error {
 	}
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	return httpServer.Shutdown(shutdownCtx)
+	shutdownErr := httpServer.Shutdown(shutdownCtx)
+	skillsmgmt.CleanupNpxScratchHome()
+	return shutdownErr
 }
 
 func recoverV2Sessions(ctx context.Context, sessions *sessionstore.Manager, template *store.RunRepo,
