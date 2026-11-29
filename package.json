@@ -38,7 +38,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:go": "node scripts/check-toolchain.mjs --go && cd ennoworker && go test ./...",
+    "test:go": "node scripts/check-toolchain.mjs --go && cd ennoworker && go test -race ./...",
     "test:e2e": "node scripts/check-toolchain.mjs --node && playwright test",
     "check:file-sizes": "node scripts/check-file-sizes.mjs",
     "check:copy": "node scripts/check-hardcoded-copy.mjs",

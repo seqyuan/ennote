@@ -26,7 +26,7 @@ test: check-toolchain
 	npm test
 
 test-go: check-toolchain
-	cd ennoworker && go test ./...
+	cd ennoworker && go test -race ./...
 
 test-e2e: check-toolchain
 	npm run test:e2e
