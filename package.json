@@ -33,7 +33,7 @@
     "build:web": "next build",
     "build:go": "cd ennoworker && go build -o ennogate ./cmd/ennogate && go build -o ennoworker ./cmd/ennoworker",
     "build": "npm run build:web && npm run build:go",
-    "lint": "eslint . && npm run check:design && npm run check:file-sizes && npm run check:copy",
+    "lint": "eslint . && npm run check:design && npm run check:file-sizes && npm run check:copy && npm run check:contract-coverage",
     "check:design": "node scripts/check-design-tokens.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
@@ -59,7 +59,8 @@
     "smoke:installed": "node scripts/smoke-installed-package.mjs",
     "pretest": "node scripts/check-toolchain.mjs --node",
     "prebuild": "node scripts/check-toolchain.mjs --node",
-    "check:toolchain": "node scripts/check-toolchain.mjs --node --go"
+    "check:toolchain": "node scripts/check-toolchain.mjs --node --go",
+    "check:contract-coverage": "node scripts/check-contract-coverage.mjs"
   },
   "engines": {
     "node": ">=22 <23",
