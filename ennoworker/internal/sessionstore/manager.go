@@ -27,6 +27,13 @@ type handle struct {
 	lastUsed  time.Time
 }
 
+// sessionOpen is one in-flight cold open. Waiters block on done instead of
+// repeating the file I/O, then read the winner's handle (or error).
+type sessionOpen struct {
+	done chan struct{}
+	err  error
+}
+
 type Manager struct {
 	ProjectsRoot string
 	Projects     *projectstore.Store
@@ -34,6 +41,7 @@ type Manager struct {
 
 	mu        sync.Mutex
 	handles   map[string]*handle
+	opening   map[string]*sessionOpen
 	index     map[string]string
 	owners    map[string]string
 	listCache map[string][]domain.Session
@@ -42,7 +50,8 @@ type Manager struct {
 func NewManager(projectsRoot string, projects *projectstore.Store) *Manager {
 	return &Manager{
 		ProjectsRoot: projectsRoot, Projects: projects,
-		handles: map[string]*handle{}, index: map[string]string{}, owners: map[string]string{},
+		handles: map[string]*handle{}, opening: map[string]*sessionOpen{},
+		index: map[string]string{}, owners: map[string]string{},
 		listCache: map[string][]domain.Session{},
 	}
 }
@@ -196,23 +205,64 @@ func (m *Manager) SessionPath(sessionID string) (string, error) {
 	if _, err := uuid.Parse(sessionID); err != nil {
 		return "", fmt.Errorf("invalid session id %q", sessionID)
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	_, path, err := m.locateLocked(sessionID)
+	_, path, err := m.locate(sessionID)
 	return path, err
 }
 
+// The lock covers only the handle table and the in-flight open registry.
+// locate/seed/open/migrate/scanTail run unlocked so one slow cold open cannot
+// block every other session; concurrent opens of the same session share one
+// in-flight call, and the winner re-checks the table before writing back.
 func (m *Manager) OpenSession(ctx context.Context, sessionID string) (*sql.DB, error) {
 	if _, err := uuid.Parse(sessionID); err != nil {
 		return nil, fmt.Errorf("invalid session id %q", sessionID)
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if existing := m.handles[sessionID]; existing != nil {
-		existing.lastUsed = m.now()
-		return existing.db, nil
+	for {
+		m.mu.Lock()
+		if existing := m.handles[sessionID]; existing != nil {
+			existing.lastUsed = m.now()
+			m.mu.Unlock()
+			return existing.db, nil
+		}
+		if pending := m.opening[sessionID]; pending != nil {
+			m.mu.Unlock()
+			<-pending.done
+			if pending.err != nil {
+				return nil, pending.err
+			}
+			continue
+		}
+		pending := &sessionOpen{done: make(chan struct{})}
+		m.opening[sessionID] = pending
+		m.mu.Unlock()
+
+		opened, err := m.openSessionFile(ctx, sessionID)
+
+		m.mu.Lock()
+		delete(m.opening, sessionID)
+		var db *sql.DB
+		if err == nil {
+			if existing := m.handles[sessionID]; existing != nil {
+				opened.db.Close()
+				existing.lastUsed = m.now()
+				db = existing.db
+			} else {
+				opened.lastUsed = m.now()
+				m.handles[sessionID] = opened
+				db = opened.db
+			}
+		}
+		pending.err = err
+		m.mu.Unlock()
+		close(pending.done)
+		return db, err
 	}
-	projectID, path, err := m.locateLocked(sessionID)
+}
+
+// openSessionFile is the unlocked cold-open phase: directory location, manifest
+// and database identity checks, template seed, migrations, and tail scan.
+func (m *Manager) openSessionFile(ctx context.Context, sessionID string) (*handle, error) {
+	projectID, path, err := m.locate(sessionID)
 	if err != nil {
 		return nil, err
 	}
@@ -248,8 +298,7 @@ func (m *Manager) OpenSession(ctx context.Context, sessionID string) (*sql.DB, e
 		db.Close()
 		return nil, fmt.Errorf("session database identity does not match directory")
 	}
-	m.handles[sessionID] = &handle{projectID: projectID, path: path, db: db, lastUsed: m.now()}
-	return db, nil
+	return &handle{projectID: projectID, path: path, db: db}, nil
 }
 
 func (m *Manager) FindByID(ctx context.Context, sessionID string) (*domain.Session, error) {
@@ -514,10 +563,15 @@ func (m *Manager) Close() error {
 	return first
 }
 
-func (m *Manager) locateLocked(sessionID string) (string, string, error) {
-	if projectID := m.index[sessionID]; projectID != "" {
-		path := filepath.Join(m.ProjectsRoot, projectID, "sessions", sessionID)
-		return projectID, path, nil
+// locate runs its directory scan unlocked; the index is read and written under
+// short critical sections. Session and project IDs are UUIDs, so the joined
+// paths cannot escape ProjectsRoot.
+func (m *Manager) locate(sessionID string) (string, string, error) {
+	m.mu.Lock()
+	projectID := m.index[sessionID]
+	m.mu.Unlock()
+	if projectID != "" {
+		return projectID, filepath.Join(m.ProjectsRoot, projectID, "sessions", sessionID), nil
 	}
 	projects, err := os.ReadDir(m.ProjectsRoot)
 	if err != nil {
@@ -538,7 +592,9 @@ func (m *Manager) locateLocked(sessionID string) (string, string, error) {
 		if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
 			return "", "", fmt.Errorf("session must be a regular directory")
 		}
+		m.mu.Lock()
 		m.index[sessionID] = project.Name()
+		m.mu.Unlock()
 		return project.Name(), path, nil
 	}
 	return "", "", os.ErrNotExist
