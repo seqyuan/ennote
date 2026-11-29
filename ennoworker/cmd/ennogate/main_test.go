@@ -291,6 +291,37 @@ func TestGateLocksLoginAfterRepeatedFailures(t *testing.T) {
 	assert.NotEmpty(t, lockedResponse.Header().Get("Retry-After"))
 }
 
+func TestLoginLimiterEvictsExpiredRecords(t *testing.T) {
+	lockout := 15 * time.Minute
+	base := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	limiter := &loginLimiter{}
+
+	// One IP locks out and re-offends after the lockout expires (renewing it);
+	// another fails once inside the window; a third failed long ago with no lock.
+	limiter.fail("192.0.2.1", base, lockout, 1)
+	limiter.fail("192.0.2.1", base.Add(20*time.Minute), lockout, 1)
+	limiter.fail("192.0.2.2", base.Add(lockout), lockout, 5)
+	limiter.fail("192.0.2.3", base, lockout, 5)
+
+	// A new failure after 2×lockout sweeps the stale record but keeps the
+	// still-locked one and the recent one.
+	limiter.fail("192.0.2.4", base.Add(2*lockout+time.Minute), lockout, 5)
+	limiter.mu.Lock()
+	_, staleGone := limiter.failed["192.0.2.3"]
+	_, lockedKept := limiter.failed["192.0.2.1"]
+	_, recentKept := limiter.failed["192.0.2.2"]
+	limiter.mu.Unlock()
+	assert.False(t, staleGone, "expired record must be evicted")
+	assert.True(t, lockedKept, "a record still inside its lockout must survive")
+	assert.True(t, recentKept, "a record inside the failure window must survive")
+
+	// The locked IP is still blocked; the evicted IP starts fresh.
+	_, blocked := limiter.blocked("192.0.2.1", base.Add(2*lockout+time.Minute))
+	assert.True(t, blocked)
+	_, evictedBlocked := limiter.blocked("192.0.2.3", base.Add(2*lockout+time.Minute))
+	assert.False(t, evictedBlocked)
+}
+
 func TestNormalizeHost(t *testing.T) {
 	cases := map[string]string{
 		"127.0.0.1:45131":  "127.0.0.1",

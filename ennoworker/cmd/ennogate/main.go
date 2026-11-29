@@ -954,6 +954,13 @@ func (l *loginLimiter) fail(ip string, now time.Time, lockout time.Duration, max
 	if l.failed == nil {
 		l.failed = map[string]loginRecord{}
 	}
+	// Evict records whose window and lockout are both long past. Without this,
+	// a spray of source IPs grows the map forever: entries only left on success.
+	for key, rec := range l.failed {
+		if now.After(rec.lockedUntil) && now.Sub(rec.windowStart) > 2*lockout {
+			delete(l.failed, key)
+		}
+	}
 	rec := l.failed[ip]
 	if now.After(rec.lockedUntil) && (rec.windowStart.IsZero() || now.Sub(rec.windowStart) > lockout) {
 		rec = loginRecord{windowStart: now}
