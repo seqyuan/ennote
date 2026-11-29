@@ -326,48 +326,9 @@ func (e *agentExecutor) Execute(ctx context.Context, run *domain.AgentRun) (doma
 	if err != nil {
 		return domain.RunOutput{}, err
 	}
-	wSpace, err := e.loadProjectWorkspace(ctx, run.SessionID)
+	wSpace, canonicalRoot, trusted, err := e.prepareWorkspace(ctx, run, resolved)
 	if err != nil {
-		return domain.RunOutput{}, fmt.Errorf("load project: %w", err)
-	}
-	// Compute canonical workspace root and trust before hooks.
-	canonicalRoot, err := workspace.CanonicalWorkspaceRoot(wSpace.HostPath)
-	if err != nil {
-		return domain.RunOutput{}, fmt.Errorf("canonical workspace root: %w", err)
-	}
-	trusted, trustErr := e.trustStore.IsTrusted(wSpace.ID, canonicalRoot)
-	if trustErr != nil {
-		return domain.RunOutput{}, fmt.Errorf("check workspace trust: %w", trustErr)
-	}
-	if trusted {
-		if err := e.verifyWorkspaceConfigPinned(wSpace.ID, canonicalRoot); err != nil {
-			return domain.RunOutput{}, err
-		}
-	}
-	var trustedAt time.Time
-	if trusted && e.trustStore != nil {
-		records, _ := e.trustStore.List()
-		for _, r := range records {
-			if r.WorkspaceID == wSpace.ID && r.CanonicalRoot == canonicalRoot {
-				trustedAt = r.TrustedAt
-				break
-			}
-		}
-	}
-
-	// Project tool policy patch + hooks (design 一 Stage 2a/2b): a trusted
-	// workspace may whole-row replace the tool policy config and declare
-	// project listeners for FRESH runs only. Resume loads the already-frozen
-	// config and never re-reads workspace files (G5).
-	if err := e.applyWorkspaceToolPolicy(ctx, run, &resolved.Effective, canonicalRoot, trusted); err != nil {
 		return domain.RunOutput{}, err
-	}
-
-	// Resolve hooks config (Phase 2): global + workspace layers, trust-gated.
-	// The resolved set is frozen into the effective config so later Phase 3
-	// lifecycle wiring reads a stable snapshot.
-	if err := e.resolveAndFreezeHooks(ctx, run, wSpace, &resolved.Effective, canonicalRoot, trusted, trustedAt); err != nil {
-		return domain.RunOutput{}, fmt.Errorf("hooks config: %w", err)
 	}
 	if run.BaseMessageID == "" {
 		if session.ActiveLeafMessageID == nil {
@@ -410,139 +371,15 @@ func (e *agentExecutor) Execute(ctx context.Context, run *domain.AgentRun) (doma
 		snapDir = filepath.Join(e.sessionPath, "snapshots", "skills", "sha256-"+resumeState.SkillCatalogDigest)
 	}
 
-	// The base of the prompt is platform-owned: either the frozen Agent prompt,
-	// or the platform Hero envelope plus the frozen Hero definition.
-	baseSegments := agent.BaseSystemPromptSegments(resolved.SystemPrompt.AgentPrompt)
-	if resolved.Effective.Hero != nil {
-		baseSegments = agent.HeroSystemPromptSegments(*resolved.Effective.Hero, resolved.SystemPrompt.AgentPrompt)
+	composition, err := e.composeRunPrompt(ctx, run, resolved, resumeState, canonicalRoot, trusted, snapDir, snapshotRoot)
+	if err != nil {
+		return domain.RunOutput{}, err
 	}
-	systemPrompt := ""
-	var systemPromptSections []domain.PromptSection
-	var skillCatalogState domain.SkillCatalogState
-	var skillCatalogDigest string
-	if resumeState != nil {
-		// A resumed Run keeps the frozen prompt; load its section record so
-		// context categories describe the same bytes. Missing sections simply
-		// omit categories (the legacy three totals remain authoritative).
-		if composition, loadErr := e.runs.LoadRunPromptComposition(ctx, run.ID); loadErr == nil {
-			systemPromptSections = composition.Sections
-		}
-		skillCatalogState = domain.SkillCatalogState(resumeState.SkillCatalogState)
-		if resumeState.SkillCatalogState == "materialized" && resumeState.SkillCatalogDigest != "" {
-			if err := skills.VerifyMaterializedCatalog(snapDir, resumeState.SkillCatalogDigest); err != nil {
-				return domain.RunOutput{}, domain.NewCodedError(domain.ErrorApprovalCheckpointInvalid, fmt.Errorf("catalog verification failed: %w", err))
-			}
-		}
-		skillCatalogDigest = resumeState.SkillCatalogDigest
-		systemPrompt = resumeState.SystemPrompt
-	} else {
-		// Load project context files (AGENTS/MEMORY). This is independent of
-		// skill catalog availability and must always run for a fresh run.
-		projCtx, loadErr := e.loadProjectContext(canonicalRoot, trusted)
-		if loadErr != nil {
-			slog.Warn("load project context failed", "error", loadErr)
-			projCtx = &projectcontext.Context{}
-		}
-
-		// Check if read is allowed by frozen tool policy
-		allowRead := agent.AllowsTool(resolved.Effective.ToolPolicy.Config, "read") &&
-			(resolved.Effective.Hero == nil || slices.Contains(resolved.Effective.Hero.AllowedTools, "read"))
-		catalogPrompt := ""
-		if allowRead {
-			// Build catalog from source roots
-			sources := []skills.SourceRoot{
-				{Name: "user", Path: e.skillsDir, Priority: 0},
-			}
-			if e.builtinDir != "" {
-				sources = append(sources, skills.SourceRoot{Name: "builtin", Path: e.builtinDir, Priority: 1})
-			}
-			catalog := skills.BuildCatalog(sources)
-
-			// Determine template vars based on sandbox mode
-			sandboxMode := workspace.SandboxMode(e.sandbox)
-			vars := skills.TemplateVars{Mode: "bwrap", Workspace: "/workspace", SkillDir: "/skills"}
-			if sandboxMode == workspace.SandboxNone {
-				// For none mode, skill_dir uses the absolute host path
-				absSnapDir, _ := filepath.Abs(snapDir)
-				vars = skills.TemplateVars{Mode: "none", Workspace: ".", SkillDir: absSnapDir}
-			}
-
-			plan, planErr := skills.PlanMaterialization(catalog, vars)
-			if planErr != nil {
-				slog.Warn("plan materialization failed", "error", planErr)
-			} else {
-				result, matErr := skills.MaterializeCatalog(snapshotRoot, plan, catalog)
-				if matErr == nil && e.sessionPath != "" && workspace.SandboxMode(e.sandbox) != workspace.SandboxNone {
-					target := filepath.Join(e.sessionPath, "snapshots", "skills", "sha256-"+result.CatalogDigest)
-					matErr = skills.PromoteMaterializedCatalog(result, target)
-					if matErr == nil {
-						snapDir = result.Root
-						_ = os.Remove(snapshotRoot)
-					}
-				}
-				if matErr != nil {
-					slog.Warn("materialize catalog failed", "error", matErr)
-				} else {
-					// Save snapshot records to DB
-					if saveErr := e.skillRepo.SaveCatalog(ctx, run.ID, result.Records); saveErr != nil {
-						slog.Warn("save catalog failed", "error", saveErr)
-					}
-					skillCatalogState = domain.SkillCatalogMaterialized
-					skillCatalogDigest = result.CatalogDigest
-				}
-			}
-			catalogPrompt = skills.BuildCatalogPrompt(catalog, 16*1024)
-		} else {
-			skillCatalogState = domain.SkillCatalogDisabled
-			slog.Info("read tool not allowed by policy, skipping skill catalog")
-		}
-
-		// One ordered segment list produces both the exact prompt bytes and the
-		// per-section identity record that the Run freezes, so nothing can be in
-		// the prompt without also being in the record.
-		taskSkills, taskSkillsErr := (&store.DelegationRepo{DB: e.db}).TaskFrozenSkillsForChildRun(ctx, run.ID)
-		if taskSkillsErr != nil {
-			return domain.RunOutput{}, fmt.Errorf("load task skills: %w", taskSkillsErr)
-		}
-		taskSegments, taskSkillsErr := e.taskPreloadSegments(resolved.Effective.Hero, taskSkills,
-			fmt.Sprintf("task:%s", run.ID))
-		if taskSkillsErr != nil {
-			return domain.RunOutput{}, taskSkillsErr
-		}
-		segments := make([]systemprompt.Segment, 0, len(baseSegments)+6)
-		segments = append(segments, baseSegments...)
-		segments = append(segments, projCtx.Segments(catalogPrompt)...)
-		heroSegments, heroSkillsErr := e.heroPreloadSegments(resolved.Effective.Hero)
-		if heroSkillsErr != nil {
-			return domain.RunOutput{}, heroSkillsErr
-		}
-		segments = append(segments, heroSegments...)
-		selectedSegments, selectedErr := agent.SelectedSkillSegments(resolved.Effective.SelectedSkills,
-			skills.Discover(e.skillsDir, e.builtinDir))
-		if selectedErr != nil {
-			return domain.RunOutput{}, selectedErr
-		}
-		segments = append(segments, selectedSegments...)
-		segments = append(segments, taskSegments...)
-		systemPrompt, systemPromptSections = systemprompt.Compose(segments)
-		// Freeze what the model is about to be given before the first Provider
-		// request, exactly like the effective config. A Run whose composition
-		// cannot be recorded must not start: the point of the freeze is that no
-		// model-visible input exists without a verifiable record of it.
-		if freezeErr := e.runs.FreezeSystemPromptComposition(ctx, run.ID, store.PromptCompositionInput{
-			Prompt: systemPrompt, Sections: systemPromptSections,
-			SkillCatalogState: skillCatalogState, SkillCatalogDigest: skillCatalogDigest,
-		}); freezeErr != nil {
-			return domain.RunOutput{}, fmt.Errorf("freeze prompt composition: %w", freezeErr)
-		}
-		// Log the composition's identity, never its content: the Worker must stay
-		// quiet about prompt text in logs (engine design, observability), while
-		// the section record makes the composition auditable through the API.
-		if digest, digestErr := systemprompt.SectionsDigest(systemPromptSections); digestErr == nil {
-			slog.Info("composed system prompt", "runId", run.ID, "bytes", len(systemPrompt),
-				"sectionsDigest", digest, "sections", describePromptSections(systemPromptSections))
-		}
-	}
+	systemPrompt := composition.Prompt
+	systemPromptSections := composition.Sections
+	skillCatalogState := composition.CatalogState
+	skillCatalogDigest := composition.CatalogDigest
+	snapDir = composition.SnapDir
 
 	var wManager *workspace.Manager
 	if skillCatalogState == "disabled" {
@@ -751,34 +588,9 @@ func (e *agentExecutor) Execute(ctx context.Context, run *domain.AgentRun) (doma
 	if frozen != nil {
 		approvalResolution = frozen.Resolution
 	}
-	// Determine request generation: Claim count on this run from run_started
-	// events. Re-claims (e.g. parent resume after waiting_children) must start
-	// at generation = count-1 to avoid duplicate model_calls entries.
-	var claimCount int
-	if err := e.db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM run_events WHERE run_id=? AND event_type='run_started'`,
-		run.ID).Scan(&claimCount); err != nil {
-		return domain.RunOutput{}, domain.NewCodedError(domain.ErrorEventPersistence, err)
-	}
-	claimGen := max(0, claimCount-1)
-	// Re-claims that are not approval resumes (e.g. a parent waking from
-	// waiting_children) must continue iteration numbering: tool_calls is unique
-	// on (run_id, iteration, call_index) with no request-generation component,
-	// so reusing iteration 1 would collide with the pre-wait batch and fail the
-	// run. Approval resumes already continue past the checkpoint iteration via
-	// ResumeState. A fresh run records no iterations and keeps the default.
-	startIteration := 0
-	if resumeState == nil {
-		var maxIteration int
-		if err := e.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(iteration),0) FROM (
-			SELECT iteration FROM model_calls WHERE run_id=?
-			UNION ALL SELECT iteration FROM tool_calls WHERE run_id=?)`,
-			run.ID, run.ID).Scan(&maxIteration); err != nil {
-			return domain.RunOutput{}, domain.NewCodedError(domain.ErrorEventPersistence, err)
-		}
-		if maxIteration > 0 {
-			startIteration = maxIteration + 1
-		}
+	claimGen, startIteration, err := e.resumeCounters(ctx, run.ID, resumeState)
+	if err != nil {
+		return domain.RunOutput{}, err
 	}
 
 	result, err := loop.Run(ctx, agent.RunInput{
@@ -799,33 +611,7 @@ func (e *agentExecutor) Execute(ctx context.Context, run *domain.AgentRun) (doma
 	e.queueRunEndObserver(ctx, run, session, wSpace, resolved.Effective, err, result.Iterations)
 
 	if err != nil {
-		var approvalRequired *agent.ApprovalRequiredError
-		if errors.As(err, &approvalRequired) && e.approvals != nil {
-			encoded, encodeErr := json.Marshal(approvalRequired.State)
-			if encodeErr != nil {
-				return domain.RunOutput{}, domain.NewCodedError(domain.ErrorApprovalCheckpointInvalid, encodeErr)
-			}
-			if _, suspendErr := e.approvals.Suspend(context.WithoutCancel(ctx), run.ID,
-				agent.ResumeStateVersion, approvalRequired.State.Iteration, approvalRequired.BatchDigest,
-				encoded, approvalRequired.Items, approvalRequired.StandingCandidates); suspendErr != nil {
-				return domain.RunOutput{}, domain.NewCodedError(domain.ErrorEventPersistence, suspendErr)
-			}
-			return domain.RunOutput{Suspended: true}, nil
-		}
-		var questionRequired *agent.QuestionRequiredError
-		if errors.As(err, &questionRequired) && e.approvals != nil {
-			encoded, encodeErr := json.Marshal(questionRequired.State)
-			if encodeErr != nil {
-				return domain.RunOutput{}, domain.NewCodedError(domain.ErrorApprovalCheckpointInvalid, encodeErr)
-			}
-			if _, suspendErr := e.approvals.SuspendQuestion(context.WithoutCancel(ctx), run.ID,
-				agent.ResumeStateVersion, questionRequired.State.Iteration, questionRequired.Digest,
-				encoded, questionRequired.Questions); suspendErr != nil {
-				return domain.RunOutput{}, domain.NewCodedError(domain.ErrorEventPersistence, suspendErr)
-			}
-			return domain.RunOutput{Suspended: true}, nil
-		}
-		return domain.RunOutput{}, err
+		return e.suspendForInteraction(ctx, run.ID, err)
 	}
 	if e.approvals != nil {
 		if err := e.approvals.CompleteExecuting(context.WithoutCancel(ctx), run.ID); err != nil {
@@ -839,22 +625,9 @@ func (e *agentExecutor) Execute(ctx context.Context, run *domain.AgentRun) (doma
 		outputMessages = append(outputMessages, result.Generated...)
 	}
 	if result.Waiting {
-		// Persist the complete generated transcript so parent resume preserves the
-		// provider protocol: assistant tool_call immediately followed by tool result.
-		persistCtx := context.WithoutCancel(ctx)
-		tx, txErr := e.db.BeginTx(persistCtx, nil)
-		if txErr != nil {
-			return domain.RunOutput{}, domain.NewCodedError(domain.ErrorEventPersistence, txErr)
+		if err := e.persistWaitingTranscript(ctx, run, outputMessages); err != nil {
+			return domain.RunOutput{}, err
 		}
-		if _, _, appendErr := store.AppendRunMessagesTx(persistCtx, tx, run.ID,
-			run.CommitFormatVersion, outputMessages, time.Now().UTC()); appendErr != nil {
-			_ = tx.Rollback()
-			return domain.RunOutput{}, domain.NewCodedError(domain.ErrorEventPersistence, appendErr)
-		}
-		if commitErr := tx.Commit(); commitErr != nil {
-			return domain.RunOutput{}, domain.NewCodedError(domain.ErrorEventPersistence, commitErr)
-		}
-		e.enqueueQueuedChildren(persistCtx, run.ID)
 	}
 	return domain.RunOutput{Messages: outputMessages, Waiting: result.Waiting}, nil
 }

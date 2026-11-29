@@ -49,7 +49,7 @@ export const RECORDED_CEILINGS = {
   // extract the session itself, not to shave eight lines by splitting markup.
   "components/settings/GraphSettings.tsx": 508,
   "components/Composer.tsx": 550,
-  "ennoworker/cmd/ennoworker/main.go": 2200,
+  "ennoworker/cmd/ennoworker/main.go": 1935, // Execute phases moved to execute_phases.go
   "ennoworker/cmd/ennogate/main.go": 1050,
   "ennoworker/internal/store/delegation.go": 2650,
   "ennoworker/internal/store/runs.go": 1517, // the run telemetry aggregation moved to run_telemetry.go
