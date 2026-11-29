@@ -121,6 +121,9 @@ jobs:
       - name: Start gate and run e2e
         run: |
           mkdir -p /tmp/ennote-e2e-home
+          # The trust spec writes the gate's trust file directly, so the test
+          # process must resolve the same ENNOTE_HOME the gate was started with.
+          export ENNOTE_HOME=/tmp/ennote-e2e-home
           PORT=45131 ENNOTE_HOSTNAME=127.0.0.1 \
             ENNOTE_STATIC_DIR="$GITHUB_WORKSPACE/out" \
             ENNOTE_HOME=/tmp/ennote-e2e-home \
