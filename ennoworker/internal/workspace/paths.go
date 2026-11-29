@@ -114,6 +114,10 @@ func NewJailWithSkills(workspaceRoot, skillsRoot string) (*Jail, error) {
 }
 
 // VerifyNoOverlap checks that a runtime I/O root does not overlap with any mount.
+// It doubles as a security boundary: the runtime root sits under ENNOTE_HOME,
+// which holds the bootstrap token and workspace hook/policy config. An overlap
+// would bind ENNOTE_HOME into the sandbox, so this check must stay fail-closed
+// in every sandbox mode. See newManagerWithJail for the empty-dir rejection.
 func (j *Jail) VerifyNoOverlap(ioRoot string) error {
 	abs, err := filepath.Abs(ioRoot)
 	if err != nil {

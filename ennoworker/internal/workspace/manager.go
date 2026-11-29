@@ -67,11 +67,19 @@ func newManagerWithJail(jail *Jail, runtimeHostDir, runtimeVisibleDir, skillsDir
 		runtimeHostDir = abs
 	}
 
-	// Verify runtime I/O doesn't overlap with mounts
-	if runtimeHostDir != "" {
-		if err := jail.VerifyNoOverlap(runtimeHostDir); err != nil {
-			return nil, fmt.Errorf("runtime I/O overlap: %w", err)
-		}
+	// Verify runtime I/O doesn't overlap with mounts. This is a security
+	// boundary, not just a usability check: the runtime dir lives under
+	// ENNOTE_HOME (bootstrap token, provider credentials, hook config), so an
+	// overlapping workspace root would bind those into the sandbox. Relaxing
+	// or skipping it reopens the workspace-config trust chain. An empty
+	// runtimeDir is rejected rather than skipping the check — no production
+	// caller has a legitimate empty case, and skipping would silently disable
+	// the boundary.
+	if runtimeHostDir == "" {
+		return nil, fmt.Errorf("runtime I/O dir is required")
+	}
+	if err := jail.VerifyNoOverlap(runtimeHostDir); err != nil {
+		return nil, fmt.Errorf("runtime I/O overlap: %w", err)
 	}
 
 	if skillsDir != "" {
@@ -102,9 +110,6 @@ func newManagerWithJail(jail *Jail, runtimeHostDir, runtimeVisibleDir, skillsDir
 }
 
 func (m *Manager) verifyRuntimeIO() error {
-	if m.RuntimeHostDir == "" {
-		return nil
-	}
 	abs, err := filepath.Abs(m.RuntimeHostDir)
 	if err != nil {
 		return err
