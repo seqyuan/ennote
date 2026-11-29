@@ -82,8 +82,12 @@ func (r CredentialResolver) Resolve(ref string) (Secret, error) {
 
 	case "keyring":
 		// No production code wires r.Keyring (only tests inject a fake), so a
-		// keyring: reference always fails here until an OS-keychain resolver is
-		// implemented and injected at startup.
+		// keyring: reference always fails here until a resolver is implemented
+		// and injected at startup (review item M7b, deferred). Scope decision:
+		// Linux only — the Secret Service (D-Bus org.freedesktop.secrets), not
+		// macOS Keychain or Windows Credential Manager. Headless Linux often has
+		// no session bus / Secret Service, so a future resolver must define its
+		// degradation rather than assume a keyring is present.
 		if r.Keyring == nil {
 			return Secret{}, fmt.Errorf("keyring resolver is not configured")
 		}

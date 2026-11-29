@@ -76,6 +76,8 @@ func (s *CredentialStore) Has(id string) (bool, error) {
 // user can read it. The keyring: reference form parses in llm.CredentialResolver
 // but no production resolver is wired, so OS-keychain storage is not yet
 // available — plaintext-at-0600 is the current contract, not an oversight.
+// Wiring a resolver is review item M7b (deferred), scoped to Linux Secret
+// Service only; see the keyring case in llm/credentials.go.
 func (s *CredentialStore) Put(id, value string) error {
 	id = strings.TrimSpace(id)
 	value = strings.TrimSpace(value)
