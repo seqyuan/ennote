@@ -1,0 +1,31 @@
+/**
+ * English copy for the workspace chrome: the file tree, the file viewer, the
+ * floating preview, and the panel tabs.
+ *
+ * Its own module for the same reason the settings and Graph dictionaries have
+ * one: a surface's copy grows here instead of pushing `lib/locales/*.ts` past
+ * the `lib/` line budget (scripts/check-file-sizes.mjs).
+ */
+export const workspaceEn: Record<string, string> = {
+  "fileTree.title": "Files",
+  "fileTree.noProject": "No project selected",
+  "fileTree.newFile": "New file",
+  "fileTree.newFolder": "New folder",
+  "fileTree.filter": "Filter files",
+  "fileTree.filterPlaceholder": "Filter files...",
+  "fileTree.selectProject": "Select a project to browse files.",
+  "fileTree.workspaceAria": "Workspace files",
+  "fileTree.previewAria": "Preview {name} in a floating window",
+  "fileTree.previewTitle": "Open floating preview",
+  "fileTree.open": "Open",
+  "fileTree.openToSide": "Open to the side",
+  "fileTree.openFloating": "Open in floating window",
+  "fileTree.download": "Download file",
+  "fileTree.downloadAria": "Download {name}",
+  "fileTree.loadingPreview": "Loading preview...",
+  "fileTree.closePreview": "Close preview",
+  "fileTree.resizePreview": "Resize preview",
+  "tabs.workspaceAria": "Workspace panel tabs",
+  "tabs.close": "Close",
+  "tabs.closeAria": "Close {label}",
+};

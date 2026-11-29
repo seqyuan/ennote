@@ -101,7 +101,7 @@ export function GraphBuilderPanel({ graphId, models, onApplied, setError }: {
           {!busy && (thread?.messages.length ?? 0) === 0 && <div className="graph-builder-intro"><Bot size={22} /><p>{t("graph.builder.hint")}</p></div>}
         </div>
         {thread?.proposal && <div className={`graph-builder-proposal ${thread.proposal.diagnostics.length ? "is-invalid" : ""}`}>
-          <header>{thread.proposal.diagnostics.length ? <AlertTriangle size={15} /> : <Check size={15} />}<strong>Proposal</strong><span>{thread.proposal.operations.length} changes</span></header>
+          <header>{thread.proposal.diagnostics.length ? <AlertTriangle size={15} /> : <Check size={15} />}<strong>{t("graph.builder.proposal")}</strong><span>{thread.proposal.operations.length} changes</span></header>
           <p>{thread.proposal.summary}</p>
           <ul>{thread.proposal.operations.map((operation, index) => <li key={index}><code>{operation.kind}</code>{operation.taskId ? ` · ${operation.taskId}` : ""}</li>)}</ul>
           {thread.proposal.diagnostics.map((diagnostic) => <div className="graph-builder-diagnostic" key={diagnostic}>{diagnostic}</div>)}

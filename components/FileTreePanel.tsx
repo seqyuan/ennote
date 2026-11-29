@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/LocaleProvider";
+
 import { FilePlus, FolderPlus, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FileTreeEditor, FileTreeMenu, FileTreeRow, rowAnchor } from "./FileTreeView";
@@ -50,6 +52,7 @@ interface TreeRow {
  * fetched so far — nothing here pretends to search the disk.
  */
 export function FileTreePanel({ projectId, displayPath, onOpenFile, onOpenFileToSide, canOpenToSide = false, onPreviewFile }: Props) {
+  const t = useT();
   const [entries, setEntries] = useState<WorkspaceFileEntry[]>([]);
   const [rootLoading, setRootLoading] = useState(Boolean(projectId));
   const [error, setError] = useState<string | null>(null);
@@ -334,16 +337,16 @@ export function FileTreePanel({ projectId, displayPath, onOpenFile, onOpenFileTo
   return (
     <div className="file-tree-panel">
       <div className="file-tree-header">
-        <div className="file-tree-heading">Files</div>
+        <div className="file-tree-heading">{t("fileTree.title")}</div>
         <div className="file-tree-path" title={displayPath ?? "/workspace"}>
-          {projectId ? displayPath ?? "/workspace" : "No project selected"}
+          {projectId ? displayPath ?? "/workspace" : t("fileTree.noProject")}
         </div>
         <div className="file-tree-actions">
           <button
             type="button"
             className="file-tree-action"
-            aria-label="New file"
-            title="New file"
+            aria-label={t("fileTree.newFile")}
+            title={t("fileTree.newFile")}
             disabled={!projectId}
             onClick={() => beginCreate("file")}
           >
@@ -352,8 +355,8 @@ export function FileTreePanel({ projectId, displayPath, onOpenFile, onOpenFileTo
           <button
             type="button"
             className="file-tree-action"
-            aria-label="New folder"
-            title="New folder"
+            aria-label={t("fileTree.newFolder")}
+            title={t("fileTree.newFolder")}
             disabled={!projectId}
             onClick={() => beginCreate("directory")}
           >
@@ -362,7 +365,7 @@ export function FileTreePanel({ projectId, displayPath, onOpenFile, onOpenFileTo
         </div>
         <label className="file-filter">
           <Search size={12} aria-hidden="true" />
-          <span className="sr-only">Filter files</span>
+          <span className="sr-only">{t("fileTree.filter")}</span>
           <input
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
@@ -371,7 +374,7 @@ export function FileTreePanel({ projectId, displayPath, onOpenFile, onOpenFileTo
               event.preventDefault();
               focusRow(rows[0].entry.path);
             }}
-            placeholder="Filter files..."
+            placeholder={t("fileTree.filterPlaceholder")}
             disabled={!projectId}
           />
         </label>
@@ -379,9 +382,9 @@ export function FileTreePanel({ projectId, displayPath, onOpenFile, onOpenFileTo
 
       <div className="file-tree-list" ref={listRef} onScroll={() => setMenu(null)}>
         {!projectId ? (
-          <div className="file-tree-empty">Select a project to browse files.</div>
+          <div className="file-tree-empty">{t("fileTree.selectProject")}</div>
         ) : rootLoading ? (
-          <div className="file-tree-state">Loading...</div>
+          <div className="file-tree-state">{t("fileTree.loadingPreview")}</div>
         ) : error && entries.length === 0 ? (
           <div className="file-tree-state is-error">{error}</div>
         ) : rows.length === 0 ? (
@@ -392,7 +395,7 @@ export function FileTreePanel({ projectId, displayPath, onOpenFile, onOpenFileTo
         ) : (
           <>
             {error && <p className="file-tree-inline-error" role="alert">{error}</p>}
-            <div role="tree" aria-label="Workspace files">
+            <div role="tree" aria-label={t("fileTree.workspaceAria")}>
               {rows.map((row, index) => {
                 const { entry, depth } = row;
                 // A directory is only drawn as expanded if it really shows children:

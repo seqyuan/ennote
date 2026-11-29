@@ -49,7 +49,7 @@ export function useSkillCatalog(projectId: string | null, setError: (value: stri
     } finally {
       setLoading(false);
     }
-  }, [projectId, setError]);
+  }, [projectId, setError, t]);
 
   useEffect(() => {
     const t0 = window.setTimeout(() => void load(), 0);

@@ -36,4 +36,11 @@ export const graphZhCN: Record<string, string> = {
   "graph.task.localHeroNote": "局部 Hero 仅属于该 Graph；全局 Hero 为共享且在此只读。",
   "graph.task.newHero": "新建 Graph 局部 Hero",
   "graph.task.invalidHeroId": "Graph 局部 Hero 的 id 需以字母开头，仅可含 a-z、0-9、- 或 _（2–32 个字符）。",
+  "graph.identity.draft": "\u8349\u7a3f",
+  "graph.identity.published": "\u5df2\u53d1\u5e03",
+  "graph.localHero.unsaved": "\u672a\u4fdd\u5b58",
+  "graph.localHero.saved": "\u5df2\u4fdd\u5b58",
+  "graph.builder.proposal": "\u63d0\u6848",
+  "graph.task.add": "\u6dfb\u52a0",
+  "graph.task.cancel": "\u53d6\u6d88",
 };

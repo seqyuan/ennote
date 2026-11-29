@@ -36,4 +36,11 @@ export const graphEn: Record<string, string> = {
   "graph.task.localHeroNote": "Local Heroes belong only to this Graph. Global Heroes are shared and read-only here.",
   "graph.task.newHero": "New Graph-local Hero",
   "graph.task.invalidHeroId": "A Graph-local Hero needs an id that starts with a letter and uses only a-z, 0-9, - or _ (2–32 characters).",
+  "graph.identity.draft": "Draft",
+  "graph.identity.published": "Published",
+  "graph.localHero.unsaved": "Unsaved",
+  "graph.localHero.saved": "Saved",
+  "graph.builder.proposal": "Proposal",
+  "graph.task.add": "Add",
+  "graph.task.cancel": "Cancel",
 };

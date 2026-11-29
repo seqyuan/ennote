@@ -54,7 +54,7 @@ export function useSkillMarketplace(
     } finally {
       setSearching(false);
     }
-  }, [query, setError]);
+  }, [query, setError, t]);
 
   const install = useCallback(async (pkg: string) => {
     if (installScope === "project" && !projectTrusted) {
@@ -79,7 +79,7 @@ export function useSkillMarketplace(
     } finally {
       setInstalling(null);
     }
-  }, [installScope, projectTrusted, projectId, setError, reload]);
+  }, [installScope, projectTrusted, projectId, setError, reload, t]);
 
   return {
     query, setQuery,

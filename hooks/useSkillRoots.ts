@@ -66,7 +66,7 @@ export function useSkillRoots(
     } finally {
       setRootBusy(null);
     }
-  }, [rootName, rootPreset, rootPath, setError, reload, markSaving, markSaved]);
+  }, [rootName, rootPreset, rootPath, setError, reload, markSaving, markSaved, t]);
 
   const toggleRoot = useCallback(async (root: SkillRoot) => {
     setRootBusy(root.id);
@@ -86,7 +86,7 @@ export function useSkillRoots(
     } finally {
       setRootBusy(null);
     }
-  }, [setRoots, setError, reload, markSaving, markSaved]);
+  }, [setRoots, setError, reload, markSaving, markSaved, t]);
 
   const removeRoot = useCallback(async (root: SkillRoot) => {
     if (!(await confirmAction({
@@ -108,7 +108,7 @@ export function useSkillRoots(
     } finally {
       setRootBusy(null);
     }
-  }, [setRoots, setError, reload, markSaving, markSaved]);
+  }, [setRoots, setError, reload, markSaving, markSaved, t]);
 
   return {
     showRootForm, setShowRootForm,

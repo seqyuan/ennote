@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/LocaleProvider";
+
 import { useEffect, useRef } from "react";
 import { Copy, Maximize2, Trash2, Pencil, FilePlus, FolderPlus } from "lucide-react";
 
@@ -31,6 +33,7 @@ export function FileTreeRow(props: {
   onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => void;
   onPreview: () => void;
 }) {
+  const t = useT();
   const { entry, depth, expanded, loading, errorText, tabbable, selected } = props;
   return (
     <div
@@ -62,8 +65,8 @@ export function FileTreeRow(props: {
           type="button"
           className="file-preview-action"
           onClick={(event) => { event.stopPropagation(); props.onPreview(); }}
-          aria-label={`Preview ${entry.name} in a floating window`}
-          title="Open floating preview"
+          aria-label={t("fileTree.previewAria", { name: entry.name })}
+          title={t("fileTree.previewTitle")}
           onKeyDown={(event) => {
             // Enter/Space belong to the button; the arrows still walk the tree.
             if (event.key === "Enter" || event.key === " ") event.stopPropagation();
@@ -141,6 +144,7 @@ export function FileTreeMenu(props: {
   onDelete: () => void;
   onError: (message: string) => void;
 }) {
+  const t = useT();
   const { entry, at, onClose } = props;
   const menuRef = useRef<HTMLDivElement>(null);
   const path = entry?.path ?? null;
@@ -190,11 +194,11 @@ export function FileTreeMenu(props: {
       >
         {!entry.isDir && (
           <>
-            <button type="button" role="menuitem" onClick={run(props.onOpen)}>Open</button>
+            <button type="button" role="menuitem" onClick={run(props.onOpen)}>{t("fileTree.open")}</button>
             {props.onOpenToSide && (
-              <button type="button" role="menuitem" onClick={run(props.onOpenToSide)}>Open to the side</button>
+              <button type="button" role="menuitem" onClick={run(props.onOpenToSide)}>{t("fileTree.openToSide")}</button>
             )}
-            <button type="button" role="menuitem" onClick={run(props.onPreview)}>Open in floating window</button>
+            <button type="button" role="menuitem" onClick={run(props.onPreview)}>{t("fileTree.openFloating")}</button>
           </>
         )}
         <button type="button" role="menuitem" onClick={run(props.onNewFile)}>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/LocaleProvider";
+
 import { Download, FileWarning, LoaderCircle } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -31,6 +33,7 @@ const TEXT_EXTENSIONS = new Set([
 const MAX_TEXT_BYTES = 4 << 20;
 
 export function FileViewer({ projectId, filePath, fileName }: Props) {
+  const t = useT();
   const [state, setState] = useState<ViewerState>({ kind: "loading" });
   const name = fileName ?? filePath.split("/").pop() ?? filePath;
   const extension = getExtension(name);
@@ -111,14 +114,14 @@ export function FileViewer({ projectId, filePath, fileName }: Props) {
         <span className="file-viewer-type">{typeLabel}</span>
         <span className="file-viewer-path" title={filePath}>{filePath}</span>
         {size && <span>{size}</span>}
-        <a className="file-viewer-download" href={downloadURL} download={name} title="Download file" aria-label={`Download ${name}`}>
+        <a className="file-viewer-download" href={downloadURL} download={name} title={t("fileTree.download")} aria-label={t("fileTree.downloadAria", { name })}>
           <Download size={13} aria-hidden="true" />
         </a>
       </div>
 
       <div className="file-viewer-body">
         {state.kind === "loading" && (
-          <div className="file-viewer-empty"><LoaderCircle className="spin" size={18} />Loading preview...</div>
+          <div className="file-viewer-empty"><LoaderCircle className="spin" size={18} />{t("fileTree.loadingPreview")}</div>
         )}
         {state.kind === "error" && (
           <div className="file-viewer-empty is-error"><FileWarning size={20} />{state.message}</div>

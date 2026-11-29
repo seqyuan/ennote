@@ -28,7 +28,7 @@ const ROOTS = ["components", "app"];
 /** Names that are product names, not words to translate. */
 const PROPER_NOUNS = new Set([
   "Skills", "Graph", "Graphs", "Hero", "Heroes", "Chat", "MCP", "Task", "Tasks",
-  "Packs", "Builder", "Claude Code", "Codex", "Cursor", "pi", "Ennote", "Session",
+  "Packs", "Builder", "Claude Code", "Codex", "Cursor", "pi", "Ennote", "PubMed", "Session",
   "Sessions", "Project", "Projects", "Run", "Runs", "Worker", "API", "JSON",
 ]);
 
@@ -50,8 +50,10 @@ function isCodeLine(line) {
 function looksLikeCopy(text) {
   if (PROPER_NOUNS.has(text.trim())) return false;
   if (!/[a-z]/.test(text)) return false;
-  // A path, a token, or an identifier with no space is usually data, not copy.
-  if (/^[\w./:-]+$/.test(text.trim()) && !text.includes(" ")) return false;
+  const trimmed = text.trim();
+  // One word is copy when it is capitalised and a word ("Open", "Close"); it is
+  // data when it looks like a path or an identifier.
+  if (!trimmed.includes(" ") && /[/._:0-9]/.test(trimmed)) return false;
   return true;
 }
 

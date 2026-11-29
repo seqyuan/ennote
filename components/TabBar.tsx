@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/LocaleProvider";
+
 import { useState } from "react";
 import { FileText, Folder, LayoutGrid, Wrench, Workflow, X } from "lucide-react";
 import styles from "./TabBar.module.css";
@@ -44,11 +46,12 @@ interface Props {
 }
 
 export function TabBar({ tabs, activeTabId, onSelectTab, onCloseTab, onReorder, closeLabel }: Props) {
+  const t = useT();
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
   const resetDrag = () => { setDraggingId(null); setDropTargetId(null); };
   return (
-    <div role="tablist" aria-label="Workspace panel tabs" className={styles.bar}>
+    <div role="tablist" aria-label={t("tabs.workspaceAria")} className={styles.bar}>
       {tabs.map((tab, index) => {
         const isActive = tab.id === activeTabId;
         const closable = tab.closable !== false;
@@ -135,8 +138,8 @@ export function TabBar({ tabs, activeTabId, onSelectTab, onCloseTab, onReorder, 
                 type="button"
                 className={styles.close}
                 onClick={(e) => { e.stopPropagation(); onCloseTab(tab.id); }}
-                title="Close"
-                aria-label={closeLabel ? closeLabel(tab) : `Close ${tab.label}`}
+                title={t("tabs.close")}
+                aria-label={closeLabel ? closeLabel(tab) : t("tabs.closeAria", { label: tab.label })}
               >
                 <X size={10} aria-hidden="true" />
               </button>

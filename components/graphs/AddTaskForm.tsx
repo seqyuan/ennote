@@ -92,8 +92,8 @@ export function AddTaskForm({ takenIds, defaultGoal, modelRef, onAdd, onCancel }
         </select>
       )}
       {error && <span role="alert">{error}</span>}
-      <button type="button" onClick={submit}><Plus size={14} /> Add</button>
-      <button type="button" onClick={onCancel}>Cancel</button>
+      <button type="button" onClick={submit}><Plus size={14} /> {t("graph.task.add")}</button>
+      <button type="button" onClick={onCancel}>{t("graph.task.cancel")}</button>
     </div>
   );
 }

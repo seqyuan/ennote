@@ -22,7 +22,7 @@ export function GraphIdentityRows({ identity }: {
   return (
     <dl className="graph-identity">
       <div>
-        <dt>Draft</dt>
+        <dt>{t("graph.identity.draft")}</dt>
         <dd>
           <code>{identity.draftDigest ? shortDigest(identity.draftDigest) : "—"}</code>
           <small>{identity.draftIsPublished ? "In published revision" : "Not published"}</small>
@@ -32,7 +32,7 @@ export function GraphIdentityRows({ identity }: {
         </dd>
       </div>
       <div>
-        <dt>Published</dt>
+        <dt>{t("graph.identity.published")}</dt>
         <dd>
           {identity.published === null
             ? <small>{t("graph.identity.neverPublished")}</small>

@@ -64,7 +64,7 @@ export function useSkillRowActions(
     } finally {
       setChecking(null);
     }
-  }, [projectId, setError, updateKey]);
+  }, [projectId, setError, updateKey, t]);
 
   const update = useCallback(async (install: SkillInstallInfo) => {
     const key = updateKey(install);
@@ -92,7 +92,7 @@ export function useSkillRowActions(
     } finally {
       setChecking(null);
     }
-  }, [projectId, setError, updateKey, reload, markSaving, markSaved]);
+  }, [projectId, setError, updateKey, reload, markSaving, markSaved, t]);
 
   const toggle = useCallback(async (skill: AnnotatedSkill) => {
     setToggling(skill.relPath);
@@ -112,7 +112,7 @@ export function useSkillRowActions(
     } finally {
       setToggling(null);
     }
-  }, [setSkills, setError, markSaving, markSaved]);
+  }, [setSkills, setError, markSaving, markSaved, t]);
 
   const remove = useCallback(async (skill: AnnotatedSkill) => {
     if (!(await confirmAction({
@@ -133,7 +133,7 @@ export function useSkillRowActions(
     } finally {
       setRemoving(null);
     }
-  }, [setSkills, setError, markSaving, markSaved]);
+  }, [setSkills, setError, markSaving, markSaved, t]);
 
   return { updateKey, updates, checking, toggling, removing, check, update, toggle, remove };
 }

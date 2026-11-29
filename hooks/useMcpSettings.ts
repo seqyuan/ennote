@@ -152,7 +152,7 @@ export function useMcpSettings(projectId: string | null, setError: (value: strin
     } finally {
       setLoading(false);
     }
-  }, [projectId, setError, loadVersions]);
+  }, [projectId, setError, loadVersions, t]);
 
   useEffect(() => {
     let cancelled = false;
@@ -191,7 +191,7 @@ export function useMcpSettings(projectId: string | null, setError: (value: strin
     return () => {
       cancelled = true;
     };
-  }, [projectId, setError, loadVersions]);
+  }, [projectId, setError, loadVersions, t]);
 
   const archiveProfile = async (profile: MCPServerProfile) => {
     if (!profile.id) return;

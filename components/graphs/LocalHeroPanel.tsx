@@ -184,7 +184,7 @@ export function LocalHeroPanel({ graphId, heroId, models, onError, onSaved }: {
       <header>
         <span>{t("graph.localHero.title")}</span>
         <code>{heroId}</code>
-        {saving ? <small>Saving…</small> : dirty ? <small>Unsaved</small> : <small>Saved</small>}
+        {saving ? <small>{t("graph.header.saving")}…</small> : dirty ? <small>{t("graph.localHero.unsaved")}</small> : <small>{t("graph.localHero.saved")}</small>}
       </header>
       <label>Model
         <select value={current.model.ref} onChange={(event) => update((doc) => ({ ...doc, model: { ...doc.model, ref: event.target.value } }))}>
