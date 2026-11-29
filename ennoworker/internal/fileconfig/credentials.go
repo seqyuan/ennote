@@ -71,6 +71,11 @@ func (s *CredentialStore) Has(id string) (bool, error) {
 	return envErr == nil, nil
 }
 
+// Put stores the provider key as plaintext. The boundary is the filesystem:
+// writeJSONAtomic enforces a regular file at 0600, so only the Worker's own
+// user can read it. The keyring: reference form parses in llm.CredentialResolver
+// but no production resolver is wired, so OS-keychain storage is not yet
+// available — plaintext-at-0600 is the current contract, not an oversight.
 func (s *CredentialStore) Put(id, value string) error {
 	id = strings.TrimSpace(id)
 	value = strings.TrimSpace(value)

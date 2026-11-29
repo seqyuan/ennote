@@ -81,6 +81,9 @@ func (r CredentialResolver) Resolve(ref string) (Secret, error) {
 		return NewSecret(secret), nil
 
 	case "keyring":
+		// No production code wires r.Keyring (only tests inject a fake), so a
+		// keyring: reference always fails here until an OS-keychain resolver is
+		// implemented and injected at startup.
 		if r.Keyring == nil {
 			return Secret{}, fmt.Errorf("keyring resolver is not configured")
 		}
