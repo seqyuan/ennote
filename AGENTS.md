@@ -18,6 +18,24 @@ constraints, not a replacement for the local roadmap or detailed design plans.
 - Cloud account expiry, suspension, or termination must never stop a Worker,
   cancel a Run, delete local data, or disable localhost/LAN Web.
 
+## Platform Scope
+
+- Ennote ships Linux only: `ennoworker`, `ennogate`, the runner, and the Web UI
+  they serve target linux-x64 and linux-arm64. macOS and Windows versions of
+  the Worker/gate/runner are not built, published, or supported — this is a
+  discipline, not a temporary build omission.
+- Do not add darwin/windows build targets, GOOS branches, or platform support
+  claims to `scripts/build-workers.mjs`, the release workflow, `bin/ennote.js`,
+  README, or the manual. The launcher's first-run download resolves Linux
+  artifacts only and must reject other platforms with a clear message.
+- The future client app is an intermediate-server design: a device app connects
+  through the outbound remote connector/Relay path to a Worker that keeps
+  running on Linux. Never port the Worker to the device OS. The direction and
+  its design references are recorded in the local roadmap (Platform Scope).
+- Deferred work inherits this scope: the keyring resolver (review item M7b)
+  targets the Linux Secret Service only, not macOS Keychain or Windows
+  Credential Manager.
+
 ## Client Architecture
 
 - The V1 client is the local Web UI (Next.js static export served by
@@ -32,6 +50,33 @@ constraints, not a replacement for the local roadmap or detailed design plans.
 - Scope every request, response, cache row, subscription, and event by account,
   Worker, and connection generation as applicable. Reject late cross-Worker data.
 - Offline App state is read-only in V1. Do not queue stale mutations for replay.
+
+## Future Remote Direction
+
+The planned remote product is an intermediate-server design: a device app and
+the Worker host's `ennogate` connector both dial outbound WSS to a public Relay
+(Cloudflare-native deployment is the reference option — Workers control plane,
+Durable Objects rendezvous, R2 encrypted object bypass). The app runs on device
+OSes as a client of the same Worker authority; the Worker itself stays on Linux
+(see Platform Scope). The governing draft lives in the local roadmap, which is
+not shipped with the repository, so the invariants below stand on their own.
+Current design decisions must not conflict with this direction:
+
+- The Relay/cloud is a data plane, never a business authority. Do not design
+  features that require cloud services to read, decide, or persist user content
+  (prompts, messages, filenames, approvals, model settings, Workspace state).
+  Remote payloads must stay opaque to the Relay and end-to-end encryptable
+  between app and Worker.
+- One synchronization substrate: durable events advancing a replayable cursor,
+  plus transient live deltas carrying connection epoch and stream sequence.
+  New features (Agent Flow, Attention, delegation) must ride this model — do not
+  invent a second notification, progress, or transport channel that a future
+  Relay connection cannot multiplex.
+- Large binary bodies are designed to bypass the Relay (encrypted object
+  transfer with short-lived URLs), not to stream through control-plane frames.
+- Remote access is provisioned by credentials (account, Connect Token) that gate
+  the remote path only; local execution never depends on them (see Authority
+  and Runtime).
 
 ## Contracts and Cloud Boundary
 
