@@ -133,3 +133,16 @@ func TestFrozenHeroExecutionKeepsLegacySnapshotsUnpinned(t *testing.T) {
 	require.NoError(t, json.Unmarshal(encoded, &decoded))
 	assert.Equal(t, hero.FrozenSkills, decoded.FrozenSkills)
 }
+
+// The catalog rule is shared by RunRepo and graphrun.Service: the live resolver
+// wins when it answers, and every nil falls back to the static startup map.
+func TestResolveSkillDigests(t *testing.T) {
+	static := map[string]string{"a": "static-a"}
+	live := map[string]string{"a": "live-a"}
+
+	assert.Equal(t, live, domain.ResolveSkillDigests(static, func() map[string]string { return live }))
+	assert.Equal(t, static, domain.ResolveSkillDigests(static, nil))
+	assert.Equal(t, static, domain.ResolveSkillDigests(static, func() map[string]string { return nil }))
+	assert.Nil(t, domain.ResolveSkillDigests(nil, nil))
+	assert.Equal(t, live, domain.ResolveSkillDigests(nil, func() map[string]string { return live }))
+}

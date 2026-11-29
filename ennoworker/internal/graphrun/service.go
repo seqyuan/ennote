@@ -209,17 +209,8 @@ type frozenTaskHero struct {
 	Definition   domain.HeroDefinition
 }
 
-// skillDigests returns the Skill digest catalog to use for one freeze: the
-// live resolver when configured, otherwise the static startup map. It never
-// panics on a nil resolver or nil map, so an unconfigured Service fails closed
-// on any global Skill reference.
 func (s *Service) skillDigests() map[string]string {
-	if s.SkillCatalog != nil {
-		if catalog := s.SkillCatalog(); catalog != nil {
-			return catalog
-		}
-	}
-	return s.GlobalSkills
+	return domain.ResolveSkillDigests(s.GlobalSkills, s.SkillCatalog)
 }
 
 // resolveLocalHero resolves a Graph-private Hero document, inlining local

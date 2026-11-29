@@ -99,17 +99,8 @@ func (r *RunRepo) freezeSelectedSkills(hero *domain.FrozenHeroExecution, selecte
 	return domain.NormalizeFrozenSkills(refs)
 }
 
-// skillDigests returns the Skill digest catalog to use for one freeze: the
-// live resolver when configured, otherwise the static startup map. It never
-// panics on a nil resolver or nil map; a nil result is the legacy/fixture path
-// that leaves preload refs unpinned.
 func (r *RunRepo) skillDigests() map[string]string {
-	if r.SkillCatalog != nil {
-		if catalog := r.SkillCatalog(); catalog != nil {
-			return catalog
-		}
-	}
-	return r.SkillDigests
+	return domain.ResolveSkillDigests(r.SkillDigests, r.SkillCatalog)
 }
 
 // freezeHeroPreloadSkills pins every preload-mode Hero Skill against the

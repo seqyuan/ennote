@@ -173,3 +173,17 @@ func SkillIDsFromJSON(raw []byte) ([]string, error) {
 	}
 	return refs.IDs(), nil
 }
+
+// ResolveSkillDigests returns the Skill digest catalog to use for one freeze:
+// the live resolver when configured, otherwise the static startup map. It never
+// panics on a nil resolver or nil map; a nil result is the legacy/fixture path
+// that leaves preload refs unpinned. RunRepo and graphrun.Service both freeze
+// Skills, and this is the one rule for which catalog they read.
+func ResolveSkillDigests(static map[string]string, catalog func() map[string]string) map[string]string {
+	if catalog != nil {
+		if live := catalog(); live != nil {
+			return live
+		}
+	}
+	return static
+}
