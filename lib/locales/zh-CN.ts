@@ -335,7 +335,7 @@ export const zhCN: Record<string, string> = {
   "empty.session.body": "当前项目下没有选中的会话。新建一个会话开始对话。",
   "empty.session.create": "新建会话",
   "empty.session.hint": "或从左侧选择已有会话",
-  "empty.noModel": "尚未配置模型 — 打开设置添加 provider 和模型。",
+  "empty.noModel": "尚未配置模型 — 打开设置添加提供方和模型。",
 
   "welcome.headline": "探索未至之境",
   "welcome.preview": "预览版",

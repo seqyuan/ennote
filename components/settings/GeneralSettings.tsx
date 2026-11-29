@@ -20,9 +20,9 @@ export function GeneralSettings() {
   const { markSaved } = useSettingsStatus();
   const t = (key: string) => translate(locale, key);
   const themeOptions = [
-    { id: "light" as const, label: "Light", icon: <Sun size={15} aria-hidden="true" /> },
-    { id: "dark" as const, label: "Dark", icon: <Moon size={15} aria-hidden="true" /> },
-    { id: "system" as const, label: "System", icon: <Monitor size={15} aria-hidden="true" /> },
+    { id: "light" as const, label: t("general.theme.light"), icon: <Sun size={15} aria-hidden="true" /> },
+    { id: "dark" as const, label: t("general.theme.dark"), icon: <Moon size={15} aria-hidden="true" /> },
+    { id: "system" as const, label: t("general.theme.system"), icon: <Monitor size={15} aria-hidden="true" /> },
   ];
 
   return (

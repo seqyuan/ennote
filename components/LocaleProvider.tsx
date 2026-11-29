@@ -1,7 +1,14 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { applyLocaleAttribute, readLocale, writeLocale, type Locale } from "@/lib/locale";
+import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import {
+  applyLocaleAttribute,
+  localeServerSnapshot,
+  localeSnapshot,
+  setStoredLocale,
+  subscribeLocale,
+  type Locale,
+} from "@/lib/locale";
 import { translate, type MessageParams, type Translator } from "@/lib/messages";
 
 interface LocaleContextValue {
@@ -12,15 +19,14 @@ interface LocaleContextValue {
 const LocaleContext = createContext<LocaleContextValue>({ locale: "en", setLocale: () => {} });
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>(() => readLocale());
+  // Storage is an external store, not initial state: the export's HTML is in the
+  // default locale, and a first render that read storage would hydrate a
+  // different text than the markup carries.
+  const locale = useSyncExternalStore(subscribeLocale, localeSnapshot, localeServerSnapshot);
 
-  const setLocale = useCallback((next: Locale) => {
-    setLocaleState(next);
-    writeLocale(next);
-    applyLocaleAttribute(next);
-  }, []);
+  const setLocale = useCallback((next: Locale) => setStoredLocale(next), []);
 
-  // Reflect the persisted locale onto <html lang> on mount and on change.
+  // Reflect the locale onto <html lang> (screen readers + font selection).
   useEffect(() => {
     applyLocaleAttribute(locale);
   }, [locale]);

@@ -25,3 +25,34 @@ export function writeLocale(locale: Locale): void {
 export function applyLocaleAttribute(locale: Locale): void {
   if (typeof document !== "undefined") document.documentElement.lang = locale;
 }
+
+/**
+ * The locale as an external store.
+ *
+ * A static export renders its HTML in the default locale while the browser holds
+ * the stored one, so reading storage during the first render hydrates text the
+ * markup does not carry (React #418). `useSyncExternalStore` takes the server
+ * snapshot from the export and the client snapshot from storage, which is the
+ * one way to read a preference without either a hydration mismatch or a
+ * setState-in-effect cascade.
+ */
+const listeners = new Set<() => void>();
+
+export function subscribeLocale(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+export function localeSnapshot(): Locale {
+  return readLocale();
+}
+
+export function localeServerSnapshot(): Locale {
+  return "en";
+}
+
+/** Persist the preference and tell the provider, which is the only subscriber. */
+export function setStoredLocale(locale: Locale): void {
+  writeLocale(locale);
+  for (const listener of listeners) listener();
+}

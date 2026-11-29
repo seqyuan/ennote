@@ -2,6 +2,8 @@ import { useCallback, useRef, useState } from "react";
 import type { KeyboardEvent, RefObject } from "react";
 import type { Session } from "@/components/settings/types";
 import { apiFetch } from "@/lib/worker-api.client";
+import { useLocale } from "@/components/LocaleProvider";
+import { translate } from "@/lib/messages";
 
 /**
  * Session title editing: display title derivation, inline rename state and
@@ -22,6 +24,10 @@ export function useSessionTitle(deps: {
   inputRef: RefObject<HTMLInputElement | null>;
 } {
   const { session, replaceSession } = deps;
+  const { locale } = useLocale();
+  // The bar shows this title; a hook that returns "No session" leaves English in
+  // a Chinese UI where no JSX guard can see it.
+  const noSession = translate(locale, "status.noSession");
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -62,7 +68,7 @@ export function useSessionTitle(deps: {
   }, [save]);
 
   return {
-    title: session ? getTitle(session) : "No session",
+    title: session ? getTitle(session) : noSession,
     editing,
     draft,
     setDraft,

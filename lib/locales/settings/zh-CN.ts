@@ -446,4 +446,7 @@ export const settingsZhCN: Record<string, string> = {
   "settings.graph.view.tasks": "Tasks",
   "settings.graph.view.graph": "Graph",
   "settings.graph.view.build": "\u6784\u5efa",
+  "general.theme.light": "\u6d45\u8272",
+  "general.theme.dark": "\u6df1\u8272",
+  "general.theme.system": "\u8ddf\u968f\u7cfb\u7edf",
 };

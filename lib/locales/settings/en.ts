@@ -446,4 +446,7 @@ export const settingsEn: Record<string, string> = {
   "settings.graph.view.tasks": "Tasks",
   "settings.graph.view.graph": "Graph",
   "settings.graph.view.build": "Build",
+  "general.theme.light": "Light",
+  "general.theme.dark": "Dark",
+  "general.theme.system": "System",
 };
