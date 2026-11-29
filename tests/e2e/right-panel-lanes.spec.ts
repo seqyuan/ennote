@@ -824,3 +824,19 @@ test("the side pane comes back after a reload", async ({ page }) => {
   await expect(page.getByTestId("inspector-pane-side")).toHaveCount(0);
   await expect(page.getByTestId("inspector-pane-focused")).toContainText("const A = 1");
 });
+
+test("the Files panel re-approves the workspace config and echoes the pinned digest", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockLanes(page);
+  // Registered after mockLanes so it wins over the catch-all abort: the grant
+  // answers the digest the button must echo back to the operator.
+  await page.route(`**/api/worker/v1/projects/${project.id}/workspace/trust`, (route) =>
+    fulfill(route, { workspaceId: workspace.id, canonicalRoot: workspace.hostPath, approvedConfigDigest: "abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890", trustedAt: "2026-10-01T00:00:00Z" }));
+  await page.goto("/");
+  await selectProject(page, project.name);
+  await page.getByTitle("Show panel").click();
+  const approve = page.getByRole("button", { name: "Approve workspace config" });
+  await expect(approve).toBeVisible();
+  await approve.click();
+  await expect(page.locator(".file-tree-trust-status")).toContainText("Approved · abcdef12");
+});

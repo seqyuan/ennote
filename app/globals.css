@@ -1462,7 +1462,7 @@ button:disabled { cursor: default; }
 .file-tree-icon { display: flex; flex: 0 0 auto; }
 .file-tree-name { flex: 1; min-width: 0; overflow: hidden; color: var(--text-muted); font: var(--text-xs) var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
 .file-tree-size, .file-tree-loading { flex: 0 0 auto; color: var(--text-dim); font: var(--text-xs) var(--font-mono); }
-.file-tree-actions { display: flex; flex: 0 0 auto; gap: 2px; margin-left: auto; }
+.file-tree-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 2px; margin-left: auto; }
 
 .file-tree-action {
   display: grid;
@@ -1479,6 +1479,8 @@ button:disabled { cursor: default; }
 
 .file-tree-action:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); }
 .file-tree-action:disabled { cursor: default; color: var(--text-dim); opacity: 0.5; }
+.file-tree-trust-status { max-width: 160px; overflow: hidden; color: var(--text-dim); font: var(--text-xs) var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
+.file-tree-trust-status.is-error { color: var(--danger); }
 
 .file-tree-row-editing { background: var(--bg-selected); }
 

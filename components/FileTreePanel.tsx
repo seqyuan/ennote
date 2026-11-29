@@ -5,6 +5,7 @@ import { useT } from "@/components/LocaleProvider";
 import { FilePlus, FolderPlus, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FileTreeEditor, FileTreeMenu, FileTreeRow, rowAnchor } from "./FileTreeView";
+import { WorkspaceTrustButton } from "./WorkspaceTrustButton";
 import { useProjectTreeWrites } from "@/hooks/useProjectTreeWrites";
 import { listProjectFiles, type WorkspaceFileEntry } from "@/lib/project-files";
 
@@ -362,6 +363,7 @@ export function FileTreePanel({ projectId, displayPath, onOpenFile, onOpenFileTo
           >
             <FolderPlus size={13} aria-hidden="true" />
           </button>
+          <WorkspaceTrustButton projectId={projectId} />
         </div>
         <label className="file-filter">
           <Search size={12} aria-hidden="true" />

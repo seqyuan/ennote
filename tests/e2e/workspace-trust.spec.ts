@@ -239,3 +239,86 @@ test("a trusted workspace runs only the config pinned at trust-grant time", asyn
     if (workspace !== null) rmSync(workspace, { recursive: true, force: true });
   }
 });
+
+test("the trust endpoint re-approves a drifted or legacy workspace config", async ({ page, request }) => {
+  test.setTimeout(120_000);
+  const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const provider = await startScriptedProvider("pong from the re-approved workspace");
+  const originalTrust = readTrustRecords();
+  let origin = "";
+  let workspace: string | null = null;
+  let projectID: string | null = null;
+  let modelID: string | null = null;
+  let providerID: string | null = null;
+  type TrustAnswer = { workspaceId: string; canonicalRoot: string; approvedConfigDigest: string };
+  const approve = () => workerApi<TrustAnswer>(request, origin, "post", `/v1/projects/${projectID}/workspace/trust`);
+  try {
+    await page.goto("/");
+    origin = new URL(page.url()).origin;
+    const createdProvider = await workerApi<{ id: string }>(request, origin, "post", "/v1/provider-profiles", {
+      name: `E2E Trust API ${stamp}`, key: `e2e-trust-api-${stamp}`, providerType: "openai-compatible",
+      baseUrl: provider.baseURL, apiKey: "e2e-key",
+    });
+    providerID = createdProvider.id;
+    const model = await workerApi<{ id: string }>(request, origin, "post", "/v1/model-profiles", {
+      providerId: createdProvider.id, modelName: "e2e-echo", displayName: `E2E Trust API Echo ${stamp}`,
+      contextWindow: 8000, maxOutputTokens: 256, supportsToolUse: true,
+      thinkingDialect: "none", supportedThinkingEfforts: ["default"], isDefault: true,
+    });
+    modelID = model.id;
+    const listing = await workerApi<{ roots: string[] }>(request, origin, "get", "/v1/host/directories");
+    workspace = (await workerApi<{ path: string }>(request, origin, "post", "/v1/host/directories", {
+      path: listing.roots[0], name: `ennote-e2e-trust-api-ws-${stamp}`,
+    })).path;
+    const created = await workerApi<{ project: { id: string } }>(request, origin, "post", "/v1/projects", {
+      name: `E2E trust API project ${stamp}`, hostPath: workspace,
+    });
+    projectID = created.project.id;
+    const ws = await workerApi<{ id: string; hostPath: string }>(request, origin, "get", `/v1/projects/${projectID}/workspace`);
+    const session = await workerApi<{ id: string }>(request, origin, "post", `/v1/projects/${projectID}/sessions`, {
+      title: `E2E trust API session ${stamp}`, defaultModelProfileId: model.id,
+    });
+
+    const config = { toolPolicyHooks: [{ kind: "deny", code: "e2e_api_block", reason: "e2e", when: { toolName: "bash", commandContains: "rm -rf" } }] };
+    writeWorkspaceConfig(workspace, config);
+
+    // The endpoint grants trust and echoes the digest it pinned: no hand-editing
+    // the trust file, no recomputing the hash by hand.
+    const granted = await approve();
+    expect(granted.workspaceId).toBe(ws.id);
+    expect(granted.approvedConfigDigest).toBe(canonicalDigest(config));
+    let run = await submitAndSettle(request, origin, session.id, "ping granted");
+    expect(run.status, JSON.stringify(run)).toBe("succeeded");
+    expect(run.effectiveConfig?.workspaceSecurity?.trusted).toBe(true);
+
+    // Drift fails closed, and the same endpoint is the recovery.
+    const changed = { toolPolicyHooks: [{ kind: "deny", code: "e2e_api_other", reason: "e2e", when: { toolName: "bash", commandContains: "curl" } }] };
+    writeWorkspaceConfig(workspace, changed);
+    run = await submitAndSettle(request, origin, session.id, "ping drifted");
+    expect(run.status, JSON.stringify(run)).toBe("failed");
+    expect(run.errorCode).toBe("workspace_config_changed");
+    const reapproved = await approve();
+    expect(reapproved.approvedConfigDigest).toBe(canonicalDigest(changed));
+    run = await submitAndSettle(request, origin, session.id, "ping re-approved");
+    expect(run.status, JSON.stringify(run)).toBe("succeeded");
+
+    // A legacy record (no pinned digest) approves no config; the endpoint
+    // re-pins it through the same action, so an upgraded workspace recovers.
+    const others = readTrustRecords().filter((record) => record.workspaceId !== ws.id);
+    writeTrustRecords([...others, { workspaceId: ws.id, canonicalRoot: ws.hostPath, trustedAt: new Date().toISOString() }]);
+    run = await submitAndSettle(request, origin, session.id, "ping legacy");
+    expect(run.status, JSON.stringify(run)).toBe("failed");
+    expect(run.errorCode).toBe("workspace_config_changed");
+    const repinned = await approve();
+    expect(repinned.approvedConfigDigest).toBe(canonicalDigest(changed));
+    run = await submitAndSettle(request, origin, session.id, "ping legacy re-pinned");
+    expect(run.status, JSON.stringify(run)).toBe("succeeded");
+  } finally {
+    await provider.close();
+    writeTrustRecords(originalTrust);
+    if (projectID !== null) await ignoreFailure(() => workerApi(request, origin, "delete", `/v1/projects/${projectID}`));
+    if (modelID !== null) await ignoreFailure(() => workerApi(request, origin, "delete", `/v1/model-profiles/${modelID}`));
+    if (providerID !== null) await ignoreFailure(() => workerApi(request, origin, "delete", `/v1/provider-profiles/${providerID}`));
+    if (workspace !== null) rmSync(workspace, { recursive: true, force: true });
+  }
+});

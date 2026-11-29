@@ -3,6 +3,7 @@ import { apiFetch, apiResponse } from "@/lib/worker-api.client";
 
 export type WorkspaceFileEntry = components["schemas"]["WorkspaceFileEntry"];
 export type ProjectWorkspace = components["schemas"]["ProjectWorkspace"];
+export type WorkspaceTrust = components["schemas"]["WorkspaceTrust"];
 
 export function projectFilesPath(projectId: string, virtualPath: string): string {
   const params = new URLSearchParams({ path: virtualPath });
@@ -74,5 +75,16 @@ export async function deleteProjectEntry(
   if (options.recursive) params.set("recursive", "true");
   await apiFetch<void>(`/v1/projects/${encodeURIComponent(projectId)}/files?${params.toString()}`, {
     method: "DELETE",
+  });
+}
+
+/**
+ * Re-approve the workspace config, pinning its current content. This is the
+ * recovery action the run-time config-drift guard points at: the answer echoes
+ * the pinned digest so the operator can verify what was approved.
+ */
+export async function trustProjectWorkspace(projectId: string): Promise<WorkspaceTrust> {
+  return apiFetch<WorkspaceTrust>(`/v1/projects/${encodeURIComponent(projectId)}/workspace/trust`, {
+    method: "POST",
   });
 }
