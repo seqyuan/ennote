@@ -10,7 +10,11 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   workers: process.env.CI ? 1 : 4,
-  reporter: "html",
+  // The JSON report feeds scripts/report-e2e-flakes.mjs: retries stay, but a
+  // spec that only passed on its third attempt is named instead of hidden.
+  reporter: process.env.CI
+    ? [["html"], ["json", { outputFile: "test-results/results.json" }]]
+    : "html",
   use: {
     baseURL: process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:45131",
     trace: "on-first-retry",
