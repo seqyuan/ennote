@@ -27,6 +27,12 @@ RunMCPServerSnapshot（本次 Run 的能力集）     ← 之后改 binding 不�
 | `project_file` | Project 目录内 | 跟着仓库走，`ProjectScope` 限定到该 Project |
 | `bundled` | 随 Ennote 发布 | 内置目录里挑选，无需自己写连接配置 |
 
+!!! note "项目文件在应用内编辑器中只读"
+    `project_file` 候选清单位于 Project 内的 `.ennote/mcp.json`。整个 `.ennote` 目录既禁止 agent 写入，
+    也禁止应用内文件编辑器写入，所以请在带外（你自己的编辑器/shell）放置或修改该文件，再到
+    设置 → MCP 刷新发现。这并不影响授权：发现候选只是解析文件（绝不执行），真正的开关是第 2 步里
+    显式的**绑定**——它会在 `~/.ennote` 下物化一个不可变版本，与文件如何编写无关。
+
 每种服务器有**不可变的版本**（`ProfileVersion`），记录传输方式与连接参数：
 
 | 传输 | 需要的字段 |

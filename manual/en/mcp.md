@@ -29,6 +29,14 @@ Settings → MCP → New, with three sources:
 | `project_file` | inside the Project directory | travels with the repository; `ProjectScope` pins it to that Project |
 | `bundled` | shipped with Ennote | pick from the built-in catalog, no connection config to write |
 
+!!! note "The project file is read-only in the in-app editor"
+    A `project_file` candidate list lives at `.ennote/mcp.json` inside the Project. The whole
+    `.ennote` directory is protected from agent writes **and** from the in-app file editor, so you
+    place or edit that file out-of-band (your own editor/shell), then refresh discovery in
+    Settings → MCP. This does not gate authorization: discovering a candidate only parses the file
+    (it never executes it), and the actual switch is the explicit **binding** in Step 2, which
+    materializes an immutable version under `~/.ennote` — independent of how the file was authored.
+
 Each server has **immutable versions** (`ProfileVersion`) recording the transport and its settings:
 
 | Transport | Fields |
