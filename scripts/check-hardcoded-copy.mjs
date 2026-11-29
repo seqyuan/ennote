@@ -137,6 +137,11 @@ function countFile(path) {
         // Single-word literals in .ts are usually state values or identifiers;
         // prose (a space or a sentence ending) is what a reader sees.
         if (!/\s/.test(copy) && !/[.!?…]$/.test(copy)) continue;
+        // A literal compared against (`=== "Not found"`, `case "Ready"`) is
+        // logic, not copy: wrapping it in t() would silently compare against the
+        // translated value. Leave comparison operands alone.
+        const before = line.slice(0, match.index);
+        if (/(?:===|!==|==|!=)\s*$/.test(before) || /\bcase\s+$/.test(before)) continue;
         if (looksLikeCopy(match[1])) record(index + 1, "literal", match[1]);
       }
     }

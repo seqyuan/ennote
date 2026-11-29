@@ -325,3 +325,43 @@ describe("error-code inventory", () => {
     expect(result.stderr).toContain("out of date");
   });
 });
+
+describe("hardcoded copy guard", () => {
+  function copyFixture(libSource: string): string {
+    const repository = temporaryDirectory("ennote-copy-");
+    for (const dir of ["components", "app", "hooks", "lib"]) {
+      mkdirSync(join(repository, dir), { recursive: true });
+    }
+    mkdirSync(join(repository, "scripts"), { recursive: true });
+    writeFileSync(join(repository, "scripts", "hardcoded-copy-allowlist.json"), "{}\n");
+    writeFileSync(join(repository, "lib", "sample.ts"), libSource);
+    return repository;
+  }
+
+  it("passes on this tree", () => {
+    const result = runGuard("check-hardcoded-copy.mjs", []);
+    expect(result.status).toBe(0);
+  });
+
+  it("leaves comparison operands alone so t() cannot rewrite logic", () => {
+    const repository = copyFixture(
+      'export function classify(err: string): string {\n' +
+      '  if (err === "Not found") return "missing";\n' +
+      '  switch (err) {\n' +
+      '    case "Ready to go":\n' +
+      '      return "ready";\n' +
+      '  }\n' +
+      '  return "other";\n' +
+      '}\n',
+    );
+    const result = runGuard("check-hardcoded-copy.mjs", [], repository);
+    expect(result.status).toBe(0);
+  });
+
+  it("still flags a prose literal thrown at the reader", () => {
+    const repository = copyFixture('export function fail(): never {\n  throw new Error("Something went wrong.");\n}\n');
+    const result = runGuard("check-hardcoded-copy.mjs", [], repository);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("Something went wrong.");
+  });
+});
