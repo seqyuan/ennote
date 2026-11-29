@@ -7,7 +7,7 @@
  * the `lib/` line budget (scripts/check-file-sizes.mjs).
  */
 export const activityZhCN: Record<string, string> = {
-  "activity.delegatedHeroes": "被委派的 Hero",
+  "activity.delegatedHeroes": "被委派的英雄",
   "activity.activeCount": "{count} 个进行中",
   "activity.settled": "已结束",
   "activity.loading": "正在加载委派活动…",
