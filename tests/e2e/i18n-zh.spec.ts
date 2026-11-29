@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { tryFulfillHarnessRoutes } from "./harness";
+import { selectProject, tryFulfillHarnessRoutes } from "./harness";
 
 /**
  * The Chinese UI renders from the dictionary — everywhere.
@@ -134,4 +134,78 @@ test("the workspace chrome has no English left in the Chinese UI", async ({ page
 
   const shell = await page.locator("body").innerText();
   expect(englishLeft(shell)).toEqual([]);
+});
+
+test("the Heroes and Graphs pages have no English left in the Chinese UI", async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem("ennote-locale", "zh-CN"));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route("**/api/worker/v1/**", async (route: Route) => {
+    const path = new URL(route.request().url()).pathname.replace("/api/worker", "");
+    if (await tryFulfillHarnessRoutes(route)) return;
+    // Both pages are read in their empty state: that is where the copy lives
+    // (welcome card, catalog placeholder, detail placeholder).
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: [] }) });
+  });
+
+  const leftovers: string[] = [];
+  for (const [route, heading] of [["/heroes", "英雄"], ["/graphs", "图谱"]] as const) {
+    await page.goto(route);
+    await expect(page.getByRole("heading", { level: 1, name: heading, exact: true })).toBeVisible();
+    await page.waitForTimeout(400);
+    const words = englishLeft(await page.locator("body").innerText());
+    if (words.length > 0) leftovers.push(`${route}: ${words.join(", ")}`);
+  }
+
+  expect(leftovers).toEqual([]);
+});
+
+test("a restored chat turn has no English left in the Chinese UI", async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem("ennote-locale", "zh-CN"));
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  // The mock shape is session-history.spec.ts's, which is known to render a
+  // transcript: a spec that guesses these shapes crashes the shell instead of
+  // reading it.
+  const now = "2026-07-28T00:00:00Z";
+  const project = { id: "zh-project", name: "中文项目", description: "", status: "active", createdAt: now, updatedAt: now };
+  const session = {
+    id: "zh-session", projectId: project.id, title: "中文会话", status: "active", mode: "hosted",
+    activeLeafMessageId: "m2", createdAt: now, updatedAt: now,
+  };
+  const message = (id: string, parent: string | undefined, role: "user" | "assistant", text: string) => ({
+    id, sessionId: session.id, parentMessageId: parent, role, status: "complete",
+    speakerKind: role === "user" ? "user" : "host",
+    speakerSnapshot: role === "user" ? { kind: "user", displayName: "你" } : { kind: "host", displayName: "Host" },
+    addresseeKind: role === "user" ? "host" : undefined,
+    visibility: "public",
+    parts: [{ type: "text", text }],
+    createdAt: now,
+  });
+
+  await page.route("**/api/worker/v1/**", async (route: Route) => {
+    const path = new URL(route.request().url()).pathname.replace("/api/worker", "");
+    if (await tryFulfillHarnessRoutes(route)) return;
+    const data: Record<string, unknown> = {
+      "/v1/projects": [project],
+      [`/v1/projects/${project.id}/sessions`]: [session],
+      [`/v1/sessions/${session.id}`]: session,
+      [`/v1/sessions/${session.id}/active-run`]: null,
+      [`/v1/sessions/${session.id}/compactions`]: [],
+      [`/v1/sessions/${session.id}/messages`]: {
+        messages: [message("m1", undefined, "user", "你好"), message("m2", "m1", "assistant", "这是回答。")],
+        hasMore: false, activeLeafMessageId: "m2",
+      },
+    };
+    if (path in data) {
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: data[path] }) });
+    }
+    return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: { message: path } }) });
+  });
+
+  await page.goto("/");
+  await selectProject(page, project.name);
+  await page.getByText(session.title, { exact: true }).click();
+  await expect(page.getByText("这是回答。", { exact: true })).toBeVisible();
+
+  expect(englishLeft(await page.locator("body").innerText())).toEqual([]);
 });
