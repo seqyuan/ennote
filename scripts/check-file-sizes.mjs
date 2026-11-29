@@ -51,7 +51,7 @@ export const RECORDED_CEILINGS = {
   "components/Composer.tsx": 550,
   "ennoworker/cmd/ennoworker/main.go": 1935, // Execute phases moved to execute_phases.go
   "ennoworker/cmd/ennogate/main.go": 1050,
-  "ennoworker/internal/store/delegation.go": 2228, // budget accounting moved to delegation_budget.go
+  "ennoworker/internal/store/delegation.go": 1718, // budget + settlement moved to their own files
   "ennoworker/internal/store/runs.go": 1517, // the run telemetry aggregation moved to run_telemetry.go
   "ennoworker/internal/store/approvals.go": 750,
   "ennoworker/internal/store/run_config_files.go": 594, // Hero resolution moved to run_config_hero.go
