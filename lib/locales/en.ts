@@ -79,6 +79,7 @@ export const en: Record<string, string> = {
   "composer.picker": "Insert",
   "composer.insert": "Insert a hero, graph, skill, or file",
   "picker.selected": "selected",
+  "picker.list": "Options",
   "picker.filter": "Filter…",
   "picker.expand": "Expand group",
   "picker.collapse": "Collapse group",
