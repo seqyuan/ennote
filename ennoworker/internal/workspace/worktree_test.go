@@ -1,0 +1,139 @@
+package workspace
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func gitIdentity() []string {
+	return []string{"-c", "user.name=spike", "-c", "user.email=spike@local", "-c", "commit.gpgsign=false"}
+}
+
+func initCanonical(t *testing.T) string {
+	t.Helper()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	root := t.TempDir()
+	run := func(args ...string) {
+		t.Helper()
+		full := append([]string{"-C", root}, args...)
+		out, err := exec.Command("git", full...).CombinedOutput()
+		require.NoError(t, err, string(out))
+	}
+	run("init", "-q", "-b", "main")
+	require.NoError(t, os.WriteFile(filepath.Join(root, "base.txt"), []byte("base\n"), 0o644))
+	run("add", "base.txt")
+	run(append(gitIdentity(), "commit", "-qm", "base")...)
+	return root
+}
+
+func commitInWorktree(t *testing.T, wt, name, content string) {
+	t.Helper()
+	require.NoError(t, os.WriteFile(filepath.Join(wt, name), []byte(content), 0o644))
+	run := func(args ...string) {
+		full := append([]string{"-C", wt}, args...)
+		out, err := exec.Command("git", full...).CombinedOutput()
+		require.NoError(t, err, string(out))
+	}
+	run("add", name)
+	run(append(gitIdentity(), "commit", "-qm", "task "+name)...)
+}
+
+func TestAddWorktreeAndCommonDir(t *testing.T) {
+	canonical := initCanonical(t)
+	base, err := HeadCommit(canonical)
+	require.NoError(t, err)
+	wt := filepath.Join(t.TempDir(), "wtarea", "flow-task")
+	branch := "ennote/flow/task/x"
+	require.NoError(t, AddWorktree(canonical, wt, branch, base))
+
+	assert.True(t, IsGitRepo(wt))
+	common, err := CommonGitDir(wt)
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Join(canonical, ".git"), common)
+
+	infos, err := ListWorktrees(canonical)
+	require.NoError(t, err)
+	found := false
+	for _, info := range infos {
+		if info.Branch == branch {
+			found = true
+		}
+	}
+	assert.True(t, found, "new worktree branch must be listed")
+}
+
+func TestMergeBackIdempotent(t *testing.T) {
+	canonical := initCanonical(t)
+	base, err := HeadCommit(canonical)
+	require.NoError(t, err)
+	wt := filepath.Join(t.TempDir(), "wt")
+	branch := "ennote/flow/task/x"
+	require.NoError(t, AddWorktree(canonical, wt, branch, base))
+	commitInWorktree(t, wt, "a.txt", "A wrote\n")
+
+	require.NoError(t, MergeBack(canonical, branch))
+	data, err := os.ReadFile(filepath.Join(canonical, "a.txt"))
+	require.NoError(t, err)
+	assert.Equal(t, "A wrote\n", string(data))
+
+	// Second merge is a no-op ("Already up to date."), not an error.
+	require.NoError(t, MergeBack(canonical, branch))
+}
+
+func TestMergeBackConflictReturnsError(t *testing.T) {
+	canonical := initCanonical(t)
+	base, err := HeadCommit(canonical)
+	require.NoError(t, err)
+	wtA := filepath.Join(t.TempDir(), "wtA")
+	wtB := filepath.Join(t.TempDir(), "wtB")
+	require.NoError(t, AddWorktree(canonical, wtA, "ennote/flow/a/x", base))
+	require.NoError(t, AddWorktree(canonical, wtB, "ennote/flow/b/x", base))
+	commitInWorktree(t, wtA, "base.txt", "A line\n")
+	commitInWorktree(t, wtB, "base.txt", "B line\n")
+
+	require.NoError(t, MergeBack(canonical, "ennote/flow/a/x"))
+	err = MergeBack(canonical, "ennote/flow/b/x")
+	require.Error(t, err, "overlapping edit must surface a merge conflict")
+}
+
+func TestRemoveWorktreeDeleteBranchAndPrune(t *testing.T) {
+	canonical := initCanonical(t)
+	base, err := HeadCommit(canonical)
+	require.NoError(t, err)
+	wt := filepath.Join(t.TempDir(), "wt")
+	branch := "ennote/flow/task/x"
+	require.NoError(t, AddWorktree(canonical, wt, branch, base))
+
+	require.NoError(t, RemoveWorktree(canonical, wt))
+	require.NoError(t, DeleteBranch(canonical, branch))
+	infos, err := ListWorktrees(canonical)
+	require.NoError(t, err)
+	for _, info := range infos {
+		assert.NotEqual(t, branch, info.Branch)
+	}
+
+	// Crash simulation: directory gone without remove -> prune reconciles.
+	wt2 := filepath.Join(t.TempDir(), "wt2")
+	require.NoError(t, AddWorktree(canonical, wt2, "ennote/flow/crash/x", base))
+	require.NoError(t, os.RemoveAll(wt2))
+	require.NoError(t, PruneWorktrees(canonical))
+	infos, err = ListWorktrees(canonical)
+	require.NoError(t, err)
+	for _, info := range infos {
+		assert.NotEqual(t, "ennote/flow/crash/x", info.Branch)
+	}
+}
+
+func TestValidateBranchRejectsFlagLike(t *testing.T) {
+	canonical := initCanonical(t)
+	require.Error(t, AddWorktree(canonical, filepath.Join(t.TempDir(), "wt"), "--upload-pack=evil", "HEAD"))
+	require.Error(t, MergeBack(canonical, "-x"))
+	require.Error(t, DeleteBranch(canonical, ""))
+}
