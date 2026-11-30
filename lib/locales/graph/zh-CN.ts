@@ -70,4 +70,9 @@ export const graphZhCN: Record<string, string> = {
   "graph.task.removeNotice.dependents": "移除“{task}”会同时将其从 {dependents} 的依赖中删除，已发布版本不受影响。",
   "graph.task.removeNotice.more": " 等 {count} 个",
   "graph.task.removeNotice.listSeparator": "、",
+  "graph.inspector.attempts": "尝试次数",
+  "graph.inspector.childRun": "子 Run",
+  "graph.inspector.checks": "验收检查",
+  "graph.inspector.output": "输出",
+  "graph.inspector.noCheckpoint": "暂无 checkpoint。",
 };

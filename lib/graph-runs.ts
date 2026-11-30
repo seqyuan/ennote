@@ -3,6 +3,21 @@ import type { components } from "@/lib/worker-api.gen";
 type RunAgentFlow = components["schemas"]["RunAgentFlow"];
 
 /**
+ * Pretty-print a node checkpoint's output for the inspector. outputRef is typed
+ * as an object but a fan_out node carries an array, so this tolerates any JSON
+ * value and never assumes a shape. An absent checkpoint renders as empty, not
+ * "null"/"undefined" — there is nothing to show yet.
+ */
+export function formatNodeOutput(value: unknown): string {
+  if (value === undefined || value === null) return "";
+  try {
+    return JSON.stringify(value, null, 2);
+  } catch {
+    return String(value);
+  }
+}
+
+/**
  * Which run the Graphs channel should expand after a refresh.
  *
  * This is a pure decision rather than an inline `setExpanded` updater because it has

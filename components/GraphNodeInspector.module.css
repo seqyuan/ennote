@@ -1,0 +1,91 @@
+.inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 0 8px 14px;
+  font-size: var(--text-xs);
+}
+.goal {
+  margin: 0;
+  color: var(--text-dim);
+  line-height: 1.4;
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+}
+.fact {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+.fact dt {
+  color: var(--text-dim);
+}
+.fact dd {
+  margin: 0;
+  color: var(--text);
+}
+.mono {
+  font-family: var(--font-mono);
+}
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sectionTitle {
+  color: var(--text-dim);
+  font-weight: 600;
+}
+.checks {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+.checkName {
+  color: var(--text);
+  font-family: var(--font-mono);
+}
+.checkVerdict {
+  color: var(--text-dim);
+}
+.check[data-check-verdict="holds"] .checkVerdict { color: var(--success); }
+.check[data-check-verdict="does_not_hold"] .checkVerdict { color: var(--danger); }
+.check[data-check-verdict="unverified"] .checkVerdict { color: var(--warning); }
+.checkCode {
+  color: var(--danger);
+  font-family: var(--font-mono);
+}
+.checkDetail {
+  flex-basis: 100%;
+  color: var(--text-dim);
+  line-height: 1.4;
+}
+.output {
+  margin: 0;
+  padding: 6px 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-selected);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  white-space: pre;
+}
+.empty {
+  color: var(--text-dim);
+}

@@ -134,13 +134,27 @@
   font-size: var(--text-xs);
 }
 .nodeList { margin: 0; padding: 0; list-style: none; }
+.nodeItem { display: flex; flex-direction: column; }
 .nodeRow {
   display: flex;
   align-items: center;
   gap: 7px;
+  width: 100%;
   padding: 3px 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
   font-size: var(--text-xs);
+  text-align: left;
+  cursor: pointer;
 }
+.nodeRow[data-expanded="true"] { background: var(--bg-selected); }
+.nodeChevron {
+  flex-shrink: 0;
+  color: var(--text-dim);
+  transition: transform 0.15s;
+}
+.nodeChevron[data-expanded="true"] { transform: rotate(90deg); }
 .nodeDot {
   flex-shrink: 0;
   width: 7px;

@@ -6,6 +6,7 @@ import type { Translator } from "@/lib/messages";
 import { nextExpandedRun } from "@/lib/graph-runs";
 import { apiFetch } from "@/lib/worker-api.client";
 import { ChevronRight, Workflow } from "lucide-react";
+import { GraphNodeInspector } from "@/components/GraphNodeInspector";
 import styles from "./GraphActivityPanel.module.css";
 import type { components } from "@/lib/worker-api.gen";
 
@@ -198,6 +199,7 @@ function RunCard({ run, nodes, expanded, onToggle, nodesLoading, t }: {
   t: Translator;
 }) {
   const state = run.state;
+  const [expandedNode, setExpandedNode] = useState<string | null>(null);
   const nodeCount = nodes.length;
   const done = nodes.filter((node) => node.terminalState === "completed").length;
   const flowLabel = catalogLabel(t, "graph.flow", state);
@@ -250,33 +252,45 @@ function RunCard({ run, nodes, expanded, onToggle, nodesLoading, t }: {
             <ul className={styles.nodeList}>
               {nodes.map((node) => {
                 const verdict = node.acceptanceVerdict;
+                const handle = node.handle ?? String(node.taskIndex ?? "");
+                const nodeExpanded = expandedNode === handle;
                 return (
-                  <li key={node.taskIndex ?? node.handle} className={styles.nodeRow}>
-                    <span className={styles.nodeDot} data-node-state={node.terminalState} />
-                    <span className={styles.nodeName}>
-                      {node.handle}
-                    </span>
-                    {verdict && (
-                      <span
-                        className={styles.verdict}
-                        data-acceptance-verdict={verdict.result}
-                        data-testid="graph-acceptance-badge"
-                        title={verdictTitle(t, verdict)}
-                      >
-                        {t(`graph.acceptance.${verdict.result}`)}
+                  <li key={node.taskIndex ?? node.handle} className={styles.nodeItem}>
+                    <button
+                      type="button"
+                      className={styles.nodeRow}
+                      data-expanded={nodeExpanded || undefined}
+                      aria-expanded={nodeExpanded}
+                      onClick={() => setExpandedNode((current) => (current === handle ? null : handle))}
+                    >
+                      <span className={styles.nodeDot} data-node-state={node.terminalState} />
+                      <span className={styles.nodeName}>
+                        {node.handle}
                       </span>
-                    )}
-                    {verdict?.result === "does_not_hold" && node.errorCode && (
-                      // The child Run finished; what failed is the clause on its
-                      // artifacts. Without the code, a failed row reads as "the
-                      // work failed" rather than "the work ran and missed".
-                      <span className={styles.nodeErrorCode} title={t("graph.acceptance.errorCodeHint")}>
-                        {node.errorCode}
+                      {verdict && (
+                        <span
+                          className={styles.verdict}
+                          data-acceptance-verdict={verdict.result}
+                          data-testid="graph-acceptance-badge"
+                          title={verdictTitle(t, verdict)}
+                        >
+                          {t(`graph.acceptance.${verdict.result}`)}
+                        </span>
+                      )}
+                      {verdict?.result === "does_not_hold" && node.errorCode && (
+                        // The child Run finished; what failed is the clause on its
+                        // artifacts. Without the code, a failed row reads as "the
+                        // work failed" rather than "the work ran and missed".
+                        <span className={styles.nodeErrorCode} title={t("graph.acceptance.errorCodeHint")}>
+                          {node.errorCode}
+                        </span>
+                      )}
+                      <span className={styles.nodeState}>
+                        {catalogLabel(t, "graph.node", node.terminalState)}
                       </span>
-                    )}
-                    <span className={styles.nodeState}>
-                      {catalogLabel(t, "graph.node", node.terminalState)}
-                    </span>
+                      <ChevronRight size={10} className={styles.nodeChevron} data-expanded={nodeExpanded || undefined} aria-hidden="true" />
+                    </button>
+                    {nodeExpanded && <GraphNodeInspector node={node} />}
                   </li>
                 );
               })}

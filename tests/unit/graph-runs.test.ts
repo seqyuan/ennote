@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextExpandedRun } from "@/lib/graph-runs";
+import { formatNodeOutput, nextExpandedRun } from "@/lib/graph-runs";
 import type { components } from "@/lib/worker-api.gen";
 
 type RunAgentFlow = components["schemas"]["RunAgentFlow"];
@@ -44,5 +44,26 @@ describe("nextExpandedRun", () => {
 
   it("clears the expansion when the list empties", () => {
     expect(nextExpandedRun("run-new", [], null)).toBeNull();
+  });
+});
+
+describe("formatNodeOutput", () => {
+  it("renders an absent checkpoint as empty, not null/undefined", () => {
+    expect(formatNodeOutput(undefined)).toBe("");
+    expect(formatNodeOutput(null)).toBe("");
+  });
+
+  it("pretty-prints an object checkpoint", () => {
+    expect(formatNodeOutput({ a: 1 })).toBe('{\n  "a": 1\n}');
+  });
+
+  it("tolerates a fan_out array even though outputRef is typed as an object", () => {
+    expect(formatNodeOutput([1, 2])).toBe("[\n  1,\n  2\n]");
+  });
+
+  it("falls back to String for a value JSON cannot serialize", () => {
+    const circular: Record<string, unknown> = {};
+    circular.self = circular;
+    expect(formatNodeOutput(circular)).toBe("[object Object]");
   });
 });

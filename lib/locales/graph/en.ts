@@ -70,4 +70,9 @@ export const graphEn: Record<string, string> = {
   "graph.task.removeNotice.dependents": "Removing “{task}” also removes it from the dependencies of {dependents}. Published versions are unaffected.",
   "graph.task.removeNotice.more": " and {count} more",
   "graph.task.removeNotice.listSeparator": ", ",
+  "graph.inspector.attempts": "Attempts",
+  "graph.inspector.childRun": "Child Run",
+  "graph.inspector.checks": "Acceptance checks",
+  "graph.inspector.output": "Output",
+  "graph.inspector.noCheckpoint": "No checkpoint yet.",
 };
