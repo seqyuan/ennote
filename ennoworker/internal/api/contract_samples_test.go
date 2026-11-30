@@ -3,9 +3,11 @@ package api
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -22,6 +24,8 @@ import (
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
 	"github.com/seqyuan/ennote/ennoworker/internal/fileconfig"
 	"github.com/seqyuan/ennote/ennoworker/internal/globalsource"
+	"github.com/seqyuan/ennote/ennoworker/internal/heroesource"
+	"github.com/seqyuan/ennote/ennoworker/internal/packinstall"
 	"github.com/seqyuan/ennote/ennoworker/internal/projectstore"
 	"github.com/seqyuan/ennote/ennoworker/internal/prompts"
 	"github.com/seqyuan/ennote/ennoworker/internal/skillsmgmt"
@@ -76,9 +80,12 @@ type contractSampleRequest struct {
 	values map[string]string
 	query  map[string]string
 	body   any
-	header map[string]string
-	auth   bool
-	status int
+	// rawBody carries a non-JSON request body (multipart upload); the caller
+	// supplies the Content-Type through header.
+	rawBody []byte
+	header  map[string]string
+	auth    bool
+	status  int
 }
 
 type contractSamples struct {
@@ -118,11 +125,14 @@ func (s *contractSamples) record(request contractSampleRequest) *httptest.Respon
 	}
 
 	var reader *bytes.Reader
-	if request.body != nil {
+	switch {
+	case request.rawBody != nil:
+		reader = bytes.NewReader(request.rawBody)
+	case request.body != nil:
 		encoded, err := json.Marshal(request.body)
 		require.NoError(s.t, err)
 		reader = bytes.NewReader(encoded)
-	} else {
+	default:
 		reader = bytes.NewReader(nil)
 	}
 	httpRequest := httptest.NewRequest(request.method, path, reader)
@@ -1899,6 +1909,99 @@ func TestContractSamples(t *testing.T) {
 	samples.record(contractSampleRequest{
 		method: http.MethodDelete, route: "/v1/projects/{projectID}", auth: true,
 		values: disposableRoute, status: http.StatusOK,
+	})
+
+	// MCP discovery: a project-file candidate declared in .ennote/mcp.json plus
+	// the managed profile bound above. Parsing never starts a process or dials
+	// a server, and the bundled registry is empty in P1.
+	require.NoError(t, os.WriteFile(filepath.Join(hostPath, ".ennote", "mcp.json"),
+		[]byte(`{"mcpServers":{"contract-file-mcp":{"type":"stdio","command":"/usr/bin/contract-file-mcp","args":["--serve"]}}}`), 0o644))
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/projects/{projectID}/mcp/candidates", auth: true,
+		values: projectRoute, status: http.StatusOK,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/projects/{projectID}/mcp/discovery/refresh", auth: true,
+		values: projectRoute, status: http.StatusOK,
+	})
+
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/skills", auth: true,
+		body: map[string]any{
+			"id": "contract-created-skill", "name": "Contract Created",
+			"description": "fixture skill", "prompt": "Do the contract thing.",
+			"allowedTools": []string{},
+		},
+		status: http.StatusCreated,
+	})
+
+	// Agent Packs: inspect is path-only; the install sample is a dry run, so no
+	// store is written and the installed list stays empty.
+	server.Packs = &packinstall.Service{
+		HomeDir: t.TempDir(), Sources: server.GlobalSources, Models: server.Models,
+		SkillsRoot: skillRoot, Sessions: server.SessionStores,
+		Policies: server.Compactions.Policies, Projects: server.Projects.Files,
+		Now: func() time.Time { return time.Date(2026, 10, 27, 12, 0, 0, 0, time.UTC) },
+	}
+	packDir := hostWorkspace(t, server, "contract-pack")
+	require.NoError(t, os.WriteFile(filepath.Join(packDir, "pack.yaml"), []byte(
+		"schema_version: 1\nid: contract/pack\nname: Contract Pack\nversion: 1.0.0\n"+
+			"heroes:\n  - handle: contract-hero\n    path: heroes/contract-hero/hero.md\n    scope: global\n"), 0o644))
+	heroEncoded, err := heroesource.Encode(&heroesource.Document{
+		SchemaVersion: 1, Handle: "contract-hero", Name: "Contract Hero", Description: "fixture hero",
+		Positioning: "Independent", Icon: "bot", Color: "neutral",
+		Model: heroesource.ModelBinding{Ref: modelProfile.ID, ThinkingEffort: domain.ThinkingDefault, Fallbacks: []string{}},
+		Skills: []heroesource.SkillBinding{},
+		Authority: heroesource.AuthorityReadOnly, PermissionCeiling: domain.PermissionDiscuss,
+		AllowedTools: []string{"read", "grep"},
+		Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextTask,
+			AllowedModes: []domain.HeroContextMode{domain.HeroContextTask}, OwnExecutionContinuity: domain.HeroContinuityNone},
+		Delegation: heroesource.DelegationPolicy{Admission: domain.DelegationAutoWithinBudget,
+			AllowedCallerKinds: []string{"host"}, AllowedStrategies: []string{"single"},
+			MaxInvocationsPerParentRun: 4, MaxConcurrentInstances: 1,
+			BudgetCeiling: heroesource.DelegationBudgetCeiling{MaxModelCalls: 4, MaxToolCalls: 8,
+				MaxTotalTokens: 20000, MaxOutputTokens: 4000, MaxCostUSDMicros: 100000, MaxWallTimeMS: 120000}},
+		OutputContract: "text-v1", MaxLoopIterations: 8, Prompt: "Follow the contract hero instructions.",
+	})
+	require.NoError(t, err)
+	require.NoError(t, os.MkdirAll(filepath.Join(packDir, "heroes", "contract-hero"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(packDir, "heroes", "contract-hero", "hero.md"), heroEncoded, 0o644))
+	packSource := map[string]any{"kind": "path", "path": packDir}
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/packs/inspect", auth: true,
+		body:   map[string]any{"source": packSource}, status: http.StatusOK,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/packs/install", auth: true,
+		body:   map[string]any{"source": packSource, "dryRun": true}, status: http.StatusOK,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/packs", auth: true, status: http.StatusOK,
+	})
+
+	// Image attachment upload: the only multipart route, so the sample carries
+	// a raw body. A 1x1 PNG keeps sizeBytes/width/height constant. The upload
+	// handler uses server.Artifacts directly, whose original Session handle was
+	// closed by the 503 fixture above, so rebind it to the inspection Session.
+	uploadPath, err := server.SessionStores.SessionPath(inspectionSessionBody.ID)
+	require.NoError(t, err)
+	server.Artifacts = server.Artifacts.ForScope(inspectionDB, filepath.Join(uploadPath, "artifacts"))
+	pngBytes, err := base64.StdEncoding.DecodeString(
+		"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
+	require.NoError(t, err)
+	var imageBody bytes.Buffer
+	imageWriter := multipart.NewWriter(&imageBody)
+	imagePart, err := imageWriter.CreateFormFile("file", "contract.png")
+	require.NoError(t, err)
+	_, err = imagePart.Write(pngBytes)
+	require.NoError(t, err)
+	require.NoError(t, imageWriter.WriteField("sessionId", inspectionSessionBody.ID))
+	require.NoError(t, imageWriter.Close())
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/projects/{projectID}/attachments/images", auth: true,
+		values: projectRoute, rawBody: imageBody.Bytes(),
+		header: map[string]string{"Content-Type": imageWriter.FormDataContentType()},
+		status: http.StatusCreated,
 	})
 
 	if os.Getenv(contractSampleUpdateEnv) != "1" {

@@ -1,0 +1,40 @@
+{
+  "data": {
+    "actions": [
+      {
+        "action": "create",
+        "kind": "hero",
+        "scope": "global",
+        "storeId": "contract-hero"
+      },
+      {
+        "action": "publish",
+        "kind": "hero_revision",
+        "scope": "global",
+        "storeId": "contract-hero"
+      }
+    ],
+    "blockers": [],
+    "commitPoint": "state_file",
+    "manifestDigest": "sha256:531d7f57eb878b5e51ddf75d76451a7e61d01555bedf88439e21c769c0694f60",
+    "pack": {
+      "id": "contract/pack",
+      "name": "Contract Pack",
+      "version": "1.0.0"
+    },
+    "packDigest": "sha256:7250a722fee9e458c0ebaf8b655f6f6825c7fcd72925764cd3f13c0e676f82df",
+    "planVersion": 1,
+    "warnings": [
+      {
+        "code": "hero_only_pack",
+        "message": "pack ships heroes only; every hero is installed as a Worker-global Hero",
+        "severity": "info"
+      },
+      {
+        "code": "unsigned_pack",
+        "message": "pack is unsigned; S1 inspect reports the manifest only and does not verify signatures",
+        "severity": "warning"
+      }
+    ]
+  }
+}

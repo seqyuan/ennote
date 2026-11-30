@@ -1,0 +1,23 @@
+{
+  "data": [
+    {
+      "configDigest": "0000000000000000000000000000000000000000000000000000000000000014",
+      "displayName": "contract-file-mcp",
+      "executable": "/usr/bin/contract-file-mcp",
+      "slug": "contract-file-mcp",
+      "sourceKind": "project_file",
+      "sourceLocator": "<host-path>/.ennote/mcp.json",
+      "transport": "stdio"
+    },
+    {
+      "alreadyBound": true,
+      "boundVersionId": "contract-mcp-version",
+      "configDigest": "0000000000000000000000000000000000000000000000000000000000000013",
+      "displayName": "Contract MCP Server",
+      "executable": "/usr/bin/contract-mcp",
+      "slug": "contract-mcp",
+      "sourceKind": "managed",
+      "transport": "stdio"
+    }
+  ]
+}

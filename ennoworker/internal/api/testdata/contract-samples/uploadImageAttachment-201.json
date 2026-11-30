@@ -1,0 +1,17 @@
+{
+  "data": {
+    "createdAt": "2026-01-01T00:01:06Z",
+    "height": 1,
+    "id": "00000000-0000-0000-0000-000000000070",
+    "kind": "image",
+    "mimeType": "image/png",
+    "name": "contract.png",
+    "projectId": "00000000-0000-0000-0000-000000000002",
+    "retentionClass": "project",
+    "sessionId": "00000000-0000-0000-0000-000000000059",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000015",
+    "sizeBytes": 70,
+    "sourceKind": "upload",
+    "width": 1
+  }
+}

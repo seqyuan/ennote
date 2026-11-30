@@ -1,0 +1,99 @@
+{
+  "data": {
+    "capabilityEnvelope": {
+      "checkCommands": [],
+      "flowCount": 0,
+      "flowMaxTotalTokens": 0,
+      "heroCount": 1,
+      "heroes": [
+        "contract-hero"
+      ],
+      "modelRequirements": {
+        "capabilities": [],
+        "minContextWindow": 0,
+        "perHero": {}
+      },
+      "requiresMcp": [],
+      "skillCount": 0,
+      "skills": [],
+      "taskCount": 0,
+      "tools": [
+        "grep",
+        "read"
+      ],
+      "writes": []
+    },
+    "container": {
+      "bytes": 1066,
+      "kind": "directory"
+    },
+    "files": [
+      {
+        "bytes": 904,
+        "digest": "sha256:9df3b90f249bc7ce5d72a220564f3cd9431369e7233504495717ec36bbec2cee",
+        "path": "heroes/contract-hero/hero.md"
+      },
+      {
+        "bytes": 162,
+        "digest": "sha256:531d7f57eb878b5e51ddf75d76451a7e61d01555bedf88439e21c769c0694f60",
+        "path": "pack.yaml"
+      }
+    ],
+    "filesTotal": 2,
+    "filesTruncated": false,
+    "flows": [],
+    "heroes": [
+      {
+        "allowedTools": [
+          "grep",
+          "read"
+        ],
+        "authority": "read_only",
+        "handle": "contract-hero",
+        "name": "Contract Hero",
+        "path": "heroes/contract-hero/hero.md",
+        "pathDigest": "sha256:9df3b90f249bc7ce5d72a220564f3cd9431369e7233504495717ec36bbec2cee",
+        "permissionCeiling": "discuss",
+        "scope": "global",
+        "skills": [],
+        "sourceDigest": "sha256:214cac24b35905748cfc0004e0fae3b0b7eb4cfb357a5953215e813d4c5603a6"
+      }
+    ],
+    "inspectVersion": 1,
+    "manifest": "schema_version: 1\nid: contract/pack\nname: Contract Pack\nversion: 1.0.0\nheroes:\n  - handle: contract-hero\n    path: heroes/contract-hero/hero.md\n    scope: global\n",
+    "manifestDigest": "sha256:531d7f57eb878b5e51ddf75d76451a7e61d01555bedf88439e21c769c0694f60",
+    "mcp": [],
+    "pack": {
+      "id": "contract/pack",
+      "name": "Contract Pack",
+      "version": "1.0.0"
+    },
+    "packDigest": "sha256:7250a722fee9e458c0ebaf8b655f6f6825c7fcd72925764cd3f13c0e676f82df",
+    "requires": [],
+    "schemaVersion": 1,
+    "signature": {
+      "algorithm": null,
+      "path": null,
+      "present": false,
+      "verified": false
+    },
+    "signed": false,
+    "skills": [],
+    "source": {
+      "kind": "path",
+      "path": "<temp-path>"
+    },
+    "warnings": [
+      {
+        "code": "hero_only_pack",
+        "message": "pack ships heroes only; every hero is installed as a Worker-global Hero",
+        "severity": "info"
+      },
+      {
+        "code": "unsigned_pack",
+        "message": "pack is unsigned; S1 inspect reports the manifest only and does not verify signatures",
+        "severity": "warning"
+      }
+    ]
+  }
+}

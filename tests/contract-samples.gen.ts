@@ -514,6 +514,16 @@ export const createSessionBranch201: WorkerOperationResponse<"createSessionBranc
   }
 };
 
+/** createSkill answering 201. */
+export const createSkill201: WorkerOperationResponse<"createSkill", 201> = {
+  "data": {
+    "allowedTools": [],
+    "description": "fixture skill",
+    "id": "contract-created-skill",
+    "path": "<temp-path>"
+  }
+};
+
 /** createSkillRoot answering 201. */
 export const createSkillRoot201: WorkerOperationResponse<"createSkillRoot", 201> = {
   "data": {
@@ -1478,6 +1488,149 @@ export const inspectDelegation200: WorkerOperationResponse<"inspectDelegation", 
   }
 };
 
+/** inspectPack answering 200. */
+export const inspectPack200: WorkerOperationResponse<"inspectPack", 200> = {
+  "data": {
+    "capabilityEnvelope": {
+      "checkCommands": [],
+      "flowCount": 0,
+      "flowMaxTotalTokens": 0,
+      "heroCount": 1,
+      "heroes": [
+        "contract-hero"
+      ],
+      "modelRequirements": {
+        "capabilities": [],
+        "minContextWindow": 0,
+        "perHero": {}
+      },
+      "requiresMcp": [],
+      "skillCount": 0,
+      "skills": [],
+      "taskCount": 0,
+      "tools": [
+        "grep",
+        "read"
+      ],
+      "writes": []
+    },
+    "container": {
+      "bytes": 1066,
+      "kind": "directory"
+    },
+    "files": [
+      {
+        "bytes": 904,
+        "digest": "sha256:9df3b90f249bc7ce5d72a220564f3cd9431369e7233504495717ec36bbec2cee",
+        "path": "heroes/contract-hero/hero.md"
+      },
+      {
+        "bytes": 162,
+        "digest": "sha256:531d7f57eb878b5e51ddf75d76451a7e61d01555bedf88439e21c769c0694f60",
+        "path": "pack.yaml"
+      }
+    ],
+    "filesTotal": 2,
+    "filesTruncated": false,
+    "flows": [],
+    "heroes": [
+      {
+        "allowedTools": [
+          "grep",
+          "read"
+        ],
+        "authority": "read_only",
+        "handle": "contract-hero",
+        "name": "Contract Hero",
+        "path": "heroes/contract-hero/hero.md",
+        "pathDigest": "sha256:9df3b90f249bc7ce5d72a220564f3cd9431369e7233504495717ec36bbec2cee",
+        "permissionCeiling": "discuss",
+        "scope": "global",
+        "skills": [],
+        "sourceDigest": "sha256:214cac24b35905748cfc0004e0fae3b0b7eb4cfb357a5953215e813d4c5603a6"
+      }
+    ],
+    "inspectVersion": 1,
+    "manifest": "schema_version: 1\nid: contract/pack\nname: Contract Pack\nversion: 1.0.0\nheroes:\n  - handle: contract-hero\n    path: heroes/contract-hero/hero.md\n    scope: global\n",
+    "manifestDigest": "sha256:531d7f57eb878b5e51ddf75d76451a7e61d01555bedf88439e21c769c0694f60",
+    "mcp": [],
+    "pack": {
+      "id": "contract/pack",
+      "name": "Contract Pack",
+      "version": "1.0.0"
+    },
+    "packDigest": "sha256:7250a722fee9e458c0ebaf8b655f6f6825c7fcd72925764cd3f13c0e676f82df",
+    "requires": [],
+    "schemaVersion": 1,
+    "signature": {
+      "algorithm": null,
+      "path": null,
+      "present": false,
+      "verified": false
+    },
+    "signed": false,
+    "skills": [],
+    "source": {
+      "kind": "path",
+      "path": "<temp-path>"
+    },
+    "warnings": [
+      {
+        "code": "hero_only_pack",
+        "message": "pack ships heroes only; every hero is installed as a Worker-global Hero",
+        "severity": "info"
+      },
+      {
+        "code": "unsigned_pack",
+        "message": "pack is unsigned; S1 inspect reports the manifest only and does not verify signatures",
+        "severity": "warning"
+      }
+    ]
+  }
+};
+
+/** installPack answering 200. */
+export const installPack200: WorkerOperationResponse<"installPack", 200> = {
+  "data": {
+    "actions": [
+      {
+        "action": "create",
+        "kind": "hero",
+        "scope": "global",
+        "storeId": "contract-hero"
+      },
+      {
+        "action": "publish",
+        "kind": "hero_revision",
+        "scope": "global",
+        "storeId": "contract-hero"
+      }
+    ],
+    "blockers": [],
+    "commitPoint": "state_file",
+    "manifestDigest": "sha256:531d7f57eb878b5e51ddf75d76451a7e61d01555bedf88439e21c769c0694f60",
+    "pack": {
+      "id": "contract/pack",
+      "name": "Contract Pack",
+      "version": "1.0.0"
+    },
+    "packDigest": "sha256:7250a722fee9e458c0ebaf8b655f6f6825c7fcd72925764cd3f13c0e676f82df",
+    "planVersion": 1,
+    "warnings": [
+      {
+        "code": "hero_only_pack",
+        "message": "pack ships heroes only; every hero is installed as a Worker-global Hero",
+        "severity": "info"
+      },
+      {
+        "code": "unsigned_pack",
+        "message": "pack is unsigned; S1 inspect reports the manifest only and does not verify signatures",
+        "severity": "warning"
+      }
+    ]
+  }
+};
+
 /** listAttention answering 200. */
 export const listAttention200: WorkerOperationResponse<"listAttention", 200> = {
   "data": {
@@ -1666,6 +1819,31 @@ export const listMCPBundledCatalog200: WorkerOperationResponse<"listMCPBundledCa
   "data": []
 };
 
+/** listMCPCandidates answering 200. */
+export const listMCPCandidates200: WorkerOperationResponse<"listMCPCandidates", 200> = {
+  "data": [
+    {
+      "configDigest": "0000000000000000000000000000000000000000000000000000000000000014",
+      "displayName": "contract-file-mcp",
+      "executable": "/usr/bin/contract-file-mcp",
+      "slug": "contract-file-mcp",
+      "sourceKind": "project_file",
+      "sourceLocator": "<host-path>/.ennote/mcp.json",
+      "transport": "stdio"
+    },
+    {
+      "alreadyBound": true,
+      "boundVersionId": "contract-mcp-version",
+      "configDigest": "0000000000000000000000000000000000000000000000000000000000000013",
+      "displayName": "Contract MCP Server",
+      "executable": "/usr/bin/contract-mcp",
+      "slug": "contract-mcp",
+      "sourceKind": "managed",
+      "transport": "stdio"
+    }
+  ]
+};
+
 /** listMCPProfileVersions answering 200. */
 export const listMCPProfileVersions200: WorkerOperationResponse<"listMCPProfileVersions", 200> = {
   "data": [
@@ -1749,6 +1927,11 @@ export const listModelProfiles200: WorkerOperationResponse<"listModelProfiles", 
       "updatedAt": "2026-01-01T00:00:48Z"
     }
   ]
+};
+
+/** listPacks answering 200. */
+export const listPacks200: WorkerOperationResponse<"listPacks", 200> = {
+  "data": []
 };
 
 /** listPinnedArtifacts answering 200. */
@@ -2535,6 +2718,31 @@ export const queueRunInput202: WorkerOperationResponse<"queueRunInput", 202> = {
   }
 };
 
+/** refreshMCPDiscovery answering 200. */
+export const refreshMCPDiscovery200: WorkerOperationResponse<"refreshMCPDiscovery", 200> = {
+  "data": [
+    {
+      "configDigest": "0000000000000000000000000000000000000000000000000000000000000014",
+      "displayName": "contract-file-mcp",
+      "executable": "/usr/bin/contract-file-mcp",
+      "slug": "contract-file-mcp",
+      "sourceKind": "project_file",
+      "sourceLocator": "<host-path>/.ennote/mcp.json",
+      "transport": "stdio"
+    },
+    {
+      "alreadyBound": true,
+      "boundVersionId": "contract-mcp-version",
+      "configDigest": "0000000000000000000000000000000000000000000000000000000000000013",
+      "displayName": "Contract MCP Server",
+      "executable": "/usr/bin/contract-mcp",
+      "slug": "contract-mcp",
+      "sourceKind": "managed",
+      "transport": "stdio"
+    }
+  ]
+};
+
 /** restoreSession answering 200. */
 export const restoreSession200: WorkerOperationResponse<"restoreSession", 200> = {
   "data": {
@@ -3042,5 +3250,24 @@ export const updateSkillRoot200: WorkerOperationResponse<"updateSkillRoot", 200>
     "path": "/contract/skills",
     "priority": 20,
     "updatedAt": "2026-01-01T00:00:51Z"
+  }
+};
+
+/** uploadImageAttachment answering 201. */
+export const uploadImageAttachment201: WorkerOperationResponse<"uploadImageAttachment", 201> = {
+  "data": {
+    "createdAt": "2026-01-01T00:01:06Z",
+    "height": 1,
+    "id": "00000000-0000-0000-0000-000000000070",
+    "kind": "image",
+    "mimeType": "image/png",
+    "name": "contract.png",
+    "projectId": "00000000-0000-0000-0000-000000000002",
+    "retentionClass": "project",
+    "sessionId": "00000000-0000-0000-0000-000000000059",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000015",
+    "sizeBytes": 70,
+    "sourceKind": "upload",
+    "width": 1
   }
 };
