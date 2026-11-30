@@ -1,0 +1,13 @@
+{
+  "data": {
+    "createdAt": "2026-01-01T00:01:10Z",
+    "desiredEnabled": false,
+    "id": "00000000-0000-0000-0000-000000000074",
+    "profileVersionId": "00000000-0000-0000-0000-000000000075@v000001",
+    "projectId": "00000000-0000-0000-0000-000000000002",
+    "required": true,
+    "revision": 1,
+    "selectedRemoteToolNames": [],
+    "updatedAt": "2026-01-01T00:01:10Z"
+  }
+}

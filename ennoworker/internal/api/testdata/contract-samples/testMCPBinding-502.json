@@ -1,0 +1,8 @@
+{
+  "error": {
+    "code": "mcp_connect_failed",
+    "message": "start mcp server: fork/exec /usr/bin/contract-mcp: no such file or directory",
+    "requestId": "00000000000000000000000000000016",
+    "retryable": false
+  }
+}

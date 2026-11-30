@@ -1,0 +1,31 @@
+{
+  "data": {
+    "definition": {
+      "budget": {
+        "maxTotalTokens": 200000
+      },
+      "id": "qc",
+      "name": "QC",
+      "schemaVersion": 1,
+      "tasks": {
+        "contract-task": {
+          "goal": "Do the contract thing.",
+          "type": "hero"
+        },
+        "qc-check": {
+          "goal": "Review the QC report.",
+          "hero": "local/qc-check",
+          "type": "hero"
+        }
+      }
+    },
+    "digest": "sha256:f425e4bb9d0d29815c3c573efc06b71e708ccb70fc5b54f78a7f4b79b959cd8d",
+    "heroDigests": {
+      "qc-check": "sha256:7a5d7733c8491cb50a646dee262a6cf0af495c2b8f3b923cd8ffb5d352eb0b20"
+    },
+    "id": "qc",
+    "latestVersion": 1,
+    "name": "QC",
+    "path": "<temp-path>"
+  }
+}

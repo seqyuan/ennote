@@ -24,6 +24,7 @@ import (
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
 	"github.com/seqyuan/ennote/ennoworker/internal/fileconfig"
 	"github.com/seqyuan/ennote/ennoworker/internal/globalsource"
+	"github.com/seqyuan/ennote/ennoworker/internal/graphbuilder"
 	"github.com/seqyuan/ennote/ennoworker/internal/heroesource"
 	"github.com/seqyuan/ennote/ennoworker/internal/packinstall"
 	"github.com/seqyuan/ennote/ennoworker/internal/projectstore"
@@ -324,6 +325,10 @@ var (
 	volatileUUID      = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 	volatileTimestamp = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}`)
 	volatileHex       = regexp.MustCompile(`^[0-9a-f]{16,64}$`)
+	// volatileVersionID matches materialized MCP version ids ("<profileUUID>@v000001").
+	// Graph revision ids like "qc-sample@v000001" carry a stable slug, not a UUID,
+	// and are deliberately left alone.
+	volatileVersionID = regexp.MustCompile(`^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})(@v\d{6})$`)
 )
 
 // normalizer replaces volatile values — identifiers, timestamps, digests and the
@@ -370,6 +375,11 @@ var contractSampleEpoch = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
 func (n *normalizer) normalizeString(value string) string {
 	switch {
+	case volatileVersionID.MatchString(value):
+		parts := volatileVersionID.FindStringSubmatch(value)
+		return remember(n.uuids, parts[1], func(index int) string {
+			return fmt.Sprintf("00000000-0000-0000-0000-%012d", index)
+		}) + parts[2]
 	case volatileUUID.MatchString(value):
 		return remember(n.uuids, value, func(index int) string {
 			return fmt.Sprintf("00000000-0000-0000-0000-%012d", index)
@@ -2002,6 +2012,62 @@ func TestContractSamples(t *testing.T) {
 		values: projectRoute, rawBody: imageBody.Bytes(),
 		header: map[string]string{"Content-Type": imageWriter.FormDataContentType()},
 		status: http.StatusCreated,
+	})
+
+	// Graph Builder: production wires DB=nil (file threads), and a CompleteFunc
+	// stub stands in for the model so the proposal path runs offline. Apply
+	// rewrites the qc graph; no later sample reads it again.
+	server.GraphBuilder = &graphbuilder.Service{
+		Sources: server.GlobalSources,
+		Completer: graphbuilder.CompleteFunc(func(context.Context, string, string, string) (string, error) {
+			return `{"message":"Add a contract task.","operations":[{"kind":"upsert_task","taskId":"contract-task","task":{"name":"Contract Task","model":"contract/contract-model","thinking":"high","skills":[],"goal":"Do the contract thing."}}]}`, nil
+		}),
+	}
+	handler = server.Handler()
+	samples.handler = handler
+	graphRoute := map[string]string{"graphID": "qc"}
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/graphs/{graphID}/builder", auth: true,
+		values: graphRoute, status: http.StatusOK,
+	})
+	builderSent := samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/graphs/{graphID}/builder/messages", auth: true,
+		values: graphRoute,
+		body:   map[string]any{"modelProfileId": modelProfile.ID, "instruction": "Add a contract task."},
+		status: http.StatusCreated,
+	})
+	var builderThread graphbuilder.Thread
+	decodeData(t, builderSent, &builderThread)
+	require.NotNil(t, builderThread.Proposal)
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/graphs/{graphID}/builder/proposals/{proposalID}/apply", auth: true,
+		values: map[string]string{"graphID": "qc", "proposalID": builderThread.Proposal.ID},
+		status: http.StatusOK,
+	})
+
+	// Binding from a project-file candidate: the materialized version id is a
+	// "<uuid>@v000001" composite, normalised by volatileVersionID.
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/projects/{projectID}/mcp/bindings/from-candidate", auth: true,
+		values: projectRoute,
+		body:   map[string]any{"slug": "contract-file-mcp", "sourceKind": "project_file", "transport": "stdio"},
+		status: http.StatusCreated,
+	})
+
+	// Browse-connection failures: the bound stdio executable does not exist, so
+	// fork/exec fails with a constant ENOENT message on every Linux host.
+	bindingRoute := map[string]string{"projectID": project.Project.ID, "bindingID": mcpBinding.ID}
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/projects/{projectID}/mcp/bindings/{bindingID}/test", auth: true,
+		values: bindingRoute, status: http.StatusBadGateway,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/projects/{projectID}/mcp/bindings/{bindingID}/catalog", auth: true,
+		values: bindingRoute, status: http.StatusBadGateway,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/projects/{projectID}/mcp/bindings/{bindingID}/catalog/refresh", auth: true,
+		values: bindingRoute, status: http.StatusBadGateway,
 	})
 
 	if os.Getenv(contractSampleUpdateEnv) != "1" {

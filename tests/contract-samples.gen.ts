@@ -97,6 +97,39 @@ export const answerApprovalQuestion200: WorkerOperationResponse<"answerApprovalQ
   }
 };
 
+/** applyGraphBuilderProposal answering 200. */
+export const applyGraphBuilderProposal200: WorkerOperationResponse<"applyGraphBuilderProposal", 200> = {
+  "data": {
+    "definition": {
+      "budget": {
+        "maxTotalTokens": 200000
+      },
+      "id": "qc",
+      "name": "QC",
+      "schemaVersion": 1,
+      "tasks": {
+        "contract-task": {
+          "goal": "Do the contract thing.",
+          "type": "hero"
+        },
+        "qc-check": {
+          "goal": "Review the QC report.",
+          "hero": "local/qc-check",
+          "type": "hero"
+        }
+      }
+    },
+    "digest": "sha256:f425e4bb9d0d29815c3c573efc06b71e708ccb70fc5b54f78a7f4b79b959cd8d",
+    "heroDigests": {
+      "qc-check": "sha256:7a5d7733c8491cb50a646dee262a6cf0af495c2b8f3b923cd8ffb5d352eb0b20"
+    },
+    "id": "qc",
+    "latestVersion": 1,
+    "name": "QC",
+    "path": "<temp-path>"
+  }
+};
+
 /** archiveSession answering 200. */
 export const archiveSession200: WorkerOperationResponse<"archiveSession", 200> = {
   "data": {
@@ -330,6 +363,21 @@ export const createMCPBinding201: WorkerOperationResponse<"createMCPBinding", 20
     "revision": 2,
     "selectedRemoteToolNames": [],
     "updatedAt": "2026-01-01T00:01:01Z"
+  }
+};
+
+/** createMCPBindingFromCandidate answering 201. */
+export const createMCPBindingFromCandidate201: WorkerOperationResponse<"createMCPBindingFromCandidate", 201> = {
+  "data": {
+    "createdAt": "2026-01-01T00:01:10Z",
+    "desiredEnabled": false,
+    "id": "00000000-0000-0000-0000-000000000074",
+    "profileVersionId": "00000000-0000-0000-0000-000000000075@v000001",
+    "projectId": "00000000-0000-0000-0000-000000000002",
+    "required": true,
+    "revision": 1,
+    "selectedRemoteToolNames": [],
+    "updatedAt": "2026-01-01T00:01:10Z"
   }
 };
 
@@ -813,6 +861,14 @@ export const getGraph200: WorkerOperationResponse<"getGraph", 200> = {
   }
 };
 
+/** getGraphBuilderThread answering 200. */
+export const getGraphBuilderThread200: WorkerOperationResponse<"getGraphBuilderThread", 200> = {
+  "data": {
+    "graphId": "qc",
+    "messages": []
+  }
+};
+
 /** getGraphLocalHero answering 200. */
 export const getGraphLocalHero200: WorkerOperationResponse<"getGraphLocalHero", 200> = {
   "data": {
@@ -874,6 +930,16 @@ export const getGraphLocalHero200: WorkerOperationResponse<"getGraphLocalHero", 
 export const getLiveness200: WorkerOperationResponse<"getLiveness", 200> = {
   "data": {
     "status": "live"
+  }
+};
+
+/** getMCPBindingCatalog answering 502. */
+export const getMCPBindingCatalog502: WorkerOperationResponse<"getMCPBindingCatalog", 502> = {
+  "error": {
+    "code": "mcp_catalog_failed",
+    "message": "start mcp server: fork/exec /usr/bin/contract-mcp: no such file or directory",
+    "requestId": "00000000000000000000000000000017",
+    "retryable": false
   }
 };
 
@@ -2718,6 +2784,16 @@ export const queueRunInput202: WorkerOperationResponse<"queueRunInput", 202> = {
   }
 };
 
+/** refreshMCPBindingCatalog answering 502. */
+export const refreshMCPBindingCatalog502: WorkerOperationResponse<"refreshMCPBindingCatalog", 502> = {
+  "error": {
+    "code": "mcp_catalog_failed",
+    "message": "start mcp server: fork/exec /usr/bin/contract-mcp: no such file or directory",
+    "requestId": "00000000000000000000000000000018",
+    "retryable": false
+  }
+};
+
 /** refreshMCPDiscovery answering 200. */
 export const refreshMCPDiscovery200: WorkerOperationResponse<"refreshMCPDiscovery", 200> = {
   "data": [
@@ -2878,6 +2954,51 @@ export const retryRun202: WorkerOperationResponse<"retryRun", 202> = {
   }
 };
 
+/** sendGraphBuilderMessage answering 201. */
+export const sendGraphBuilderMessage201: WorkerOperationResponse<"sendGraphBuilderMessage", 201> = {
+  "data": {
+    "graphId": "qc",
+    "messages": [
+      {
+        "content": "Add a contract task.",
+        "createdAt": "2026-01-01T00:01:07Z",
+        "graphId": "qc",
+        "id": "00000000-0000-0000-0000-000000000071",
+        "ordinal": 1,
+        "role": "user"
+      },
+      {
+        "content": "Add a contract task.",
+        "createdAt": "2026-01-01T00:01:08Z",
+        "graphId": "qc",
+        "id": "00000000-0000-0000-0000-000000000072",
+        "ordinal": 2,
+        "role": "assistant"
+      }
+    ],
+    "modelProfileId": "contract-provider/contract-model",
+    "proposal": {
+      "baseDigest": "sha256:3f24a2d34d9850ba6d5db86eb9f00b8f9a5d7c18ecebd640636b00fa7cc8e145",
+      "createdAt": "2026-01-01T00:01:09Z",
+      "diagnostics": [],
+      "graphId": "qc",
+      "id": "00000000-0000-0000-0000-000000000073",
+      "operations": [
+        {
+          "kind": "upsert_task",
+          "task": {
+            "goal": "Do the contract thing."
+          },
+          "taskId": "contract-task"
+        }
+      ],
+      "publishDiagnosticsUnavailable": "this Worker does not run the publish validator for the Graph Builder, so the proposal was not checked against the publish rules",
+      "status": "pending",
+      "summary": "Add a contract task."
+    }
+  }
+};
+
 /** setDefaultModelProfile answering 200. */
 export const setDefaultModelProfile200: WorkerOperationResponse<"setDefaultModelProfile", 200> = {
   "data": {
@@ -2974,6 +3095,16 @@ export const submitTurn202: WorkerOperationResponse<"submitTurn", 202> = {
     },
     "turnId": "00000000-0000-0000-0000-000000000008",
     "userMessageId": "00000000-0000-0000-0000-000000000006"
+  }
+};
+
+/** testMCPBinding answering 502. */
+export const testMCPBinding502: WorkerOperationResponse<"testMCPBinding", 502> = {
+  "error": {
+    "code": "mcp_connect_failed",
+    "message": "start mcp server: fork/exec /usr/bin/contract-mcp: no such file or directory",
+    "requestId": "00000000000000000000000000000016",
+    "retryable": false
   }
 };
 
