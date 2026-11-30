@@ -26,8 +26,9 @@ type credentialDocument struct {
 }
 
 type CredentialStore struct {
-	Path string
-	mu   sync.RWMutex
+	Path    string
+	Keyring llm.Keyring
+	mu      sync.RWMutex
 }
 
 func (s *CredentialStore) Resolve(id string) (string, error) {
@@ -41,7 +42,7 @@ func (s *CredentialStore) Resolve(id string) (string, error) {
 	if credential, ok := document.Credentials[id]; ok && strings.TrimSpace(credential.Value) != "" {
 		value := strings.TrimSpace(credential.Value)
 		if isCredentialRef(value) {
-			secret, resolveErr := (llm.CredentialResolver{}).Resolve(value)
+			secret, resolveErr := (llm.CredentialResolver{Keyring: s.Keyring}).Resolve(value)
 			if resolveErr != nil {
 				return "", fmt.Errorf("credential %q is unavailable: %w", id, resolveErr)
 			}
@@ -73,11 +74,10 @@ func (s *CredentialStore) Has(id string) (bool, error) {
 
 // Put stores the provider key as plaintext. The boundary is the filesystem:
 // writeJSONAtomic enforces a regular file at 0600, so only the Worker's own
-// user can read it. The keyring: reference form parses in llm.CredentialResolver
-// but no production resolver is wired, so OS-keychain storage is not yet
-// available — plaintext-at-0600 is the current contract, not an oversight.
-// Wiring a resolver is review item M7b (deferred), scoped to Linux Secret
-// Service only; see the keyring case in llm/credentials.go.
+// user can read it. Users who prefer OS-keychain storage can store a
+// keyring:<service>/<account> reference instead; it resolves through the
+// Linux Secret Service (internal/keyring, review item M7b) and fails closed
+// when the service is unavailable. Plaintext-at-0600 remains Put's default.
 func (s *CredentialStore) Put(id, value string) error {
 	id = strings.TrimSpace(id)
 	value = strings.TrimSpace(value)

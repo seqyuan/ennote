@@ -1,11 +1,13 @@
 package fileconfig_test
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/seqyuan/ennote/ennoworker/internal/fileconfig"
+	"github.com/seqyuan/ennote/ennoworker/internal/llm"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -105,4 +107,35 @@ func TestCredentialStorePlaintextStillWorks(t *testing.T) {
 	value, err := store.Resolve("local-main")
 	require.NoError(t, err)
 	assert.Equal(t, "sk-plain", value)
+}
+
+type stubKeyring struct {
+	value string
+	err   error
+}
+
+func (s stubKeyring) Get(string, string) (string, error) { return s.value, s.err }
+
+func TestCredentialStoreResolvesKeyringReference(t *testing.T) {
+	store := &fileconfig.CredentialStore{
+		Path:    filepath.Join(t.TempDir(), "provider-auth.json"),
+		Keyring: stubKeyring{value: "sk-from-keyring"},
+	}
+	require.NoError(t, store.Put("deepseek-main", "keyring:ennote/deepseek"))
+	value, err := store.Resolve("deepseek-main")
+	require.NoError(t, err)
+	assert.Equal(t, "sk-from-keyring", value)
+}
+
+func TestCredentialStoreKeyringFailsClosed(t *testing.T) {
+	for _, keyring := range []llm.Keyring{nil, stubKeyring{err: errors.New("secret service unavailable")}} {
+		store := &fileconfig.CredentialStore{
+			Path:    filepath.Join(t.TempDir(), "provider-auth.json"),
+			Keyring: keyring,
+		}
+		require.NoError(t, store.Put("deepseek-main", "keyring:ennote/deepseek"))
+		_, err := store.Resolve("deepseek-main")
+		require.Error(t, err, "keyring references must fail closed, never fall back to plaintext")
+		assert.True(t, fileconfig.IsCredentialUnavailable(err))
+	}
 }

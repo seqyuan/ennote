@@ -27,6 +27,7 @@ import (
 	"github.com/seqyuan/ennote/ennoworker/internal/graphbuilder"
 	"github.com/seqyuan/ennote/ennoworker/internal/graphrun"
 	"github.com/seqyuan/ennote/ennoworker/internal/hooks"
+	"github.com/seqyuan/ennote/ennoworker/internal/keyring"
 	"github.com/seqyuan/ennote/ennoworker/internal/llm"
 	"github.com/seqyuan/ennote/ennoworker/internal/mcpclient"
 	"github.com/seqyuan/ennote/ennoworker/internal/packinstall"
@@ -107,7 +108,14 @@ func run() error {
 	mcpBindings := &store.MCPBindingRepo{Projects: projectFiles}
 	mcpCatalogs := &store.MCPCatalogRepo{CacheDir: filepath.Join(layout.Cache, "mcp")}
 	mcpServer := &api.MCPServer{Profiles: mcpProfiles, Bindings: mcpBindings, Catalogs: mcpCatalogs,
-		Runs: &store.MCPRunRepo{}, Bundled: mcpclient.NewBundledRegistry(), Logger: slog.Default()}
+		Runs: &store.MCPRunRepo{}, Bundled: mcpclient.NewBundledRegistry(), Logger: slog.Default(),
+		ResolveSecret: func(ref string) (string, error) {
+			secret, err := (llm.CredentialResolver{Keyring: keyring.SecretService{}}).Resolve(ref)
+			if err != nil {
+				return "", err
+			}
+			return secret.Reveal(), nil
+		}}
 
 	rebuilder := &projection.Rebuilder{Stores: projections, Projects: projectFiles, Sessions: sessionManager}
 	if err := rebuilder.Rebuild(context.Background()); err != nil {

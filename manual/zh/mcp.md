@@ -84,8 +84,8 @@ Run 开始时把 Project 的启用绑定解析成快照：服务器、版本、�
 | 形式 | 解析方式 |
 |---|---|
 | `env:MY_TOKEN` | 从 **Worker 进程的环境变量**读取 |
-| `file:/path/to/secret` | 需要注入解析器；当前随包构建未注入，会明确报错而不是静默失败 |
-| `keyring:service/account` | 同上 |
+| `file:/path/to/secret` | 从文件读取；文件不得授予组/其他用户权限，否则明确报错 |
+| `keyring:service/account` | 从 **Linux Secret Service**（如 GNOME Keyring）读取；无会话总线、条目被锁定或不存在时明确报错，绝不静默回退 |
 
 凭据值**只在建立连接时解析一次**，不写日志、不落库。stdio 服务器还会过滤环境变量黑名单，
 Ennote 自己的密钥不会漏给子进程。
@@ -130,7 +130,7 @@ Ennote 自己的密钥不会漏给子进程。
 | 子 Run 少了某个工具 | Hero 的 `allowedTools` 写的是远端原名，或没写暴露名 |
 | Run 起不来，报 binding/profile unavailable | 标了 `required: true` 而服务器不可达 |
 | 连接报私有网段 | endpoint 是内网地址，需要显式网络策略 |
-| `credential resolver required for file:` | 用了 `file:`/`keyring:` 引用；改用 `env:` |
+| `keyring entry` 不可用 / 被锁定 | 宿主机没有会话总线或 Secret Service，或密钥环条目被锁定；解锁密钥环，或改用 `env:`/`file:` 引用 |
 
 每次 Run 的服务器与工具快照、以及每次 MCP 调用的状态（planned / dispatched / completed /
 failed / cancelled）都能在 Run Inspector 里看到。

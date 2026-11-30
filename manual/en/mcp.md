@@ -89,8 +89,8 @@ References use `scheme:value`:
 | Form | Resolution |
 |---|---|
 | `env:MY_TOKEN` | read from the **Worker process environment** |
-| `file:/path/to/secret` | needs an injected resolver; the shipped build does not inject one, so it fails loudly instead of silently |
-| `keyring:service/account` | same |
+| `file:/path/to/secret` | read from a file that grants no group/other access; wider permissions fail loudly |
+| `keyring:service/account` | read from the **Linux Secret Service** (e.g. GNOME Keyring); a missing bus, locked entry, or absent entry fails loudly — never a silent fallback |
 
 Values are resolved **once** at connection time, never logged, never persisted. stdio servers also get
 an environment blacklist, so Ennote's own secrets never reach the child process.
@@ -138,7 +138,7 @@ approval identity is bound to the schema digest, an old approval never gets reus
 | A child Run is missing one tool | the Hero lists the remote name instead of the exposed name |
 | The Run will not start, binding/profile unavailable | `required: true` and the server is unreachable |
 | Connection refused for a private address | the endpoint is internal and needs an explicit network policy |
-| `credential resolver required for file:` | a `file:`/`keyring:` reference; use `env:` instead |
+| `keyring entry` unavailable / locked | the host has no session bus or Secret Service, or the keyring entry is locked; unlock the keyring or use an `env:`/`file:` reference |
 
 Every Run's server and tool snapshots, and the state of each MCP call (planned / dispatched / completed
 / failed / cancelled), are visible in the Run Inspector.

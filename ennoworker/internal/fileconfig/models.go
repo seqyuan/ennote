@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
+	"github.com/seqyuan/ennote/ennoworker/internal/keyring"
 	"github.com/seqyuan/ennote/ennoworker/internal/modelcatalog"
 	"github.com/seqyuan/ennote/ennoworker/internal/ssrf"
 )
@@ -110,7 +111,7 @@ type ModelStore struct {
 func NewModelStore(modelsPath, credentialsPath, settingsPath string) *ModelStore {
 	return &ModelStore{
 		Models:      modelsPath,
-		Credentials: &CredentialStore{Path: credentialsPath},
+		Credentials: &CredentialStore{Path: credentialsPath, Keyring: keyring.SecretService{}},
 		Settings:    &SettingsStore{Path: settingsPath},
 	}
 }

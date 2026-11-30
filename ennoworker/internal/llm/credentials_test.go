@@ -53,6 +53,13 @@ func TestResolveKeyringCredential(t *testing.T) {
 	assert.Equal(t, "sk-keyring", secret.Reveal())
 }
 
+func TestResolveKeyringErrorKeepsCause(t *testing.T) {
+	_, err := (CredentialResolver{Keyring: fakeKeyring{}}).Resolve("keyring:ennote/absent")
+	require.Error(t, err)
+	assert.True(t, errors.Is(err, ErrCredentialNotFound))
+	assert.ErrorContains(t, err, "missing", "the keyring failure cause must stay diagnosable")
+}
+
 func TestCredentialErrorsDoNotContainSecrets(t *testing.T) {
 	for _, ref := range []string{"plain:sk-secret", "env:", "file:/missing"} {
 		_, err := (CredentialResolver{}).Resolve(ref)
