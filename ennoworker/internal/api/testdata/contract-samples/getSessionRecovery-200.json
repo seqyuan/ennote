@@ -1,0 +1,30 @@
+{
+  "data": {
+    "retryable": true,
+    "run": {
+      "attempt": 1,
+      "baseMessageId": "00000000-0000-0000-0000-000000000052",
+      "commitFormatVersion": 1,
+      "contextSnapshot": {},
+      "createdAt": "2026-01-01T00:00:32Z",
+      "effectiveConfig": {},
+      "errorCode": "provider_error",
+      "errorMessage": "contract failure",
+      "executionDepth": 0,
+      "finishedAt": "2026-01-01T00:00:33Z",
+      "id": "00000000-0000-0000-0000-000000000053",
+      "publishMode": "public_final",
+      "requestedConfig": {},
+      "rootRunId": "00000000-0000-0000-0000-000000000053",
+      "runKind": "agent",
+      "sessionId": "00000000-0000-0000-0000-000000000054",
+      "speakerSnapshot": {
+        "displayName": "Host",
+        "kind": "host"
+      },
+      "startedAt": "2026-01-01T00:00:34Z",
+      "status": "failed",
+      "turnId": "00000000-0000-0000-0000-000000000055"
+    }
+  }
+}

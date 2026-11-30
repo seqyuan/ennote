@@ -1,0 +1,24 @@
+{
+  "data": {
+    "categories": [
+      {
+        "key": "system",
+        "tokens": 3000
+      },
+      {
+        "key": "tools",
+        "tokens": 2000
+      },
+      {
+        "key": "messages",
+        "tokens": 7000
+      }
+    ],
+    "categoriesVersion": 1,
+    "contextWindow": 200000,
+    "messageTokens": 7000,
+    "projectedTokens": 12000,
+    "systemTokens": 3000,
+    "toolsTokens": 2000
+  }
+}

@@ -24,6 +24,7 @@ import (
 	"github.com/seqyuan/ennote/ennoworker/internal/projectstore"
 	"github.com/seqyuan/ennote/ennoworker/internal/skillsmgmt"
 	"github.com/seqyuan/ennote/ennoworker/internal/store"
+	"github.com/seqyuan/ennote/ennoworker/internal/systemprompt"
 	"github.com/seqyuan/ennote/ennoworker/internal/workspace"
 	"github.com/stretchr/testify/require"
 	"github.com/xuri/excelize/v2"
@@ -1431,6 +1432,168 @@ func TestContractSamples(t *testing.T) {
 	samples.record(contractSampleRequest{
 		method: http.MethodPost, route: "/v1/delegations/{groupID}/cancel", auth: true,
 		values: map[string]string{"groupID": group.ID}, status: http.StatusOK,
+	})
+
+	// Parent-visible activity and a follow-up continuation. The cancelled retry
+	// generation leaves the succeeded item's generation-0 attempt selected,
+	// which is the source a follow-up builds on.
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/runs/{runID}/children", auth: true,
+		values: map[string]string{"runID": delegationTurn.Run.ID}, status: http.StatusOK,
+	})
+	var succeededAttemptID string
+	require.NoError(t, delegationDB.QueryRow(`SELECT id FROM delegation_item_attempts
+		WHERE item_id=? AND generation=0`, items[0].ID).Scan(&succeededAttemptID))
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/delegation-items/{itemID}/{command}", auth: true,
+		values: map[string]string{"itemID": items[0].ID, "command": "follow-up"},
+		body: map[string]any{
+			"sourceAttemptId": succeededAttemptID, "expectedGeneration": 1,
+			"text": "expand the findings", "clientRequestId": "contract-sample-follow-up",
+		},
+		status: http.StatusOK,
+	})
+
+	// Run inspection surfaces on one completed Run. Wall times are pinned:
+	// the normalizer leaves numbers alone, so a measured duration would diff
+	// on every run.
+	inspectionSession := request(t, handler, http.MethodPost,
+		"/v1/projects/"+project.Project.ID+"/sessions",
+		map[string]any{"title": "contract run inspection"}, true)
+	require.Equal(t, http.StatusCreated, inspectionSession.Code, inspectionSession.Body.String())
+	var inspectionSessionBody domain.Session
+	decodeData(t, inspectionSession, &inspectionSessionBody)
+	inspectionDB, err := server.SessionStores.OpenSession(context.Background(), inspectionSessionBody.ID)
+	require.NoError(t, err)
+	inspectionScope := server.withSessionDB(inspectionDB, inspectionSessionBody.ID)
+	inspectionTurn, err := inspectionScope.Runs.SubmitTurn(context.Background(), domain.SubmitTurnInput{
+		SessionID: inspectionSessionBody.ID, ClientRequestID: "contract-inspection-turn", Text: "inspect",
+	})
+	require.NoError(t, err)
+	_, err = inspectionScope.Runs.Claim(context.Background(), inspectionTurn.Run.ID)
+	require.NoError(t, err)
+	require.NoError(t, inspectionScope.Runs.FinalizeSuccess(context.Background(), inspectionTurn.Run.ID, domain.RunOutput{
+		Messages: []domain.ChatMessage{{Role: domain.RoleAssistant, Content: []domain.ContentBlock{
+			{Kind: domain.ContentText, Text: "inspection answer"},
+		}}},
+	}))
+	inspectionBase := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	_, err = inspectionDB.Exec(`UPDATE agent_runs SET created_at=?, finished_at=? WHERE id=?`,
+		inspectionBase.Format(time.RFC3339Nano), inspectionBase.Add(4*time.Second).Format(time.RFC3339Nano),
+		inspectionTurn.Run.ID)
+	require.NoError(t, err)
+
+	// The frozen prompt composition the executor records before the first
+	// Provider request, seeded as the same rows FreezeSystemPromptComposition
+	// writes: a snapshot on the Run and the composed text in prompt_blobs.
+	promptText := "contract frozen system prompt"
+	composedDigest := systemprompt.TextDigest(promptText)
+	sections := []domain.PromptSection{{
+		ID: "base", Kind: domain.PromptSectionBase, Source: "platform:base@1",
+		Bytes: len(promptText), Digest: composedDigest,
+	}}
+	sectionsDigest, err := systemprompt.SectionsDigest(sections)
+	require.NoError(t, err)
+	snapshotJSON, err := json.Marshal(domain.SystemPromptSnapshot{
+		Version: 1, AgentProfileID: "default", AgentPrompt: promptText, PlatformVersion: "contract",
+		Digest: composedDigest, Sections: sections, SectionsDigest: sectionsDigest,
+		ComposedDigest: composedDigest, SkillCatalogState: domain.SkillCatalogDisabled,
+	})
+	require.NoError(t, err)
+	_, err = inspectionDB.Exec(`INSERT INTO prompt_blobs (digest, bytes, text, created_at) VALUES (?,?,?,?)`,
+		composedDigest, len(promptText), promptText, inspectionBase.Format(time.RFC3339Nano))
+	require.NoError(t, err)
+	_, err = inspectionDB.Exec(`UPDATE agent_runs SET system_prompt_snapshot_json=? WHERE id=?`,
+		string(snapshotJSON), inspectionTurn.Run.ID)
+	require.NoError(t, err)
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/runs/{runID}/prompt", auth: true,
+		values: map[string]string{"runID": inspectionTurn.Run.ID}, status: http.StatusOK,
+	})
+
+	mcpRuns := &store.MCPRunRepo{DB: inspectionDB}
+	_, err = mcpRuns.FreezeServerWithTools(context.Background(), store.RunMCPServerSnapshot{
+		RunID: inspectionTurn.Run.ID, BindingID: "binding-contract", BindingRevision: 1,
+		ProfileVersionID: "mcp-profile-v1", ConfigDigest: "sha256:contract-config",
+		NegotiatedProtocol: "2025-06-18", ServerIdentityDigest: "sha256:contract-identity",
+		CatalogDigest: "sha256:contract-catalog", Required: true,
+		Instructions: "answer with citations", InstructionsDigest: "sha256:contract-instructions",
+	}, []store.RunMCPToolSnapshot{{
+		RemoteName: "search", ExposedName: "contract_search", Description: "Search the workspace",
+		InputSchema: json.RawMessage(`{"type":"object"}`), SchemaDigest: "sha256:contract-tool",
+		RiskClass: domain.RiskReadOnly, ExecutionClass: domain.ExecutionReadOnly, SourceKind: "managed",
+	}})
+	require.NoError(t, err)
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/runs/{runID}/mcp", auth: true,
+		values: map[string]string{"runID": inspectionTurn.Run.ID}, status: http.StatusOK,
+	})
+
+	inspectionCalls := &store.CallRepo{DB: inspectionDB}
+	require.NoError(t, inspectionCalls.ModelStarted(context.Background(), domain.ModelCallStart{
+		ID: "mc-contract-inspection", RunID: inspectionTurn.Run.ID, Iteration: 1, Attempt: 1,
+		RequestGeneration: 1, Purpose: domain.ModelCallAgentTurn,
+	}))
+	require.NoError(t, inspectionCalls.ModelCompleted(context.Background(), domain.ModelCallFinish{
+		ID: "mc-contract-inspection", RunID: inspectionTurn.Run.ID, Iteration: 1, Attempt: 1,
+		RequestGeneration: 1, Purpose: domain.ModelCallAgentTurn, StopReason: domain.StopReasonStop,
+		Usage: domain.Usage{OutputTokens: 100}, FirstTokenAt: inspectionBase.Add(time.Second),
+	}))
+	_, err = inspectionDB.Exec(`UPDATE model_calls SET started_at=?, finished_at=? WHERE id=?`,
+		inspectionBase.Format(time.RFC3339Nano), inspectionBase.Add(3*time.Second).Format(time.RFC3339Nano),
+		"mc-contract-inspection")
+	require.NoError(t, err)
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/sessions/{sessionID}/turn-metrics", auth: true,
+		values: map[string]string{"sessionID": inspectionSessionBody.ID}, status: http.StatusOK,
+	})
+
+	usagePayload, err := json.Marshal(domain.SessionContextUsage{
+		ContextWindow: 200000, ProjectedTokens: 12000, SystemTokens: 3000, ToolsTokens: 2000, MessageTokens: 7000,
+		Categories: []domain.ContextCategory{
+			{Key: "system", Tokens: 3000}, {Key: "tools", Tokens: 2000}, {Key: "messages", Tokens: 7000},
+		},
+		CategoriesVersion: 1,
+	})
+	require.NoError(t, err)
+	_, err = (&store.EventRepo{DB: inspectionDB}).Append(context.Background(), inspectionTurn.Run.ID,
+		domain.PendingEvent{EventType: "context_usage", Payload: usagePayload})
+	require.NoError(t, err)
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/sessions/{sessionID}/context-usage", auth: true,
+		values: map[string]string{"sessionID": inspectionSessionBody.ID}, status: http.StatusOK,
+	})
+
+	// Recovery reads the active lineage's failed Run; archive/restore then move
+	// the same Session through its lifecycle without touching canonical history.
+	recoverySession := request(t, handler, http.MethodPost,
+		"/v1/projects/"+project.Project.ID+"/sessions",
+		map[string]any{"title": "contract recovery"}, true)
+	require.Equal(t, http.StatusCreated, recoverySession.Code, recoverySession.Body.String())
+	var recoverySessionBody domain.Session
+	decodeData(t, recoverySession, &recoverySessionBody)
+	recoveryDB, err := server.SessionStores.OpenSession(context.Background(), recoverySessionBody.ID)
+	require.NoError(t, err)
+	recoveryScope := server.withSessionDB(recoveryDB, recoverySessionBody.ID)
+	recoveryTurn, err := recoveryScope.Runs.SubmitTurn(context.Background(), domain.SubmitTurnInput{
+		SessionID: recoverySessionBody.ID, ClientRequestID: "contract-recovery-turn", Text: "recover",
+	})
+	require.NoError(t, err)
+	_, err = recoveryScope.Runs.Claim(context.Background(), recoveryTurn.Run.ID)
+	require.NoError(t, err)
+	require.NoError(t, recoveryScope.Runs.Fail(context.Background(), recoveryTurn.Run.ID,
+		"provider_error", "contract failure"))
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/sessions/{sessionID}/recovery", auth: true,
+		values: map[string]string{"sessionID": recoverySessionBody.ID}, status: http.StatusOK,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/sessions/{sessionID}/archive", auth: true,
+		values: map[string]string{"sessionID": recoverySessionBody.ID}, status: http.StatusOK,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/sessions/{sessionID}/restore", auth: true,
+		values: map[string]string{"sessionID": recoverySessionBody.ID}, status: http.StatusOK,
 	})
 
 	if os.Getenv(contractSampleUpdateEnv) != "1" {

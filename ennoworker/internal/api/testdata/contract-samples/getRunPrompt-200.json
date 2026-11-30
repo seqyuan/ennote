@@ -1,0 +1,24 @@
+{
+  "data": {
+    "agentProfileId": "default",
+    "composedDigest": "0000000000000000000000000000000000000000000000000000000000000011",
+    "digest": "0000000000000000000000000000000000000000000000000000000000000011",
+    "platformVersion": "contract",
+    "prompt": "contract frozen system prompt",
+    "recorded": true,
+    "runId": "00000000-0000-0000-0000-000000000050",
+    "sections": [
+      {
+        "bytes": 29,
+        "digest": "0000000000000000000000000000000000000000000000000000000000000011",
+        "id": "base",
+        "kind": "base",
+        "source": "platform:base@1"
+      }
+    ],
+    "sectionsDigest": "0000000000000000000000000000000000000000000000000000000000000012",
+    "skillCatalogDigest": "",
+    "skillCatalogState": "disabled",
+    "version": 1
+  }
+}

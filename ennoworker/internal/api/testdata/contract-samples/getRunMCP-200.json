@@ -1,0 +1,31 @@
+{
+  "data": {
+    "runId": "00000000-0000-0000-0000-000000000050",
+    "servers": [
+      {
+        "bindingId": "binding-contract",
+        "bindingRevision": 1,
+        "catalogDigest": "sha256:contract-catalog",
+        "configDigest": "sha256:contract-config",
+        "id": "00000000-0000-0000-0000-000000000051",
+        "instructions": "answer with citations",
+        "instructionsDigest": "sha256:contract-instructions",
+        "negotiatedProtocol": "2025-06-18",
+        "profileVersionId": "mcp-profile-v1",
+        "required": true,
+        "serverIdentityDigest": "sha256:contract-identity",
+        "tools": [
+          {
+            "description": "Search the workspace",
+            "exposedName": "contract_search",
+            "remoteName": "search",
+            "riskClass": "read_only",
+            "schemaDigest": "sha256:contract-tool",
+            "sourceKind": "managed"
+          }
+        ],
+        "unavailableReason": ""
+      }
+    ]
+  }
+}

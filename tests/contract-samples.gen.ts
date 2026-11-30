@@ -56,6 +56,21 @@ export const answerApprovalQuestion200: WorkerOperationResponse<"answerApprovalQ
   }
 };
 
+/** archiveSession answering 200. */
+export const archiveSession200: WorkerOperationResponse<"archiveSession", 200> = {
+  "data": {
+    "activeBranchId": "00000000-0000-0000-0000-000000000056",
+    "activeLeafMessageId": "00000000-0000-0000-0000-000000000052",
+    "createdAt": "2026-01-01T00:00:35Z",
+    "id": "00000000-0000-0000-0000-000000000054",
+    "mode": "hosted",
+    "projectId": "00000000-0000-0000-0000-000000000002",
+    "status": "archived",
+    "title": "contract recovery",
+    "updatedAt": "2026-01-01T00:00:36Z"
+  }
+};
+
 /** cancelDelegation answering 200. */
 export const cancelDelegation200: WorkerOperationResponse<"cancelDelegation", 200> = {
   "data": {
@@ -119,6 +134,51 @@ export const cancelSessionGraphRun200: WorkerOperationResponse<"cancelSessionGra
     "state": "running",
     "totalTokensUsed": 0,
     "updatedAt": "2026-01-01T00:00:11Z"
+  }
+};
+
+/** continueDelegationItem answering 200. */
+export const continueDelegationItem200: WorkerOperationResponse<"continueDelegationItem", 200> = {
+  "data": {
+    "childRunId": "00000000-0000-0000-0000-000000000047",
+    "generation": {
+      "authorizationSnapshot": [
+        {
+          "heroVersionId": "builtin-workspace-explorer-v3",
+          "itemId": "00000000-0000-0000-0000-000000000031"
+        },
+        {
+          "heroVersionId": "builtin-workspace-explorer-v3",
+          "itemId": "00000000-0000-0000-0000-000000000032"
+        }
+      ],
+      "budgetSnapshot": {
+        "maxCostUsdMicros": 50000,
+        "maxModelCalls": 2,
+        "maxOutputTokens": 2000,
+        "maxToolCalls": 4,
+        "maxTotalTokens": 10000,
+        "maxWallTimeMs": 60000
+      },
+      "clientRequestId": "contract-sample-follow-up",
+      "createdAt": "2026-01-01T00:00:31Z",
+      "generation": 2,
+      "groupId": "00000000-0000-0000-0000-000000000033",
+      "id": "00000000-0000-0000-0000-000000000048",
+      "kind": "follow_up",
+      "retrySelection": [
+        "00000000-0000-0000-0000-000000000031"
+      ],
+      "reusedAttempts": [
+        {
+          "attemptId": "00000000-0000-0000-0000-000000000049",
+          "childRunId": "00000000-0000-0000-0000-000000000046",
+          "generation": 1,
+          "itemId": "00000000-0000-0000-0000-000000000032"
+        }
+      ],
+      "status": "running"
+    }
   }
 };
 
@@ -660,6 +720,65 @@ export const getRun404: WorkerOperationResponse<"getRun", 404> = {
   }
 };
 
+/** getRunMCP answering 200. */
+export const getRunMCP200: WorkerOperationResponse<"getRunMCP", 200> = {
+  "data": {
+    "runId": "00000000-0000-0000-0000-000000000050",
+    "servers": [
+      {
+        "bindingId": "binding-contract",
+        "bindingRevision": 1,
+        "catalogDigest": "sha256:contract-catalog",
+        "configDigest": "sha256:contract-config",
+        "id": "00000000-0000-0000-0000-000000000051",
+        "instructions": "answer with citations",
+        "instructionsDigest": "sha256:contract-instructions",
+        "negotiatedProtocol": "2025-06-18",
+        "profileVersionId": "mcp-profile-v1",
+        "required": true,
+        "serverIdentityDigest": "sha256:contract-identity",
+        "tools": [
+          {
+            "description": "Search the workspace",
+            "exposedName": "contract_search",
+            "remoteName": "search",
+            "riskClass": "read_only",
+            "schemaDigest": "sha256:contract-tool",
+            "sourceKind": "managed"
+          }
+        ],
+        "unavailableReason": ""
+      }
+    ]
+  }
+};
+
+/** getRunPrompt answering 200. */
+export const getRunPrompt200: WorkerOperationResponse<"getRunPrompt", 200> = {
+  "data": {
+    "agentProfileId": "default",
+    "composedDigest": "0000000000000000000000000000000000000000000000000000000000000011",
+    "digest": "0000000000000000000000000000000000000000000000000000000000000011",
+    "platformVersion": "contract",
+    "prompt": "contract frozen system prompt",
+    "recorded": true,
+    "runId": "00000000-0000-0000-0000-000000000050",
+    "sections": [
+      {
+        "bytes": 29,
+        "digest": "0000000000000000000000000000000000000000000000000000000000000011",
+        "id": "base",
+        "kind": "base",
+        "source": "platform:base@1"
+      }
+    ],
+    "sectionsDigest": "0000000000000000000000000000000000000000000000000000000000000012",
+    "skillCatalogDigest": "",
+    "skillCatalogState": "disabled",
+    "version": 1
+  }
+};
+
 /** getRuntimeInfo answering 200. */
 export const getRuntimeInfo200: WorkerOperationResponse<"getRuntimeInfo", 200> = {
   "data": {
@@ -719,6 +838,32 @@ export const getSessionActiveRun200: WorkerOperationResponse<"getSessionActiveRu
       "status": "queued",
       "turnId": "00000000-0000-0000-0000-000000000008"
     }
+  }
+};
+
+/** getSessionContextUsage answering 200. */
+export const getSessionContextUsage200: WorkerOperationResponse<"getSessionContextUsage", 200> = {
+  "data": {
+    "categories": [
+      {
+        "key": "system",
+        "tokens": 3000
+      },
+      {
+        "key": "tools",
+        "tokens": 2000
+      },
+      {
+        "key": "messages",
+        "tokens": 7000
+      }
+    ],
+    "categoriesVersion": 1,
+    "contextWindow": 200000,
+    "messageTokens": 7000,
+    "projectedTokens": 12000,
+    "systemTokens": 3000,
+    "toolsTokens": 2000
   }
 };
 
@@ -886,6 +1031,38 @@ export const getSessionGraphRun200: WorkerOperationResponse<"getSessionGraphRun"
   }
 };
 
+/** getSessionRecovery answering 200. */
+export const getSessionRecovery200: WorkerOperationResponse<"getSessionRecovery", 200> = {
+  "data": {
+    "retryable": true,
+    "run": {
+      "attempt": 1,
+      "baseMessageId": "00000000-0000-0000-0000-000000000052",
+      "commitFormatVersion": 1,
+      "contextSnapshot": {},
+      "createdAt": "2026-01-01T00:00:32Z",
+      "effectiveConfig": {},
+      "errorCode": "provider_error",
+      "errorMessage": "contract failure",
+      "executionDepth": 0,
+      "finishedAt": "2026-01-01T00:00:33Z",
+      "id": "00000000-0000-0000-0000-000000000053",
+      "publishMode": "public_final",
+      "requestedConfig": {},
+      "rootRunId": "00000000-0000-0000-0000-000000000053",
+      "runKind": "agent",
+      "sessionId": "00000000-0000-0000-0000-000000000054",
+      "speakerSnapshot": {
+        "displayName": "Host",
+        "kind": "host"
+      },
+      "startedAt": "2026-01-01T00:00:34Z",
+      "status": "failed",
+      "turnId": "00000000-0000-0000-0000-000000000055"
+    }
+  }
+};
+
 /** getSessionStats answering 200. */
 export const getSessionStats200: WorkerOperationResponse<"getSessionStats", 200> = {
   "data": {
@@ -902,6 +1079,18 @@ export const getSessionStats200: WorkerOperationResponse<"getSessionStats", 200>
     "turns": 0,
     "uncachedInputTokens": 0
   }
+};
+
+/** getSessionTurnMetrics answering 200. */
+export const getSessionTurnMetrics200: WorkerOperationResponse<"getSessionTurnMetrics", 200> = {
+  "data": [
+    {
+      "runId": "00000000-0000-0000-0000-000000000050",
+      "runMs": 4000,
+      "tokensPerSecond": 50,
+      "ttftMs": 1000
+    }
+  ]
 };
 
 /** inspectDelegation answering 200. */
@@ -1363,6 +1552,57 @@ export const listProjects200: WorkerOperationResponse<"listProjects", 200> = {
   ]
 };
 
+/** listRunChildren answering 200. */
+export const listRunChildren200: WorkerOperationResponse<"listRunChildren", 200> = {
+  "data": {
+    "groups": [
+      {
+        "children": [
+          {
+            "childRunId": "00000000-0000-0000-0000-000000000037",
+            "createdAt": "2026-01-01T00:00:24Z",
+            "heroDisplayName": "Workspace Explorer",
+            "heroHandle": "workspace-explorer",
+            "itemId": "00000000-0000-0000-0000-000000000031",
+            "itemStatus": "succeeded",
+            "name": "explore",
+            "result": {
+              "status": "completed",
+              "summary": "found README"
+            },
+            "runStatus": "succeeded"
+          },
+          {
+            "childRunId": "00000000-0000-0000-0000-000000000039",
+            "createdAt": "2026-01-01T00:00:24Z",
+            "errorCode": "provider_unavailable",
+            "errorMessage": "boom",
+            "heroDisplayName": "Workspace Explorer",
+            "heroHandle": "workspace-explorer",
+            "itemId": "00000000-0000-0000-0000-000000000032",
+            "itemStatus": "failed",
+            "name": "fail",
+            "result": {
+              "payload": {
+                "errorCode": "provider_unavailable"
+              },
+              "status": "blocked",
+              "summary": "Delegated child failed: boom"
+            },
+            "runStatus": "failed"
+          }
+        ],
+        "createdAt": "2026-01-01T00:00:24Z",
+        "id": "00000000-0000-0000-0000-000000000033",
+        "parentToolCallId": "call-1",
+        "status": "cancelled",
+        "strategy": "parallel"
+      }
+    ],
+    "parentRunId": "00000000-0000-0000-0000-000000000035"
+  }
+};
+
 /** listRunMessages answering 200. */
 export const listRunMessages200: WorkerOperationResponse<"listRunMessages", 200> = {
   "data": {
@@ -1689,6 +1929,21 @@ export const queueRunInput202: WorkerOperationResponse<"queueRunInput", 202> = {
     "sessionId": "00000000-0000-0000-0000-000000000025",
     "status": "queued",
     "text": "narrow the scope"
+  }
+};
+
+/** restoreSession answering 200. */
+export const restoreSession200: WorkerOperationResponse<"restoreSession", 200> = {
+  "data": {
+    "activeBranchId": "00000000-0000-0000-0000-000000000056",
+    "activeLeafMessageId": "00000000-0000-0000-0000-000000000052",
+    "createdAt": "2026-01-01T00:00:35Z",
+    "id": "00000000-0000-0000-0000-000000000054",
+    "mode": "hosted",
+    "projectId": "00000000-0000-0000-0000-000000000002",
+    "status": "active",
+    "title": "contract recovery",
+    "updatedAt": "2026-01-01T00:00:37Z"
   }
 };
 

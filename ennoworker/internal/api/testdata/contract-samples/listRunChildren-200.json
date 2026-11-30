@@ -1,0 +1,49 @@
+{
+  "data": {
+    "groups": [
+      {
+        "children": [
+          {
+            "childRunId": "00000000-0000-0000-0000-000000000037",
+            "createdAt": "2026-01-01T00:00:24Z",
+            "heroDisplayName": "Workspace Explorer",
+            "heroHandle": "workspace-explorer",
+            "itemId": "00000000-0000-0000-0000-000000000031",
+            "itemStatus": "succeeded",
+            "name": "explore",
+            "result": {
+              "status": "completed",
+              "summary": "found README"
+            },
+            "runStatus": "succeeded"
+          },
+          {
+            "childRunId": "00000000-0000-0000-0000-000000000039",
+            "createdAt": "2026-01-01T00:00:24Z",
+            "errorCode": "provider_unavailable",
+            "errorMessage": "boom",
+            "heroDisplayName": "Workspace Explorer",
+            "heroHandle": "workspace-explorer",
+            "itemId": "00000000-0000-0000-0000-000000000032",
+            "itemStatus": "failed",
+            "name": "fail",
+            "result": {
+              "payload": {
+                "errorCode": "provider_unavailable"
+              },
+              "status": "blocked",
+              "summary": "Delegated child failed: boom"
+            },
+            "runStatus": "failed"
+          }
+        ],
+        "createdAt": "2026-01-01T00:00:24Z",
+        "id": "00000000-0000-0000-0000-000000000033",
+        "parentToolCallId": "call-1",
+        "status": "cancelled",
+        "strategy": "parallel"
+      }
+    ],
+    "parentRunId": "00000000-0000-0000-0000-000000000035"
+  }
+}

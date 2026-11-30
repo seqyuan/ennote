@@ -1,0 +1,43 @@
+{
+  "data": {
+    "childRunId": "00000000-0000-0000-0000-000000000047",
+    "generation": {
+      "authorizationSnapshot": [
+        {
+          "heroVersionId": "builtin-workspace-explorer-v3",
+          "itemId": "00000000-0000-0000-0000-000000000031"
+        },
+        {
+          "heroVersionId": "builtin-workspace-explorer-v3",
+          "itemId": "00000000-0000-0000-0000-000000000032"
+        }
+      ],
+      "budgetSnapshot": {
+        "maxCostUsdMicros": 50000,
+        "maxModelCalls": 2,
+        "maxOutputTokens": 2000,
+        "maxToolCalls": 4,
+        "maxTotalTokens": 10000,
+        "maxWallTimeMs": 60000
+      },
+      "clientRequestId": "contract-sample-follow-up",
+      "createdAt": "2026-01-01T00:00:31Z",
+      "generation": 2,
+      "groupId": "00000000-0000-0000-0000-000000000033",
+      "id": "00000000-0000-0000-0000-000000000048",
+      "kind": "follow_up",
+      "retrySelection": [
+        "00000000-0000-0000-0000-000000000031"
+      ],
+      "reusedAttempts": [
+        {
+          "attemptId": "00000000-0000-0000-0000-000000000049",
+          "childRunId": "00000000-0000-0000-0000-000000000046",
+          "generation": 1,
+          "itemId": "00000000-0000-0000-0000-000000000032"
+        }
+      ],
+      "status": "running"
+    }
+  }
+}
