@@ -14,6 +14,20 @@ type graphRunDetail struct {
 	Run         *domain.RunAgentFlow       `json:"run"`
 	Nodes       []*domain.RunAgentFlowNode `json:"nodes"`
 	FlowVersion int                        `json:"flowVersion"`
+	// InheritedUsage is present only for a forked run: the token spend of the
+	// copied ancestor checkpoints, which the fork's own totalTokensUsed excludes.
+	// Available is false when the source run cannot be read, so the UI shows
+	// "inherited usage unavailable" rather than a misleading zero.
+	InheritedUsage *inheritedUsage `json:"inheritedUsage,omitempty"`
+}
+
+// inheritedUsage is the read-time projection of a forked run's inherited spend.
+// ByHandle keys the copied ancestor task handle to the tokens its source children
+// consumed; TotalTokens is their sum.
+type inheritedUsage struct {
+	Available   bool             `json:"available"`
+	TotalTokens int64            `json:"totalTokens"`
+	ByHandle    map[string]int64 `json:"byHandle,omitempty"`
 }
 
 // sessionGraphRunRepo opens the owning Session database for a session-scoped
@@ -108,7 +122,20 @@ func (s *Server) getSessionGraphRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	run.Acceptance = summary
-	writeData(w, http.StatusOK, graphRunDetail{Run: run, Nodes: nodes, FlowVersion: flowVersion})
+	detail := graphRunDetail{Run: run, Nodes: nodes, FlowVersion: flowVersion}
+	if run.ForkedFromRunID != "" {
+		byHandle, available, err := repo.InheritedNodeUsage(r.Context(), run)
+		if err != nil {
+			writeInternal(w, r, err)
+			return
+		}
+		projection := &inheritedUsage{Available: available, ByHandle: byHandle}
+		for _, tokens := range byHandle {
+			projection.TotalTokens += tokens
+		}
+		detail.InheritedUsage = projection
+	}
+	writeData(w, http.StatusOK, detail)
 }
 
 // cancelSessionGraphRun requests flow cancellation: the orchestrator's poll

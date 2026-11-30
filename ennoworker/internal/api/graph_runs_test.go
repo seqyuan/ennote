@@ -254,3 +254,79 @@ func TestSessionGraphRunFork(t *testing.T) {
 		"/v1/sessions/other-session/graph-runs/"+runID+"/fork", body, true)
 	require.Equal(t, http.StatusNotFound, rec.Code, rec.Body.String())
 }
+
+// The detail of a forked run projects the copied ancestors' spend from the source
+// run's child budget ledger (the fork clears its own child ids and counts only its
+// own spend). An unreadable source is "unavailable", never a misleading zero; a
+// non-forked run carries no projection at all.
+func TestSessionGraphRunInheritedUsage(t *testing.T) {
+	_, handler, project, session, sessionDB := setupGraphRunsServer(t)
+	repo := &store.AgentFlowRunRepo{DB: sessionDB}
+	ctx := context.Background()
+	sourceID := seedGraphRun(t, repo, project.ID, session.ID, json.RawMessage(`[]`))
+
+	nodes, err := repo.ListNodes(ctx, sourceID)
+	require.NoError(t, err)
+	produceIndex := 0
+	for _, node := range nodes {
+		if node.Handle == "produce" {
+			produceIndex = node.TaskIndex
+		}
+	}
+	_, err = repo.UpdateNode(ctx, sourceID, store.NodeUpdate{
+		TaskIndex: produceIndex, ExpectedStates: []domain.FlowNodeState{domain.FlowNodePending},
+		SetState: domain.FlowNodeCompleted, ChildRunID: "child-produce",
+	})
+	require.NoError(t, err)
+	const budgetTime = "2026-11-15T00:00:00Z"
+	_, err = sessionDB.Exec(`INSERT INTO agent_runs (id,session_id,run_kind,parent_run_id,created_at)
+		VALUES (?,?,?,?,?)`, "child-produce", session.ID, "delegated_agent", "child-produce", budgetTime)
+	require.NoError(t, err)
+	_, err = sessionDB.Exec(`INSERT INTO run_budgets (run_id,reserved_at,consumed_tokens) VALUES (?,?,?)`,
+		"child-produce", budgetTime, 1200)
+	require.NoError(t, err)
+	require.NoError(t, repo.TerminateAnchor(ctx, sourceID, domain.RunSucceeded, "", ""))
+	_, err = repo.UpdateFlowState(ctx, sourceID, domain.FlowStateCompleted, 0, "")
+	require.NoError(t, err)
+
+	snap, err := repo.GetRunSnapshot(ctx, sourceID)
+	require.NoError(t, err)
+	forked, err := repo.ForkFlowRun(ctx, store.CreateFlowRunInput{
+		SessionID: snap.Run.SessionID, ProjectID: snap.Run.ProjectID, FlowVersionID: snap.Run.FlowVersionID,
+		DefinitionJSON: snap.DefinitionJSON, ConfigDigest: snap.ConfigDigest, InputsJSON: snap.Run.InputsJSON,
+	}, sourceID, "review", map[string]bool{"produce": true})
+	require.NoError(t, err)
+
+	rec := request(t, handler, http.MethodGet,
+		"/v1/sessions/"+session.ID+"/graph-runs/"+forked.RunID, nil, true)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	var detail graphRunDetail
+	decodeData(t, rec, &detail)
+	require.NotNil(t, detail.InheritedUsage)
+	assert.True(t, detail.InheritedUsage.Available)
+	assert.Equal(t, int64(1200), detail.InheritedUsage.TotalTokens)
+	assert.Equal(t, map[string]int64{"produce": 1200}, detail.InheritedUsage.ByHandle)
+	assert.Equal(t, int64(0), detail.Run.TotalTokensUsed, "inherited spend is not the fork's own")
+
+	// A non-forked run carries no projection.
+	rec = request(t, handler, http.MethodGet,
+		"/v1/sessions/"+session.ID+"/graph-runs/"+sourceID, nil, true)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	var sourceDetail graphRunDetail
+	decodeData(t, rec, &sourceDetail)
+	assert.Nil(t, sourceDetail.InheritedUsage)
+
+	// An unreadable source is "unavailable", not zero.
+	_, err = sessionDB.Exec(`UPDATE run_agent_flow SET forked_from_run_id=? WHERE run_id=?`,
+		"missing-source", forked.RunID)
+	require.NoError(t, err)
+	rec = request(t, handler, http.MethodGet,
+		"/v1/sessions/"+session.ID+"/graph-runs/"+forked.RunID, nil, true)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	var unavailable graphRunDetail
+	decodeData(t, rec, &unavailable)
+	require.NotNil(t, unavailable.InheritedUsage)
+	assert.False(t, unavailable.InheritedUsage.Available)
+	assert.Equal(t, int64(0), unavailable.InheritedUsage.TotalTokens)
+	assert.Empty(t, unavailable.InheritedUsage.ByHandle)
+}

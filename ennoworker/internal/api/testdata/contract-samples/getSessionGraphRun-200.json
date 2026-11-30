@@ -1,6 +1,14 @@
 {
   "data": {
     "flowVersion": 1,
+    "inheritedUsage": {
+      "available": true,
+      "byHandle": {
+        "collect": 1500,
+        "validate": 800
+      },
+      "totalTokens": 2300
+    },
     "nodes": [
       {
         "acceptance": [
@@ -28,7 +36,7 @@
         "finishedAt": "2026-01-01T00:00:11Z",
         "handle": "collect",
         "readOnly": true,
-        "runId": "00000000-0000-0000-0000-000000000014",
+        "runId": "00000000-0000-0000-0000-000000000015",
         "taskIndex": 0,
         "terminalState": "completed"
       },
@@ -54,7 +62,7 @@
         "createdAt": "2026-01-01T00:00:11Z",
         "finishedAt": "2026-01-01T00:00:11Z",
         "handle": "validate",
-        "runId": "00000000-0000-0000-0000-000000000014",
+        "runId": "00000000-0000-0000-0000-000000000015",
         "taskIndex": 1,
         "terminalState": "completed"
       },
@@ -86,7 +94,7 @@
             "outputs/report.md"
           ]
         },
-        "runId": "00000000-0000-0000-0000-000000000014",
+        "runId": "00000000-0000-0000-0000-000000000015",
         "taskIndex": 2,
         "terminalState": "failed"
       },
@@ -101,7 +109,7 @@
         "createdAt": "2026-01-01T00:00:11Z",
         "finishedAt": "2026-01-01T00:00:11Z",
         "handle": "audit",
-        "runId": "00000000-0000-0000-0000-000000000014",
+        "runId": "00000000-0000-0000-0000-000000000015",
         "taskIndex": 3,
         "terminalState": "pending"
       },
@@ -116,7 +124,7 @@
         "finishedAt": "2026-01-01T00:00:11Z",
         "handle": "summarize",
         "optional": true,
-        "runId": "00000000-0000-0000-0000-000000000014",
+        "runId": "00000000-0000-0000-0000-000000000015",
         "taskIndex": 4,
         "terminalState": "completed",
         "writes": [
@@ -134,14 +142,17 @@
       "createdAt": "2026-01-01T00:00:11Z",
       "finishedAt": "2026-01-01T00:00:11Z",
       "flowVersionId": "qc-sample@v000001",
+      "forkReplayed": true,
+      "forkedFromRunId": "00000000-0000-0000-0000-000000000014",
+      "forkedFromTask": "report",
       "inputs": {
         "inputs": {},
         "vars": {}
       },
       "manifestDigest": "0000000000000007",
       "projectId": "00000000-0000-0000-0000-000000000002",
-      "runId": "00000000-0000-0000-0000-000000000014",
-      "sessionId": "00000000-0000-0000-0000-000000000015",
+      "runId": "00000000-0000-0000-0000-000000000015",
+      "sessionId": "00000000-0000-0000-0000-000000000016",
       "state": "failed",
       "terminalReason": "task \"report\" acceptance_failed",
       "totalTokensUsed": 4200,

@@ -179,7 +179,7 @@ export const forkSessionGraphRun201: WorkerOperationResponse<"forkSessionGraphRu
     "createdAt": "2026-01-01T00:00:11Z",
     "flowVersionId": "qc-sample@v000001",
     "forkReplayed": true,
-    "forkedFromRunId": "00000000-0000-0000-0000-000000000014",
+    "forkedFromRunId": "00000000-0000-0000-0000-000000000015",
     "forkedFromTask": "report",
     "inputs": {
       "inputs": {},
@@ -187,8 +187,8 @@ export const forkSessionGraphRun201: WorkerOperationResponse<"forkSessionGraphRu
     },
     "manifestDigest": "0000000000000007",
     "projectId": "00000000-0000-0000-0000-000000000002",
-    "runId": "00000000-0000-0000-0000-000000000016",
-    "sessionId": "00000000-0000-0000-0000-000000000015",
+    "runId": "00000000-0000-0000-0000-000000000017",
+    "sessionId": "00000000-0000-0000-0000-000000000016",
     "state": "pending",
     "totalTokensUsed": 0,
     "updatedAt": "2026-01-01T00:00:11Z"
@@ -536,6 +536,14 @@ export const getSessionActiveRun200: WorkerOperationResponse<"getSessionActiveRu
 export const getSessionGraphRun200: WorkerOperationResponse<"getSessionGraphRun", 200> = {
   "data": {
     "flowVersion": 1,
+    "inheritedUsage": {
+      "available": true,
+      "byHandle": {
+        "collect": 1500,
+        "validate": 800
+      },
+      "totalTokens": 2300
+    },
     "nodes": [
       {
         "acceptance": [
@@ -563,7 +571,7 @@ export const getSessionGraphRun200: WorkerOperationResponse<"getSessionGraphRun"
         "finishedAt": "2026-01-01T00:00:11Z",
         "handle": "collect",
         "readOnly": true,
-        "runId": "00000000-0000-0000-0000-000000000014",
+        "runId": "00000000-0000-0000-0000-000000000015",
         "taskIndex": 0,
         "terminalState": "completed"
       },
@@ -589,7 +597,7 @@ export const getSessionGraphRun200: WorkerOperationResponse<"getSessionGraphRun"
         "createdAt": "2026-01-01T00:00:11Z",
         "finishedAt": "2026-01-01T00:00:11Z",
         "handle": "validate",
-        "runId": "00000000-0000-0000-0000-000000000014",
+        "runId": "00000000-0000-0000-0000-000000000015",
         "taskIndex": 1,
         "terminalState": "completed"
       },
@@ -621,7 +629,7 @@ export const getSessionGraphRun200: WorkerOperationResponse<"getSessionGraphRun"
             "outputs/report.md"
           ]
         },
-        "runId": "00000000-0000-0000-0000-000000000014",
+        "runId": "00000000-0000-0000-0000-000000000015",
         "taskIndex": 2,
         "terminalState": "failed"
       },
@@ -636,7 +644,7 @@ export const getSessionGraphRun200: WorkerOperationResponse<"getSessionGraphRun"
         "createdAt": "2026-01-01T00:00:11Z",
         "finishedAt": "2026-01-01T00:00:11Z",
         "handle": "audit",
-        "runId": "00000000-0000-0000-0000-000000000014",
+        "runId": "00000000-0000-0000-0000-000000000015",
         "taskIndex": 3,
         "terminalState": "pending"
       },
@@ -651,7 +659,7 @@ export const getSessionGraphRun200: WorkerOperationResponse<"getSessionGraphRun"
         "finishedAt": "2026-01-01T00:00:11Z",
         "handle": "summarize",
         "optional": true,
-        "runId": "00000000-0000-0000-0000-000000000014",
+        "runId": "00000000-0000-0000-0000-000000000015",
         "taskIndex": 4,
         "terminalState": "completed",
         "writes": [
@@ -669,14 +677,17 @@ export const getSessionGraphRun200: WorkerOperationResponse<"getSessionGraphRun"
       "createdAt": "2026-01-01T00:00:11Z",
       "finishedAt": "2026-01-01T00:00:11Z",
       "flowVersionId": "qc-sample@v000001",
+      "forkReplayed": true,
+      "forkedFromRunId": "00000000-0000-0000-0000-000000000014",
+      "forkedFromTask": "report",
       "inputs": {
         "inputs": {},
         "vars": {}
       },
       "manifestDigest": "0000000000000007",
       "projectId": "00000000-0000-0000-0000-000000000002",
-      "runId": "00000000-0000-0000-0000-000000000014",
-      "sessionId": "00000000-0000-0000-0000-000000000015",
+      "runId": "00000000-0000-0000-0000-000000000015",
+      "sessionId": "00000000-0000-0000-0000-000000000016",
       "state": "failed",
       "terminalReason": "task \"report\" acceptance_failed",
       "totalTokensUsed": 4200,
@@ -751,7 +762,7 @@ export const listGraphBindings200: WorkerOperationResponse<"listGraphBindings", 
     },
     {
       "enabled": false,
-      "projectId": "00000000-0000-0000-0000-000000000017",
+      "projectId": "00000000-0000-0000-0000-000000000018",
       "revision": ""
     }
   ]
@@ -857,14 +868,14 @@ export const listRunMessages200: WorkerOperationResponse<"listRunMessages", 200>
           }
         ],
         "createdAt": "2026-01-01T00:00:12Z",
-        "id": "00000000-0000-0000-0000-000000000018",
+        "id": "00000000-0000-0000-0000-000000000019",
         "ordinal": 0,
         "role": "assistant",
-        "runId": "00000000-0000-0000-0000-000000000019",
+        "runId": "00000000-0000-0000-0000-000000000020",
         "visibility": "private"
       }
     ],
-    "runId": "00000000-0000-0000-0000-000000000019",
+    "runId": "00000000-0000-0000-0000-000000000020",
     "source": "shadow"
   }
 };
@@ -906,6 +917,26 @@ export const listSessionGraphRuns200: WorkerOperationResponse<"listSessionGraphR
       "createdAt": "2026-01-01T00:00:11Z",
       "finishedAt": "2026-01-01T00:00:11Z",
       "flowVersionId": "qc-sample@v000001",
+      "forkReplayed": true,
+      "forkedFromRunId": "00000000-0000-0000-0000-000000000014",
+      "forkedFromTask": "report",
+      "inputs": {
+        "inputs": {},
+        "vars": {}
+      },
+      "manifestDigest": "0000000000000007",
+      "projectId": "00000000-0000-0000-0000-000000000002",
+      "runId": "00000000-0000-0000-0000-000000000015",
+      "sessionId": "00000000-0000-0000-0000-000000000016",
+      "state": "failed",
+      "terminalReason": "task \"report\" acceptance_failed",
+      "totalTokensUsed": 4200,
+      "updatedAt": "2026-01-01T00:00:11Z"
+    },
+    {
+      "createdAt": "2026-01-01T00:00:11Z",
+      "finishedAt": "2026-01-01T00:00:11Z",
+      "flowVersionId": "qc-sample@v000001",
       "inputs": {
         "inputs": {},
         "vars": {}
@@ -913,10 +944,9 @@ export const listSessionGraphRuns200: WorkerOperationResponse<"listSessionGraphR
       "manifestDigest": "0000000000000007",
       "projectId": "00000000-0000-0000-0000-000000000002",
       "runId": "00000000-0000-0000-0000-000000000014",
-      "sessionId": "00000000-0000-0000-0000-000000000015",
-      "state": "failed",
-      "terminalReason": "task \"report\" acceptance_failed",
-      "totalTokensUsed": 4200,
+      "sessionId": "00000000-0000-0000-0000-000000000016",
+      "state": "completed",
+      "totalTokensUsed": 2300,
       "updatedAt": "2026-01-01T00:00:11Z"
     }
   ]

@@ -264,3 +264,73 @@ func markInheritedVerdict(verdict json.RawMessage) json.RawMessage {
 	}
 	return out
 }
+
+// InheritedNodeUsage derives the token spend of a forked run's copied ancestor
+// checkpoints from the source run's child budget ledger. A fork clears its own
+// child ids and starts total_tokens_used at 0 (it counts only its own spend), so
+// the inherited amount is read from the parent at Inspector time and never
+// stored. available is false when the source run or its nodes cannot be read
+// (deleted / legacy), so the caller shows "inherited usage unavailable" rather
+// than a misleading zero. A non-forked run returns available=false with no map.
+func (r *AgentFlowRunRepo) InheritedNodeUsage(ctx context.Context, run *domain.RunAgentFlow) (map[string]int64, bool, error) {
+	if run.ForkedFromRunID == "" {
+		return nil, false, nil
+	}
+	if _, err := r.GetRun(ctx, run.ForkedFromRunID); err != nil {
+		return nil, false, nil
+	}
+	parentNodes, err := r.ListNodes(ctx, run.ForkedFromRunID)
+	if err != nil {
+		return nil, false, nil
+	}
+	parentByHandle := make(map[string]*domain.RunAgentFlowNode, len(parentNodes))
+	for _, node := range parentNodes {
+		parentByHandle[node.Handle] = node
+	}
+	forkNodes, err := r.ListNodes(ctx, run.RunID)
+	if err != nil {
+		return nil, false, err
+	}
+	children := &OrchestratorChildren{DB: r.DB}
+	usage := make(map[string]int64)
+	for _, node := range forkNodes {
+		if node.TerminalState != domain.FlowNodeCompleted {
+			continue
+		}
+		parent := parentByHandle[node.Handle]
+		if parent == nil {
+			continue
+		}
+		var tokens int64
+		for _, childID := range inheritedChildIDs(parent) {
+			childUsage, err := children.ChildUsage(ctx, childID)
+			if err != nil {
+				return nil, false, err
+			}
+			tokens += childUsage.Tokens
+		}
+		if tokens > 0 {
+			usage[node.Handle] = tokens
+		}
+	}
+	return usage, true, nil
+}
+
+// inheritedChildIDs gathers the child Run ids recorded on a source node (the
+// single hero child plus the fan_out set), deduplicated, mirroring the
+// orchestrator's settlement gather so the inherited sum covers the same children.
+func inheritedChildIDs(node *domain.RunAgentFlowNode) []string {
+	seen := map[string]bool{}
+	var ids []string
+	add := func(id string) {
+		if id != "" && !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
+	add(node.ChildRunID)
+	for _, id := range node.ChildRunIDs {
+		add(id)
+	}
+	return ids
+}

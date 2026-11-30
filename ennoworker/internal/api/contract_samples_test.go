@@ -929,6 +929,52 @@ func TestContractSamples(t *testing.T) {
 			node.attempts, node.optional)
 		require.NoError(t, err)
 	}
+	// The same run is also a fork, so the detail sample pins inheritedUsage (the
+	// copied ancestors' spend, read from the source run's child budget ledger) and
+	// the list/detail samples pin the lineage fields. The source run and its two
+	// completed ancestors' child budgets are seeded here; the fork's own nodes keep
+	// their verdicts unflagged, so the acceptance summary above is unchanged.
+	const sampleGraphParentID = "6c2e9a4f-1b7d-4c8e-a3f2-9d0b5e7c1a24"
+	_, err = graphSessionDB.Exec(`INSERT INTO run_agent_flow
+		(run_id,session_id,project_id,flow_version_id,manifest_digest,inputs_json,state,
+		 total_tokens_used,created_at,updated_at,finished_at,definition_json,config_digest)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		sampleGraphParentID, graphSession.ID, project.Project.ID, "qc-sample@v000001",
+		"4b1d0a7c9e2f3568", `{"inputs":{},"vars":{}}`, "completed", 2300,
+		sampleGraphTime, sampleGraphTime, sampleGraphTime, "{}", "sha256:"+strings.Repeat("0", 64))
+	require.NoError(t, err)
+	// A self-referencing delegated_agent anchor satisfies the agent_runs CHECK
+	// (delegated_agent needs a parent_run_id) without seeding a turn/message; the
+	// ancestor children below hang off it so their run_budgets rows have a valid FK.
+	const sampleGraphAnchorID = "3b8f1c2e-9a4d-4e7b-8c1f-2a5d0e9b7c34"
+	_, err = graphSessionDB.Exec(`INSERT INTO agent_runs (id,session_id,run_kind,parent_run_id,created_at)
+		VALUES (?,?,?,?,?)`, sampleGraphAnchorID, graphSession.ID, "delegated_agent", sampleGraphAnchorID, sampleGraphTime)
+	require.NoError(t, err)
+	for _, ancestor := range []struct {
+		index   int
+		handle  string
+		childID string
+		tokens  int
+	}{
+		{index: 0, handle: "collect", childID: "qc-child-collect", tokens: 1500},
+		{index: 1, handle: "validate", childID: "qc-child-validate", tokens: 800},
+	} {
+		_, err = graphSessionDB.Exec(`INSERT INTO run_agent_flow_nodes
+			(run_id,task_index,handle,terminal_state,child_run_id,created_at,finished_at)
+			VALUES (?,?,?,?,?,?,?)`,
+			sampleGraphParentID, ancestor.index, ancestor.handle, "completed",
+			ancestor.childID, sampleGraphTime, sampleGraphTime)
+		require.NoError(t, err)
+		_, err = graphSessionDB.Exec(`INSERT INTO agent_runs (id,session_id,run_kind,parent_run_id,created_at)
+			VALUES (?,?,?,?,?)`, ancestor.childID, graphSession.ID, "delegated_agent", sampleGraphAnchorID, sampleGraphTime)
+		require.NoError(t, err)
+		_, err = graphSessionDB.Exec(`INSERT INTO run_budgets (run_id,reserved_at,consumed_tokens) VALUES (?,?,?)`,
+			ancestor.childID, sampleGraphTime, ancestor.tokens)
+		require.NoError(t, err)
+	}
+	_, err = graphSessionDB.Exec(`UPDATE run_agent_flow SET forked_from_run_id=?, forked_from_task=? WHERE run_id=?`,
+		sampleGraphParentID, "report", sampleGraphRunID)
+	require.NoError(t, err)
 	samples.record(contractSampleRequest{
 		method: http.MethodGet, route: "/v1/sessions/{sessionID}/graph-runs", auth: true,
 		values: map[string]string{"sessionID": graphSession.ID}, status: http.StatusOK,

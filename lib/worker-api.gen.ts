@@ -5547,6 +5547,14 @@ export interface operations {
                             run: components["schemas"]["RunAgentFlow"];
                             nodes: components["schemas"]["RunAgentFlowNode"][];
                             flowVersion?: number;
+                            /** @description Present only for a forked run: the token spend of the copied ancestor checkpoints, which the fork's own totalTokensUsed excludes. available=false means the source run could not be read (inherited usage unavailable), not zero spend. */
+                            inheritedUsage?: {
+                                available: boolean;
+                                totalTokens: number;
+                                byHandle?: {
+                                    [key: string]: number;
+                                };
+                            };
                         };
                     };
                 };

@@ -550,6 +550,19 @@ paths:
                             type: array
                             items: { $ref: "#/components/schemas/RunAgentFlowNode" }
                           flowVersion: { type: integer }
+                          inheritedUsage:
+                            type: object
+                            additionalProperties: false
+                            required: [available, totalTokens]
+                            description: >
+                              Present only for a forked run: the token spend of the copied
+                              ancestor checkpoints, which the fork's own totalTokensUsed
+                              excludes. available=false means the source run could not be
+                              read (inherited usage unavailable), not zero spend.
+                            properties:
+                              available: { type: boolean }
+                              totalTokens: { type: integer }
+                              byHandle: { type: object, additionalProperties: { type: integer } }
         "404": { $ref: "#/components/responses/Error" }
   /v1/sessions/{sessionID}/graph-runs/{runID}/check-approvals:
     parameters:
