@@ -128,6 +128,10 @@ A task is a checkpoint: it is written when the node completes, so a resume never
 - **The Graph's `max_total_tokens` is mandatory**; publish rejects a missing value
 - A task's `budget.tokens` can tighten one task's ceiling
 - Crossing the Graph budget terminalises as `budget_exceeded` and stops unfinished tasks
+- Budget is counted per run: a fork (a new run replayed from a terminal run's checkpoint) counts
+  only its own spend and does not inherit the source run's already-used tokens. The Inspector shows
+  the copied ancestors' spend separately as inherited usage; if the source run can no longer be read,
+  that inherited usage is shown as unavailable, not as zero.
 
 ## Publish and enable
 

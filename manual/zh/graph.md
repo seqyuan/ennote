@@ -122,6 +122,8 @@ Task 是 checkpoint：每个节点完成时写入，所以恢复时不需要重�
 - **Graph 级 `max_total_tokens` 必填**，发布时缺失直接拒绝
 - Task 级 `budget.tokens` 可以收紧单个任务的额度
 - 累计超过 Graph 预算，以 `budget_exceeded` 终结，并停掉未完成的任务
+- 预算按 run 计：fork（从终态 run 的 checkpoint 重放出的新 run）只计自己花费，不继承父 run 已用量。
+  Inspector 把复制祖先的花费单独标为「继承用量」展示；若父 run 已不可读，继承用量显示为「不可得」，而非 0。
 
 ## 发布与启用
 

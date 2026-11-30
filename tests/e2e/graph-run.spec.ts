@@ -125,6 +125,9 @@ type RunDetail = {
     flowVersionId: string;
     terminalReason?: string;
     totalTokensUsed: number;
+    forkedFromRunId?: string;
+    forkedFromTask?: string;
+    forkReplayed?: boolean;
   };
   nodes: {
     handle: string;
@@ -133,6 +136,11 @@ type RunDetail = {
     childRunId?: string;
     outputRef?: Record<string, unknown>;
   }[];
+  inheritedUsage?: {
+    available: boolean;
+    totalTokens: number;
+    byHandle?: Record<string, number>;
+  };
 };
 
 const TERMINAL_FLOW_STATES = new Set(["completed", "failed", "cancelled", "convergence_exceeded", "budget_exceeded"]);
@@ -285,6 +293,162 @@ test("a Graph Run of a local-Hero Task reaches a terminal verdict on the live Wo
     expect(provider.requests).toHaveLength(1);
     const advertised = (provider.requests[0].tools ?? []) as { function?: { name?: string } }[];
     expect(advertised.map((tool) => tool.function?.name)).toContain("submit_result");
+  } finally {
+    await provider.close();
+    if (projectID !== null) await ignoreFailure(() => workerApi(request, origin, "delete", `/v1/projects/${projectID}`));
+    if (modelID !== null) await ignoreFailure(() => workerApi(request, origin, "delete", `/v1/model-profiles/${modelID}`));
+    if (providerID !== null) await ignoreFailure(() => workerApi(request, origin, "delete", `/v1/provider-profiles/${providerID}`));
+    if (graphPath !== null) rmSync(dirname(graphPath), { recursive: true, force: true });
+    if (workspace !== null) rmSync(workspace, { recursive: true, force: true });
+  }
+});
+
+test("a fork replays from a task without re-running its completed ancestor", async ({ page, request }) => {
+  test.setTimeout(120_000);
+  const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const graphID = `e2e-fork-${stamp}`;
+  const providerKey = `e2e-fork-local-${stamp}`;
+  // Three scripted submit_result answers: the source run's produce then review,
+  // then the fork's review. The fork's produce is a copied checkpoint, so a fourth
+  // provider call would mean the ancestor was wrongly re-dispatched.
+  const submitResult = (source: string): ScriptedReply => ({
+    toolCalls: [{
+      name: "submit_result",
+      arguments: { status: "completed", summary: "E2E fork marker.", payload: { marker: MARKER, source } },
+    }],
+  });
+  const provider = await startScriptedProvider([
+    submitResult("produce"), submitResult("review"), submitResult("fork-review"),
+  ]);
+  let origin = "";
+  let workspace: string | null = null;
+  let graphPath: string | null = null;
+  let projectID: string | null = null;
+  let modelID: string | null = null;
+  let providerID: string | null = null;
+  try {
+    await page.goto("/");
+    origin = new URL(page.url()).origin;
+
+    const createdProvider = await workerApi<{ id: string }>(request, origin, "post", "/v1/provider-profiles", {
+      name: `E2E Fork Local ${stamp}`, key: providerKey, providerType: "openai-compatible",
+      baseUrl: provider.baseURL, apiKey: "e2e-key",
+    });
+    providerID = createdProvider.id;
+    const model = await workerApi<{ id: string }>(request, origin, "post", "/v1/model-profiles", {
+      providerId: createdProvider.id, modelName: "e2e-echo", displayName: `E2E Fork Echo ${stamp}`,
+      contextWindow: 8000, maxOutputTokens: 256, supportsToolUse: true,
+      thinkingDialect: "none", supportedThinkingEfforts: ["default"], isDefault: true,
+    });
+    modelID = model.id;
+    const listing = await workerApi<{ roots: string[] }>(request, origin, "get", "/v1/host/directories");
+    workspace = (await workerApi<{ path: string }>(request, origin, "post", "/v1/host/directories", {
+      path: listing.roots[0], name: `ennote-e2e-fork-ws-${stamp}`,
+    })).path;
+    const created = await workerApi<{ project: { id: string } }>(request, origin, "post", "/v1/projects", {
+      name: `E2E fork project ${stamp}`, hostPath: workspace,
+    });
+    projectID = created.project.id;
+    const session = await workerApi<{ id: string }>(
+      request, origin, "post", `/v1/projects/${projectID}/sessions`,
+      { title: `E2E fork session ${stamp}`, defaultModelProfileId: model.id },
+    );
+
+    const graph = await workerApi<{ id: string; digest: string; path: string }>(
+      request, origin, "post", "/v1/graphs", { id: graphID, name: `E2E fork graph ${stamp}` },
+    );
+    graphPath = graph.path;
+    const localHero = {
+      schemaVersion: 1, handle: "e2e-hero", name: `E2E Fork Hero ${stamp}`,
+      description: "Deterministic Hero for the fork guard", positioning: "",
+      icon: "bot", color: "neutral",
+      model: { ref: `${providerKey}/e2e-echo`, thinkingEffort: "default", fallbacks: [] },
+      skills: [], authority: "read_only", permissionCeiling: "auto", allowedTools: ["read"],
+      context: { defaultMode: "task_only", allowedModes: ["task_only"], ownExecutionContinuity: "none" },
+      delegation: {
+        admission: "auto_within_budget", allowedCallerKinds: ["host"], allowedStrategies: ["single"],
+        maxInvocationsPerParentRun: 4, maxConcurrentInstances: 4,
+        budgetCeiling: {
+          maxModelCalls: 4, maxToolCalls: 4, maxTotalTokens: 20000,
+          maxOutputTokens: 2000, maxCostUsdMicros: 0, maxWallTimeMs: 60000,
+        },
+      },
+      outputContract: "text-v1", maxLoopIterations: 4, prompt: "Submit one structured result.",
+    };
+    const produce = await workerApi<{ digest: string }>(request, origin, "patch", `/v1/graphs/${graphID}`, {
+      expectedDigest: graph.digest,
+      task: { id: "produce", value: { hero: "local/e2e-hero", goal: "Produce the marker.", budget: { tokens: 4000 } } },
+      localHero,
+    });
+    // review depends on produce, so produce is a transitive ancestor of the fork
+    // point and is copied as a checkpoint rather than re-run.
+    await workerApi(request, origin, "patch", `/v1/graphs/${graphID}`, {
+      expectedDigest: produce.digest,
+      task: {
+        id: "review",
+        value: { hero: "local/e2e-hero", goal: "Review the marker.", budget: { tokens: 4000 }, depends: ["produce"] },
+      },
+    });
+
+    const revision = await workerApi<{ version: number }>(request, origin, "post", `/v1/graphs/${graphID}/publish`);
+    expect(revision.version).toBe(1);
+    await workerApi(request, origin, "put", `/v1/projects/${projectID}/graph-bindings/${graphID}`, {
+      enabled: true, revision: "v000001",
+    });
+
+    const started = await workerApi<{ runId: string }>(
+      request, origin, "post", `/v1/graphs/${graphID}/runs`, { sessionId: session.id },
+    );
+    const readRun = (runId: string) => workerApi<RunDetail>(
+      request, origin, "get", `/v1/sessions/${session.id}/graph-runs/${runId}`,
+    );
+    const waitTerminal = async (runId: string) => {
+      let detail = await readRun(runId);
+      const deadline = Date.now() + 60_000;
+      while (!TERMINAL_FLOW_STATES.has(detail.run.state) && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        detail = await readRun(runId);
+      }
+      expect(TERMINAL_FLOW_STATES.has(detail.run.state), `Run did not settle: ${describeRun(detail)}`).toBeTruthy();
+      return detail;
+    };
+
+    const source = await waitTerminal(started.runId);
+    expect(source.run.state, describeRun(source)).toBe("completed");
+    expect(source.nodes).toHaveLength(2);
+    expect(source.nodes.every((node) => node.terminalState === "completed"), describeRun(source)).toBeTruthy();
+    expect(provider.requests).toHaveLength(2);
+
+    // Fork from review: produce is copied, review re-runs. The source stays read-only.
+    const forked = await workerApi<{ runId: string; forkedFromRunId: string; forkedFromTask: string; forkReplayed: boolean }>(
+      request, origin, "post", `/v1/sessions/${session.id}/graph-runs/${started.runId}/fork`, { fromTask: "review" },
+    );
+    expect(forked.runId).not.toBe(started.runId);
+    expect(forked.forkedFromRunId).toBe(started.runId);
+    expect(forked.forkedFromTask).toBe("review");
+    expect(forked.forkReplayed).toBe(true);
+
+    const fork = await waitTerminal(forked.runId);
+    expect(fork.run.state, describeRun(fork)).toBe("completed");
+    const forkProduce = fork.nodes.find((node) => node.handle === "produce");
+    const forkReview = fork.nodes.find((node) => node.handle === "review");
+    expect(forkProduce?.terminalState, describeRun(fork)).toBe("completed");
+    expect(forkReview?.terminalState, describeRun(fork)).toBe("completed");
+    // Only the fork's review consulted the provider; the copied produce ancestor
+    // was not re-dispatched (a fourth call would mean it was).
+    expect(provider.requests).toHaveLength(3);
+    // The copied ancestor's spend is projected as inherited usage, read from the
+    // source run's child ledger. The scripted provider reports no token usage, so
+    // the amount is zero here; the positive-amount derivation is covered by the
+    // Go handler test. What matters live is that the projection is present and
+    // available, and the fork's own total never exceeds the source's.
+    expect(fork.inheritedUsage?.available).toBe(true);
+    expect(fork.run.totalTokensUsed).toBeLessThanOrEqual(source.run.totalTokensUsed);
+
+    // The source run is unchanged by the fork.
+    const sourceAfter = await readRun(started.runId);
+    expect(sourceAfter.run.state).toBe("completed");
+    expect(sourceAfter.run.totalTokensUsed).toBe(source.run.totalTokensUsed);
   } finally {
     await provider.close();
     if (projectID !== null) await ignoreFailure(() => workerApi(request, origin, "delete", `/v1/projects/${projectID}`));
