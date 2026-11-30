@@ -87,8 +87,10 @@ func TestFanOutOverBindsItemPerInstance(t *testing.T) {
 }
 
 // N9 re-dispatch clause: a resume resets the failed node, and "template +
-// frozen inputs" is a pure function input - the same instance must get the
-// same goal on the second round, not just on the first.
+// frozen inputs" is a pure function input - the re-dispatched instance must get
+// the same goal on the second round, not just on the first. B2 keeps the
+// completed instance's result across the resume, so only the failed instance
+// (scan-1) runs again; its two dispatches must be the same work.
 func TestFanOutOverRedispatchRepeatsTheSameInstanceGoals(t *testing.T) {
 	fake, err := newFakeStore(overDef(2, 4))
 	require.NoError(t, err)
@@ -118,11 +120,12 @@ func TestFanOutOverRedispatchRepeatsTheSameInstanceGoals(t *testing.T) {
 	assert.Equal(t, domain.FlowStateCompleted, waitTerminal(t, fake))
 
 	rounds := scanAssignments(children)
-	for _, handle := range []string{"scan-0", "scan-1"} {
-		require.Len(t, rounds[handle], 2, "%s ran on both rounds", handle)
-		assert.Equal(t, rounds[handle][0], rounds[handle][1],
-			"%s: the same instance re-dispatched must be the same work", handle)
-	}
+	// B2: the completed instance is preserved across the resume (one dispatch);
+	// the failed instance is re-dispatched and must get the same goal both times.
+	require.Len(t, rounds["scan-0"], 1, "the completed instance is not re-run on resume")
+	require.Len(t, rounds["scan-1"], 2, "the failed instance ran on both rounds")
+	assert.Equal(t, rounds["scan-1"][0], rounds["scan-1"][1],
+		"the same instance re-dispatched must be the same work")
 	assert.Equal(t, 1, children.dispatched("producer"), "resume does not replay a completed checkpoint")
 }
 

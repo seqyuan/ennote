@@ -817,6 +817,16 @@ func (o *Orchestrator) reconcileCrashedNodes(ctx context.Context, runID string, 
 		if node.TerminalState != domain.FlowNodeRunning {
 			continue
 		}
+		// A fan_out node with persisted per-instance state recovers per instance:
+		// completed instances keep their results, the rest are re-dispatched within
+		// their retry budget. A legacy fan_out node (no instance state) falls through
+		// to the whole-node reset below.
+		if def.Tasks[node.Handle].FanOut != nil && len(node.FanOutInstances) > 0 {
+			if err := o.reconcileFanOutNode(ctx, runID, node); err != nil {
+				return err
+			}
+			continue
+		}
 		reset := func() {
 			// A crash consumed the attempt it was running: the reset SPENDS it, so
 			// retry.max stays an upper bound on dispatches instead of a budget a

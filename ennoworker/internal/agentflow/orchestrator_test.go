@@ -205,6 +205,10 @@ func (f *fakeStore) UpdateNode(ctx context.Context, runID string, upd NodeUpdate
 				f.nodes[i].AcceptanceVerdict = append(json.RawMessage(nil), (*upd.AcceptanceVerdict)...)
 			}
 		}
+		// Tri-state per-instance map: nil leaves it, non-nil writes the full slice.
+		if upd.FanOutInstances != nil {
+			f.nodes[i].FanOutInstances = append([]domain.FlowFanOutInstance(nil), (*upd.FanOutInstances)...)
+		}
 		if upd.SetState == domain.FlowNodeCancelled {
 			f.cancelWrites[upd.TaskIndex]++
 		}
