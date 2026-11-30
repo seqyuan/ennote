@@ -4054,6 +4054,17 @@ components:
           items: { type: string }
           description: Frozen declared write scopes (scheduling only, not isolation)
         errorCode: { type: string }
+        resumeAt:
+          type: string
+          format: date-time
+          description: When an infrastructure-held node becomes dispatchable again; absent unless the node is held (pending but delayed by a provider rate-limit or credential failure)
+        holdReason:
+          type: string
+          enum: [rate_limited, auth_required]
+          description: The infrastructure kind of the current hold; absent when the node is not held
+        holdCount:
+          type: integer
+          description: How many infrastructure holds this node has taken (0 before the first); bounded independently of the retry budget
         createdAt: { type: string }
         finishedAt: { type: string }
     FlowFanOutInstance:
@@ -6053,10 +6064,10 @@ components:
         id: { type: string }
         projectId: { type: string }
         sessionId: { type: string }
-        sourceKind: { type: string, enum: [tool_approval, delegation_approval, delegation_item, delegation_completion] }
+        sourceKind: { type: string, enum: [tool_approval, delegation_approval, delegation_item, delegation_completion, flow_node] }
         sourceId: { type: string }
         sourceGeneration: { type: integer }
-        kind: { type: string, enum: [approval_required, needs_input, delegation_completed, delegation_failed] }
+        kind: { type: string, enum: [approval_required, needs_input, delegation_completed, delegation_failed, infra_hold] }
         requiresAction: { type: boolean }
         status: { type: string, enum: [pending, resolved, dismissed] }
         display: { type: object }

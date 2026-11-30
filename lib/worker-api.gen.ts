@@ -2649,6 +2649,18 @@ export interface components {
             /** @description Frozen declared write scopes (scheduling only, not isolation) */
             writes?: string[];
             errorCode?: string;
+            /**
+             * Format: date-time
+             * @description When an infrastructure-held node becomes dispatchable again; absent unless the node is held (pending but delayed by a provider rate-limit or credential failure)
+             */
+            resumeAt?: string;
+            /**
+             * @description The infrastructure kind of the current hold; absent when the node is not held
+             * @enum {string}
+             */
+            holdReason?: "rate_limited" | "auth_required";
+            /** @description How many infrastructure holds this node has taken (0 before the first); bounded independently of the retry budget */
+            holdCount?: number;
             createdAt?: string;
             finishedAt?: string;
         };
@@ -4208,11 +4220,11 @@ export interface components {
             projectId: string;
             sessionId: string;
             /** @enum {string} */
-            sourceKind: "tool_approval" | "delegation_approval" | "delegation_item" | "delegation_completion";
+            sourceKind: "tool_approval" | "delegation_approval" | "delegation_item" | "delegation_completion" | "flow_node";
             sourceId: string;
             sourceGeneration: number;
             /** @enum {string} */
-            kind: "approval_required" | "needs_input" | "delegation_completed" | "delegation_failed";
+            kind: "approval_required" | "needs_input" | "delegation_completed" | "delegation_failed" | "infra_hold";
             requiresAction: boolean;
             /** @enum {string} */
             status: "pending" | "resolved" | "dismissed";
