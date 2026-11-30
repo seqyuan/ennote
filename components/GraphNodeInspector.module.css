@@ -89,3 +89,53 @@
 .empty {
   color: var(--text-dim);
 }
+.attempts {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.attempt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+.attemptLabel {
+  color: var(--text);
+}
+.attemptStatus {
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+}
+.attempt[data-attempt-status="succeeded"] .attemptStatus { color: var(--success); }
+.attempt[data-attempt-status="failed"] .attemptStatus { color: var(--danger); }
+.attempt[data-attempt-status="cancelled"] .attemptStatus,
+.attempt[data-attempt-status="blocked"] .attemptStatus { color: var(--warning); }
+.attemptError {
+  color: var(--danger);
+  font-family: var(--font-mono);
+}
+.diff {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.diffBody {
+  margin: 0;
+  padding: 6px 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-selected);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  white-space: pre;
+}
+.diffLine { display: block; }
+.diffLine[data-diff-kind="removed"] { color: var(--danger); }
+.diffLine[data-diff-kind="added"] { color: var(--success); }
+.diffLine[data-diff-kind="context"] { color: var(--text-dim); }

@@ -26,6 +26,22 @@ function fulfill(route: Route, data: unknown) {
   return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data }) });
 }
 
+// Two dispatches of collector: the first attempt counted 3, a retry counted 4.
+// Each dispatch is its own delegation group keyed by the flow tool-call prefix.
+const childPage = {
+  parentRunId: run.runId,
+  groups: [
+    { id: "grp-1", parentToolCallId: `flow:${run.runId}:collector:100`, strategy: "single", status: "settled", createdAt: now,
+      children: [{ itemId: "i1", name: "collector", heroHandle: "h", heroDisplayName: "H", itemStatus: "failed",
+        childRunId: "child-run-0000", errorCode: "acceptance_failed", createdAt: now,
+        result: { status: "completed", summary: "first", payload: { marker: "inspector-e2e", count: 3 } } }] },
+    { id: "grp-2", parentToolCallId: `flow:${run.runId}:collector:200`, strategy: "single", status: "settled", createdAt: "2026-08-07T00:05:00Z",
+      children: [{ itemId: "i2", name: "collector", heroHandle: "h", heroDisplayName: "H", itemStatus: "succeeded",
+        childRunId: "child-run-0001", createdAt: "2026-08-07T00:05:00Z",
+        result: { status: "completed", summary: "retry", payload: { marker: "inspector-e2e", count: 4 } } }] },
+  ],
+};
+
 async function openGraphTab(page: Page) {
   await page.route("**/api/worker/v1/**", async (route) => {
     const url = new URL(route.request().url());
@@ -36,6 +52,7 @@ async function openGraphTab(page: Page) {
     if (path === `/v1/projects/${project.id}/sessions`) return fulfill(route, [session]);
     if (path === `/v1/sessions/${session.id}/graph-runs`) return fulfill(route, [run]);
     if (path === `/v1/sessions/${session.id}/graph-runs/${run.runId}`) return fulfill(route, { run, nodes, flowVersion: 1 });
+    if (path === `/v1/runs/${run.runId}/children`) return fulfill(route, childPage);
     if (path === `/v1/sessions/${session.id}`) return fulfill(route, session);
     if (path === `/v1/sessions/${session.id}/active-run`) return fulfill(route, null);
     if (path === `/v1/sessions/${session.id}/messages`) return fulfill(route, { messages: [], hasMore: false, activeLeafMessageId: null });
@@ -77,4 +94,33 @@ test("a node row expands a read-only checkpoint inspector", async ({ page }) => 
   await nodeRow(page, "summariser").click();
   await expect(card(page).getByTestId("graph-node-inspector")).toContainText("No checkpoint yet.");
   await expect(card(page).getByTestId("graph-node-output")).toHaveCount(0);
+});
+
+test("a retried task shows its attempt history and the change since the previous attempt", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openGraphTab(page);
+
+  await nodeRow(page, "collector").click();
+  const inspector = card(page).getByTestId("graph-node-inspector");
+
+  // Both dispatches are listed oldest first, with the failed first attempt's code.
+  const list = inspector.getByTestId("graph-attempt-list");
+  await expect(list).toContainText("Attempt 1");
+  await expect(list).toContainText("Attempt 2");
+  await expect(list).toContainText("acceptance_failed");
+  await expect(list.locator('[data-attempt-status="failed"]')).toHaveCount(1);
+  await expect(list.locator('[data-attempt-status="succeeded"]')).toHaveCount(1);
+
+  // The diff between the two attempts' payloads marks the changed line removed
+  // and added, and leaves the unchanged marker line as context.
+  const diff = inspector.getByTestId("graph-attempt-diff");
+  await expect(diff).toBeVisible();
+  await expect(diff.locator('[data-diff-kind="removed"]')).toContainText('"count": 3');
+  await expect(diff.locator('[data-diff-kind="added"]')).toContainText('"count": 4');
+  await expect(diff.locator('[data-diff-kind="context"]').filter({ hasText: '"marker": "inspector-e2e"' })).toHaveCount(1);
+
+  // A task with a single dispatch has no diff to show.
+  await nodeRow(page, "collector").click();
+  await nodeRow(page, "summariser").click();
+  await expect(card(page).getByTestId("graph-attempt-diff")).toHaveCount(0);
 });

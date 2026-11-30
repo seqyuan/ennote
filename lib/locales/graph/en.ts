@@ -75,4 +75,7 @@ export const graphEn: Record<string, string> = {
   "graph.inspector.checks": "Acceptance checks",
   "graph.inspector.output": "Output",
   "graph.inspector.noCheckpoint": "No checkpoint yet.",
+  "graph.attempts.title": "Attempt history",
+  "graph.attempts.label": "Attempt {n}",
+  "graph.diff.title": "Change since previous attempt",
 };

@@ -75,4 +75,7 @@ export const graphZhCN: Record<string, string> = {
   "graph.inspector.checks": "验收检查",
   "graph.inspector.output": "输出",
   "graph.inspector.noCheckpoint": "暂无 checkpoint。",
+  "graph.attempts.title": "尝试历史",
+  "graph.attempts.label": "第 {n} 次",
+  "graph.diff.title": "相对上次尝试的变化",
 };
