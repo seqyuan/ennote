@@ -4431,6 +4431,8 @@ components:
         sha256: { type: string }
         width: { type: integer }
         height: { type: integer }
+        sourceKind: { type: string }
+        retentionClass: { type: string }
         createdAt: { type: string, format: date-time }
     ArtifactReference:
       type: object

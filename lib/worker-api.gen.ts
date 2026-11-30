@@ -2919,6 +2919,8 @@ export interface components {
             sha256: string;
             width?: number;
             height?: number;
+            sourceKind?: string;
+            retentionClass?: string;
             /** Format: date-time */
             createdAt: string;
         };
