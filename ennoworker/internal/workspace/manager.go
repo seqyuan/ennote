@@ -26,6 +26,23 @@ type Manager struct {
 	// not reference. They cover the Ennote home, whose config holds provider
 	// credentials that plain host execution could otherwise read.
 	ProtectedPaths []string
+	// Worktree, when set, narrows the shared git directory bind for a linked
+	// worktree workspace (Jail.Root() is the worktree root). The common git
+	// directory is bound read-only; only the object store, this task's ref
+	// prefix directory, reflogs and this task's worktree admin are writable.
+	// nil keeps today's single canonical-workspace bind.
+	Worktree *WorktreeMount
+}
+
+// WorktreeMount carries the narrowed git-directory binds for an isolated
+// linked-worktree workspace. All paths are canonical absolute host paths.
+// CommonDir is the shared git directory (bound read-only); RefPrefixDir is
+// refs/heads/<namespace> and AdminDir is worktrees/<name>, the only writable
+// git subpaths besides the object store and reflogs derived from CommonDir.
+type WorktreeMount struct {
+	CommonDir    string
+	RefPrefixDir string
+	AdminDir     string
 }
 
 // NewManager creates a Manager with workspace-only (backward compatible).

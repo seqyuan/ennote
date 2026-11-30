@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -67,4 +68,72 @@ func TestSandboxNoneRejectsWorkspaceConfigDir(t *testing.T) {
 	require.Error(t, manager.ValidateCommand("echo '{}' > .ennote/config.json"))
 	require.Error(t, manager.ValidateCommand("cat "+root+"/.ennote/config.json"))
 	require.NoError(t, manager.ValidateCommand("echo hello > notes.txt"))
+}
+
+// bindMode returns the bwrap bind flag ("--bind"/"--ro-bind") for dest, or ""
+// when the path is not bound. The last bind for a dest wins (overlay order).
+func bindMode(args []string, dest string) string {
+	mode := ""
+	for i := 0; i+2 < len(args); i++ {
+		if (args[i] == "--bind" || args[i] == "--ro-bind") && args[i+2] == dest {
+			mode = args[i]
+		}
+	}
+	return mode
+}
+
+func TestBubblewrapNarrowsWorktreeGitDirBinds(t *testing.T) {
+	wtRoot := t.TempDir()
+	jail, err := NewJail(wtRoot)
+	require.NoError(t, err)
+	g := filepath.Join(t.TempDir(), ".git")
+	refPrefix := filepath.Join(g, "refs", "heads", "ennote", "flow", "task")
+	admin := filepath.Join(g, "worktrees", "flow-task")
+	manager := &Manager{
+		Jail: jail,
+		Mode: SandboxBubblewrap,
+		Worktree: &WorktreeMount{
+			CommonDir:    g,
+			RefPrefixDir: refPrefix,
+			AdminDir:     admin,
+		},
+	}
+
+	args := buildBwrapArgs(manager)
+	assert.Equal(t, "--bind", bindMode(args, "/workspace"), "worktree root is the writable workspace")
+	assert.Equal(t, "--ro-bind", bindMode(args, g), "shared git dir is read-only")
+	assert.Equal(t, "--bind", bindMode(args, filepath.Join(g, "objects")), "object store writable")
+	assert.Equal(t, "--ro-bind", bindMode(args, filepath.Join(g, "refs")), "refs read-only overall")
+	assert.Equal(t, "--bind", bindMode(args, refPrefix), "own ref prefix dir writable")
+	assert.Equal(t, "--bind", bindMode(args, filepath.Join(g, "logs")), "reflogs writable")
+	assert.Equal(t, "--bind", bindMode(args, admin), "own worktree admin writable")
+	// Canonical config/hooks/packed-refs and other branches must NOT be
+	// writable: they carry no rw overlay and inherit the read-only git dir.
+	assert.NotEqual(t, "--bind", bindMode(args, filepath.Join(g, "config")))
+	assert.NotEqual(t, "--bind", bindMode(args, filepath.Join(g, "hooks")))
+	assert.NotEqual(t, "--bind", bindMode(args, filepath.Join(g, "packed-refs")))
+	assert.NotEqual(t, "--bind", bindMode(args, filepath.Join(g, "refs", "heads", "main")))
+	// The .ennote mask still applies on the worktree root.
+	assert.Equal(t, "--tmpfs", bindModeTmpfs(args, "/workspace/.ennote"))
+}
+
+func TestBubblewrapNoWorktreeKeepsSingleBind(t *testing.T) {
+	manager, err := NewManager(t.TempDir(), t.TempDir(), "", SandboxBubblewrap)
+	require.NoError(t, err)
+	args := buildBwrapArgs(manager)
+	assert.Nil(t, manager.Worktree)
+	// No git-dir binds when isolation is off.
+	for _, a := range args {
+		assert.NotContains(t, a, "/objects")
+	}
+	assert.Equal(t, "--bind", bindMode(args, "/workspace"))
+}
+
+func bindModeTmpfs(args []string, dest string) string {
+	for i := 0; i+1 < len(args); i++ {
+		if args[i] == "--tmpfs" && args[i+1] == dest {
+			return "--tmpfs"
+		}
+	}
+	return ""
 }

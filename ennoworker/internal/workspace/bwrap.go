@@ -96,6 +96,26 @@ func buildBwrapArgsMode(m *Manager, readOnlyWorkspace bool) []string {
 	// inside the sandbox (a shell redirect bypasses the write-tool jail check).
 	args = append(args, "--tmpfs", "/workspace/.ennote")
 
+	// Linked-worktree isolation: the worktree's .git file points at the shared
+	// git directory outside /workspace, so git needs it bound at its real host
+	// path. Bind it read-only and overlay writable only on the subpaths a
+	// commit must write: the object store, this task's ref prefix directory
+	// (ref locks need the parent dir writable), reflogs and this task's admin.
+	// Canonical config/hooks/packed-refs and other branches stay read-only.
+	if m.Worktree != nil {
+		g := m.Worktree.CommonDir
+		args = append(args, "--ro-bind", g, g)
+		args = append(args, "--bind", filepath.Join(g, "objects"), filepath.Join(g, "objects"))
+		args = append(args, "--ro-bind", filepath.Join(g, "refs"), filepath.Join(g, "refs"))
+		if m.Worktree.RefPrefixDir != "" {
+			args = append(args, "--bind", m.Worktree.RefPrefixDir, m.Worktree.RefPrefixDir)
+		}
+		args = append(args, "--bind", filepath.Join(g, "logs"), filepath.Join(g, "logs"))
+		if m.Worktree.AdminDir != "" {
+			args = append(args, "--bind", m.Worktree.AdminDir, m.Worktree.AdminDir)
+		}
+	}
+
 	// Bind skills read-only
 	if m.SkillsDir != "" {
 		skills, err := filepath.Abs(m.SkillsDir)
