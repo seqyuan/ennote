@@ -48,6 +48,14 @@ type Orchestrator struct {
 	// (and two parallel tests) never share one knob. Start defaults it.
 	CancelCleanupTimeout time.Duration
 	Now                  func() time.Time
+	// MaxInfraHoldCount / MaxInfraHoldWallClock bound one node's infrastructure
+	// holds (count and wall-clock from the first hold); either exhausting fails it
+	// with infra_hold_exhausted. Start defaults them.
+	MaxInfraHoldCount     int
+	MaxInfraHoldWallClock time.Duration
+	// RaiseAttention projects a flow-node Attention item on a hold; nil disables
+	// the notification only (the hold is still durable). auth_required is actionable.
+	RaiseAttention func(ctx context.Context, projectID, sessionID, runID, taskHandle, kind, reason string, requiresAction bool) error
 }
 
 // FlowStore is the durable meta-Run substrate.
@@ -66,48 +74,6 @@ type FlowStore interface {
 	TerminateAnchor(ctx context.Context, runID string, status domain.RunStatus, code, message string) error
 }
 
-// NodeUpdate mirrors the checkpoint mutation the store applies.
-type NodeUpdate struct {
-	TaskIndex      int
-	ExpectedStates []domain.FlowNodeState
-	SetState       domain.FlowNodeState
-	ChildRunID     string
-	ChildRunIDs    []string
-	OutputRef      json.RawMessage
-	GoalText       string
-	ErrorCode      string
-	// AcceptanceVerdict is tri-state: nil leaves the column alone, a non-nil
-	// empty value clears it (a node reset to pending must not keep a stale
-	// verdict), and a non-nil value writes it in the same CAS as SetState.
-	AcceptanceVerdict *json.RawMessage
-	// ClearErrorCode un-records the failure code. It exists for a checkpoint
-	// reset: COALESCE cannot clear, and a retried node must not still look
-	// failed by acceptance.
-	ClearErrorCode bool
-	// ClearOutputRef un-records the checkpoint output. It exists for the same
-	// reset: a re-dispatched node must not expose the previous attempt's result
-	// as its checkpoint ({task.X.output} would read a failed attempt).
-	ClearOutputRef bool
-	// IncrementAttempts spends one retry attempt in the same CAS as the reset, so
-	// the budget is durable and a resume can never re-grant an attempt.
-	IncrementAttempts bool
-	// FanOutInstances is tri-state: nil leaves the column alone, a non-nil value
-	// writes the full per-instance slice (an empty slice clears it to '[]'). The
-	// fan_out runtime writes it in the same CAS that records each instance's
-	// child id and state, so a cancel or resume reads the latest instance set.
-	FanOutInstances *[]domain.FlowFanOutInstance
-	// ResumeAt is tri-state: nil leaves the column alone, a non-nil zero time
-	// clears it (NULL), and a non-nil instant writes the hold's dispatch gate.
-	ResumeAt *time.Time
-	// HoldReason writes the infra kind of a hold; empty leaves the column alone.
-	HoldReason string
-	// HoldCount is tri-state: nil leaves the counter alone, non-nil writes it.
-	HoldCount *int
-	// HoldStartedAt is tri-state like ResumeAt: nil leaves, zero clears, an
-	// instant records the first-hold wall-clock baseline.
-	HoldStartedAt *time.Time
-}
-
 // EventSink publishes flow events after the durable commit (commit-before-publish).
 type EventSink interface {
 	PublishFlow(ctx context.Context, runID string, eventType string, payload map[string]any) error
@@ -124,6 +90,7 @@ func (o *Orchestrator) Start(ctx context.Context, runID string) {
 	if o.CancelCleanupTimeout <= 0 {
 		o.CancelCleanupTimeout = defaultCancelCleanupTimeout
 	}
+	o.defaultInfraHoldKnobs()
 	go o.run(ctx, runID)
 }
 
@@ -266,7 +233,7 @@ func (o *Orchestrator) run(ctx context.Context, runID string) {
 		if converged {
 			continue // nodes changed by the back-edge reset; re-read them
 		}
-		ready := readyHeroTasks(nodes, byHandle, &def)
+		ready := readyHeroTasks(nodes, byHandle, &def, o.now())
 
 		// Recorded-verdict settlement. A failed checkpoint that says the task's
 		// report was not acceptable (acceptance_failed, report_contract_violation)
@@ -330,6 +297,12 @@ func (o *Orchestrator) run(ctx context.Context, runID string) {
 				if err := o.waitAndFoldAny(ctx, runID, run, &def, &inFlight); err != nil {
 					return
 				}
+				continue
+			}
+			// An infrastructure-held node is pending but not yet dispatchable: the
+			// flow is delayed, not failed. Poll until resume_at elapses, reusing the
+			// existing poll cadence rather than a second scheduling channel.
+			if o.pollHeldFlow(ctx, nodes) {
 				continue
 			}
 			// Terminal gate: once every runnable task has settled, the terminal
@@ -513,6 +486,12 @@ func (o *Orchestrator) foldHeroChild(ctx context.Context, runID string, flow *do
 			code = "task_cancelled"
 		} else if status == domain.RunInterrupted {
 			code = "task_interrupted"
+		}
+		// An infrastructure failure (provider rate-limit / credential) is held and
+		// re-dispatched after a delay without spending a retry attempt; a cancelled
+		// child is never held (the flow is stopping).
+		if status != domain.RunCancelled && o.holdInfraFailure(ctx, runID, def, node, childID, total, remaining) {
+			return nil
 		}
 		// Retry first, `optional` second, flow failure last (settleAttemptFailure).
 		// Keep the ledger: this path also runs while draining siblings after an

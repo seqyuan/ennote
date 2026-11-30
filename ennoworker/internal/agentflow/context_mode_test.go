@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
 	"github.com/stretchr/testify/assert"
@@ -590,7 +591,7 @@ func TestContextFromDoesNotChangeTaskOrderOrReadySet(t *testing.T) {
 			completed[node.Handle] = node
 		}
 	}
-	ready := readyHeroTasks(nodes, completed, with)
+	ready := readyHeroTasks(nodes, completed, with, time.Time{})
 	var handles []string
 	for _, node := range ready {
 		handles = append(handles, node.Handle)
@@ -600,7 +601,7 @@ func TestContextFromDoesNotChangeTaskOrderOrReadySet(t *testing.T) {
 	assert.NotContains(t, handles, "done", "the terminal gate is never dispatched")
 
 	// Same ready set with and without the subscription: nothing moved.
-	readyWithout := readyHeroTasks(nodes, completed, without)
+	readyWithout := readyHeroTasks(nodes, completed, without, time.Time{})
 	var handlesWithout []string
 	for _, node := range readyWithout {
 		handlesWithout = append(handlesWithout, node.Handle)

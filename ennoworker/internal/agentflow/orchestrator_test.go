@@ -209,6 +209,29 @@ func (f *fakeStore) UpdateNode(ctx context.Context, runID string, upd NodeUpdate
 		if upd.FanOutInstances != nil {
 			f.nodes[i].FanOutInstances = append([]domain.FlowFanOutInstance(nil), (*upd.FanOutInstances)...)
 		}
+		// Tri-state hold timestamps: nil leaves, zero clears, an instant writes.
+		if upd.ResumeAt != nil {
+			if upd.ResumeAt.IsZero() {
+				f.nodes[i].ResumeAt = nil
+			} else {
+				t := *upd.ResumeAt
+				f.nodes[i].ResumeAt = &t
+			}
+		}
+		if upd.HoldReason != "" {
+			f.nodes[i].HoldReason = upd.HoldReason
+		}
+		if upd.HoldCount != nil {
+			f.nodes[i].HoldCount = *upd.HoldCount
+		}
+		if upd.HoldStartedAt != nil {
+			if upd.HoldStartedAt.IsZero() {
+				f.nodes[i].HoldStartedAt = nil
+			} else {
+				t := *upd.HoldStartedAt
+				f.nodes[i].HoldStartedAt = &t
+			}
+		}
 		if upd.SetState == domain.FlowNodeCancelled {
 			f.cancelWrites[upd.TaskIndex]++
 		}

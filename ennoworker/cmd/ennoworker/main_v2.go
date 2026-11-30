@@ -506,6 +506,17 @@ func startFlowOrchestrator(db *sql.DB, runID string,
 		Enqueue: func(ctx context.Context, childRunID string, class domain.RunClass) error {
 			return coordinator.EnqueueWithClass(ctx, childRunID, class)
 		},
+		// An infrastructure hold projects an Attention item so a delayed task is
+		// visible (auth_required is actionable: the user must fix a credential).
+		// The item is keyed by run + task; resolving it when the task settles is a
+		// follow-up, the hold itself is durable regardless of this surface.
+		RaiseAttention: func(ctx context.Context, projectID, sessionID, runID, taskHandle, kind, reason string, requiresAction bool) error {
+			return (&store.AttentionRepo{DB: db}).ProjectAttention(ctx, projectID, sessionID,
+				domain.AttentionSourceFlowNode, runID+":"+taskHandle, 0,
+				domain.AttentionInfraHold, requiresAction,
+				map[string]any{"kind": kind, "reason": reason},
+				&domain.AttentionAction{Kind: "none"})
+		},
 	}
 	orchestrator.Recover(ctx, []string{runID})
 }

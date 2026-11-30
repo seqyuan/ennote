@@ -14,6 +14,9 @@ const (
 	AttentionSourceDelegationApproval   AttentionSourceKind = "delegation_approval"
 	AttentionSourceDelegationItem       AttentionSourceKind = "delegation_item"
 	AttentionSourceDelegationCompletion AttentionSourceKind = "delegation_completion"
+	// AttentionSourceFlowNode projects an attention item from an Agent Flow task
+	// node (an infrastructure hold), keyed by run id + task handle.
+	AttentionSourceFlowNode AttentionSourceKind = "flow_node"
 )
 
 // AttentionKind is the user-facing category of an attention item.
@@ -24,6 +27,9 @@ const (
 	AttentionNeedsInput          AttentionKind = "needs_input"
 	AttentionDelegationCompleted AttentionKind = "delegation_completed"
 	AttentionDelegationFailed    AttentionKind = "delegation_failed"
+	// AttentionInfraHold is a flow task delayed by an infrastructure failure
+	// (provider rate-limit / credential). auth_required holds are actionable.
+	AttentionInfraHold AttentionKind = "infra_hold"
 )
 
 // AttentionAction is the typed command an attention item offers. Approval and

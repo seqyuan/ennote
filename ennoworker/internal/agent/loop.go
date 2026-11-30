@@ -959,9 +959,6 @@ func modelErrorCode(err error) domain.ErrorCode {
 			return domain.ErrorProviderUnavailable
 		}
 	}
-	if errors.Is(err, llm.ErrIncompleteStream) {
-		return domain.ErrorModelStreamInterrupted
-	}
 	return domain.ErrorModelStreamInterrupted
 }
 

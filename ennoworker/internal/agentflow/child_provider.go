@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"time"
 
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
 )
@@ -67,4 +68,43 @@ type ChildProvider interface {
 	ChildTerminalResult(ctx context.Context, runID string) (*domain.SubmitResult, error)
 	ChildUsage(ctx context.Context, runID string) (domain.RunBudgetUsage, error)
 	CancelChildRun(ctx context.Context, runID string) error
+}
+
+// NodeUpdate mirrors the checkpoint mutation the store applies.
+type NodeUpdate struct {
+	TaskIndex      int
+	ExpectedStates []domain.FlowNodeState
+	SetState       domain.FlowNodeState
+	ChildRunID     string
+	ChildRunIDs    []string
+	OutputRef      json.RawMessage
+	GoalText       string
+	ErrorCode      string
+	// AcceptanceVerdict is tri-state: nil leaves the column alone, a non-nil
+	// empty value clears it (a node reset to pending must not keep a stale
+	// verdict), and a non-nil value writes it in the same CAS as SetState.
+	AcceptanceVerdict *json.RawMessage
+	// ClearErrorCode un-records the failure code. It exists for a checkpoint
+	// reset: COALESCE cannot clear, and a retried node must not still look
+	// failed by acceptance.
+	ClearErrorCode bool
+	// ClearOutputRef un-records the checkpoint output. It exists for the same
+	// reset: a re-dispatched node must not expose the previous attempt's result
+	// as its checkpoint ({task.X.output} would read a failed attempt).
+	ClearOutputRef bool
+	// IncrementAttempts spends one retry attempt in the same CAS as the reset, so
+	// the budget is durable and a resume can never re-grant an attempt.
+	IncrementAttempts bool
+	// FanOutInstances is tri-state: nil leaves the column alone, a non-nil value
+	// writes the full per-instance slice (an empty slice clears it to '[]'). The
+	// fan_out runtime writes it in the same CAS that records each instance's
+	// child id and state, so a cancel or resume reads the latest instance set.
+	FanOutInstances *[]domain.FlowFanOutInstance
+	// Infra-hold writes: ResumeAt/HoldStartedAt are tri-state (nil leaves, zero
+	// clears to NULL, an instant writes); HoldReason empty leaves; HoldCount nil
+	// leaves. holdTask writes them in the CAS that delays the node.
+	ResumeAt      *time.Time
+	HoldReason    string
+	HoldCount     *int
+	HoldStartedAt *time.Time
 }

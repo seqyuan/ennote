@@ -6,6 +6,8 @@ package agentflow
 // rules it applies.
 
 import (
+	"time"
+
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
 )
 
@@ -17,13 +19,22 @@ import (
 // index (ListNodes), which keeps dispatch deterministic and recovery
 // reproducible. Terminal tasks are excluded: they complete the flow instead
 // of dispatching a child.
+//
+// An infrastructure-held node (ResumeAt in the future) is excluded even though
+// it is pending: the flow delays its re-dispatch until resume_at instead of
+// spending a retry attempt on a provider rate-limit or credential failure. now
+// is the orchestrator clock, so a held node becomes ready exactly when its delay
+// elapses.
 func readyHeroTasks(nodes []*domain.RunAgentFlowNode, byHandle map[string]*domain.RunAgentFlowNode,
-	def *domain.FlowDefinition) []*domain.RunAgentFlowNode {
+	def *domain.FlowDefinition, now time.Time) []*domain.RunAgentFlowNode {
 	var ready []*domain.RunAgentFlowNode
 	for i := range nodes {
 		node := nodes[i]
 		if node.TerminalState != domain.FlowNodePending && node.TerminalState != domain.FlowNodeInterrupted {
 			continue
+		}
+		if node.ResumeAt != nil && node.ResumeAt.After(now) {
+			continue // infrastructure hold: not dispatchable until resume_at
 		}
 		if inactiveBranch(node.Handle, def, byHandle, map[string]bool{}) {
 			continue
