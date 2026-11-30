@@ -999,9 +999,10 @@ func TestValidationTimeoutRange(t *testing.T) {
 	assert.False(t, hasCode(validateDef(t, schedulingDefYAML("")), "timeout_invalid"))
 }
 
-// A check, terminal or fan_out task has no single attempt to retry or bound, so
-// the knobs are refused instead of ignored: a `timeout_ms` that silently does
-// nothing reads as a bounded gate that is not bounded.
+// A check or terminal task has no single attempt to retry or bound, so the knobs
+// are refused instead of ignored: a `timeout_ms` that silently does nothing reads
+// as a bounded gate that is not bounded. A fan_out parent retries per instance, so
+// it may declare retry but still not timeout_ms.
 func TestValidationSchedulingUnsupportedShapes(t *testing.T) {
 	// A check task cannot bound its own execution.
 	result := validateDef(t, `schemaVersion: 1
@@ -1032,8 +1033,8 @@ tasks:
 	assert.False(t, result.Valid)
 	assert.True(t, hasCode(result, "scheduling_unsupported"), "%v", result.Diagnostics)
 
-	// A fan_out parent has one attempt per instance, not one attempt: the same
-	// definition is valid without a knob and invalid with one.
+	// A fan_out parent retries per instance, so retry is allowed (bounded per
+	// instance by retry.max); timeout_ms still has no single child to bound.
 	fanOutYAML := func(extra string) string {
 		return `schemaVersion: 1
 id: fanout-scheduling
@@ -1045,11 +1046,15 @@ tasks:
 	}
 	plain := validateDef(t, fanOutYAML(""))
 	require.True(t, plain.Valid, "%v", plain.Diagnostics)
-	for _, extra := range []string{", retry: {max: 2}", ", timeout_ms: 60000"} {
-		withKnob := validateDef(t, fanOutYAML(extra))
-		assert.False(t, withKnob.Valid, extra)
-		assert.True(t, hasCode(withKnob, "scheduling_unsupported"), "%s: %v", extra, withKnob.Diagnostics)
-	}
+	withRetry := validateDef(t, fanOutYAML(", retry: {max: 2}"))
+	require.True(t, withRetry.Valid, "%v", withRetry.Diagnostics)
+	withTimeout := validateDef(t, fanOutYAML(", timeout_ms: 60000"))
+	assert.False(t, withTimeout.Valid)
+	assert.True(t, hasCode(withTimeout, "scheduling_unsupported"), "%v", withTimeout.Diagnostics)
+	// retry.max out of range is refused for fan_out just as for a hero task.
+	withBadRetry := validateDef(t, fanOutYAML(", retry: {max: 0}"))
+	assert.False(t, withBadRetry.Valid)
+	assert.True(t, hasCode(withBadRetry, "retry_invalid"), "%v", withBadRetry.Diagnostics)
 }
 
 // A misspelled knob must fail publish instead of silently disabling the limit —

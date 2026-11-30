@@ -91,6 +91,11 @@ type NodeUpdate struct {
 	// IncrementAttempts spends one retry attempt in the same CAS as the reset, so
 	// the budget is durable and a resume can never re-grant an attempt.
 	IncrementAttempts bool
+	// FanOutInstances is tri-state: nil leaves the column alone, a non-nil value
+	// writes the full per-instance slice (an empty slice clears it to '[]'). The
+	// fan_out runtime writes it in the same CAS that records each instance's
+	// child id and state, so a cancel or resume reads the latest instance set.
+	FanOutInstances *[]domain.FlowFanOutInstance
 }
 
 // EventSink publishes flow events after the durable commit (commit-before-publish).

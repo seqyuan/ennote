@@ -58,7 +58,7 @@ func (s *OrchestratorStore) UpdateNode(ctx context.Context, runID string, upd ag
 		ChildRunID: upd.ChildRunID, ChildRunIDs: upd.ChildRunIDs, OutputRef: upd.OutputRef,
 		GoalText: upd.GoalText, ErrorCode: upd.ErrorCode, AcceptanceVerdict: upd.AcceptanceVerdict,
 		ClearErrorCode: upd.ClearErrorCode, ClearOutputRef: upd.ClearOutputRef,
-		IncrementAttempts: upd.IncrementAttempts,
+		IncrementAttempts: upd.IncrementAttempts, FanOutInstances: upd.FanOutInstances,
 	})
 	if errors.Is(err, ErrFlowNodeStateConflict) {
 		return agentflow.ErrCheckpointConflict
@@ -308,6 +308,9 @@ type NodeUpdate struct {
 	// can neither lose the increment (the attempt would be re-granted on resume)
 	// nor apply it twice.
 	IncrementAttempts bool
+	// FanOutInstances is tri-state: nil leaves the column alone, non-nil writes
+	// the full per-instance slice (an empty slice clears it to '[]').
+	FanOutInstances *[]domain.FlowFanOutInstance
 }
 
 // UpdateNode applies a checkpoint mutation and returns the node when the CAS
@@ -354,6 +357,14 @@ func (r *AgentFlowRunRepo) UpdateNode(ctx context.Context, runID string, upd Nod
 	if upd.IncrementAttempts {
 		spendAttempt = 1
 	}
+	setInstances := 0
+	instancesJSON := "[]"
+	if upd.FanOutInstances != nil {
+		setInstances = 1
+		if encoded, err := json.Marshal(*upd.FanOutInstances); err == nil {
+			instancesJSON = string(encoded)
+		}
+	}
 	res, err := r.DB.ExecContext(ctx, `UPDATE run_agent_flow_nodes SET
 		terminal_state=?, child_run_id=COALESCE(?, child_run_id),
 		child_run_ids_json=CASE WHEN ?='' THEN child_run_ids_json ELSE ? END,
@@ -362,12 +373,14 @@ func (r *AgentFlowRunRepo) UpdateNode(ctx context.Context, runID string, upd Nod
 		error_code=CASE WHEN ?=1 THEN NULL ELSE COALESCE(?, error_code) END,
 		acceptance_verdict=CASE WHEN ?=1 THEN ? ELSE acceptance_verdict END,
 		attempts=attempts+?,
+		fan_out_instances=CASE WHEN ?=1 THEN ? ELSE fan_out_instances END,
 		finished_at=CASE WHEN ? IS NULL THEN finished_at ELSE ? END
 		WHERE run_id=? AND task_index=?`+expected,
 		upd.SetState, nullableOrNil(upd.ChildRunID), childRunIDsJSON, childRunIDsJSON,
 		clearOutputRef, nullableOrNil(outputRef), nullableOrNil(upd.GoalText),
 		clearErrorCode, nullableOrNil(upd.ErrorCode),
 		setVerdict, verdict, spendAttempt,
+		setInstances, instancesJSON,
 		nullableOrNil(now), nullableOrNil(now), runID, upd.TaskIndex)
 	if err != nil {
 		return nil, err

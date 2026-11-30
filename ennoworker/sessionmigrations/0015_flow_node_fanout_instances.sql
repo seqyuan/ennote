@@ -1,0 +1,18 @@
+-- fan_out per-instance retry needs the durable state of every instance on the
+-- checkpoint row.
+--
+-- A fan_out task dispatches one child Run per instance and aggregates their
+-- results by instance order. Before this column a single failed instance failed
+-- the whole task and a resume re-ran every instance. Per-instance retry keeps
+-- the successful instances' results and re-dispatches only the failed ones, so
+-- the orchestrator has to know, after a restart, which instances completed and
+-- what each produced. That state cannot live only in the running process: the
+-- in-flight instance map dies with it, and a resume that re-ran completed
+-- instances would both duplicate their token usage and overwrite their payload.
+--
+-- fan_out_instances is a JSON array indexed by instance ordinal (the same order
+-- the aggregate uses). Each entry records the instance state, how many times it
+-- has been dispatched, its current child Run id and its folded output. It is
+-- NOT NULL with a '[]' default so every pre-existing row (and every non-fan_out
+-- node) reads as "no instances", and the Go layer scans plain JSON.
+ALTER TABLE run_agent_flow_nodes ADD COLUMN fan_out_instances TEXT NOT NULL DEFAULT '[]';

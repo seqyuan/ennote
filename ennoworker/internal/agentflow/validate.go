@@ -398,8 +398,9 @@ const (
 )
 
 // validateTaskScheduling validates the retry budget, the per-attempt timeout and
-// the shapes a knob cannot be honoured on: `retry`/`timeout_ms` need one attempt (no
-// terminal, check gate or fan_out parent), `optional` cannot be kept on a terminal
+// the shapes a knob cannot be honoured on: `retry`/`timeout_ms` need one attempt
+// (no terminal or check gate); a fan_out parent retries per instance so it may
+// declare retry but not timeout_ms; `optional` cannot be kept on a terminal
 // (never fails) or a routing gate (a failed gate selects no branch, stranding both
 // targets); a dependent reading an optional output is refused by validateGoalReferences.
 func (v *Validator) validateTaskScheduling(add func(ValidationDiagnostic), def *domain.FlowDefinition) {
@@ -412,6 +413,18 @@ func (v *Validator) validateTaskScheduling(add func(ValidationDiagnostic), def *
 		task := def.Tasks[name]
 		field := "tasks." + name
 		retry, timeout := task.Retry != nil, task.TimeoutMS != 0
+		if contextModeUnsupportedKind(task) == "fan_out" {
+			// fan_out retries per instance (each instance is its own child Run),
+			// so retry is meaningful and bounded by retry.max per instance.
+			// timeout_ms still has no single child assignment to bound.
+			if timeout {
+				add(v.fail("scheduling_unsupported", fmt.Sprintf("task %q is a fan_out task and cannot declare timeout_ms", name), field+".timeout_ms"))
+			}
+			if retry && (task.Retry.Max < 1 || task.Retry.Max > domain.MaxFlowTaskRetry) {
+				add(v.fail("retry_invalid", fmt.Sprintf("task %q retry.max must be 1..%d (it counts extra attempts per instance, so 2 means at most 3 dispatches)", name, domain.MaxFlowTaskRetry), field+".retry.max"))
+			}
+			continue
+		}
 		if kind := contextModeUnsupportedKind(task); kind != "" {
 			if retry {
 				add(v.fail("scheduling_unsupported", fmt.Sprintf("task %q is a %s task and cannot declare retry", name, kind), field+".retry"))

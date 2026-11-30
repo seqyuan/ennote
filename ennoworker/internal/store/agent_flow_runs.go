@@ -321,7 +321,7 @@ func (r *AgentFlowRunRepo) ListNodes(ctx context.Context, runID string) ([]*doma
 	rows, err := r.DB.QueryContext(ctx, `SELECT run_id, task_index, handle, hero_version_id, skill_digests_json,
 		goal_digest, goal_text, budget_json, acceptance_json, terminal_state, output_ref, child_run_id,
 		child_run_ids_json, error_code, created_at, finished_at, read_only, writes_json, hero_definition_json,
-		acceptance_verdict, attempts, optional
+		acceptance_verdict, attempts, optional, fan_out_instances
 		FROM run_agent_flow_nodes WHERE run_id=? ORDER BY task_index`, runID)
 	if err != nil {
 		return nil, err
@@ -343,7 +343,7 @@ func (r *AgentFlowRunRepo) GetNode(ctx context.Context, runID string, taskIndex 
 	rows, err := r.DB.QueryContext(ctx, `SELECT run_id, task_index, handle, hero_version_id, skill_digests_json,
 		goal_digest, goal_text, budget_json, acceptance_json, terminal_state, output_ref, child_run_id,
 		child_run_ids_json, error_code, created_at, finished_at, read_only, writes_json, hero_definition_json,
-		acceptance_verdict, attempts, optional
+		acceptance_verdict, attempts, optional, fan_out_instances
 		FROM run_agent_flow_nodes WHERE run_id=? AND task_index=?`, runID, taskIndex)
 	if err != nil {
 		return nil, err
@@ -446,12 +446,12 @@ func (r *AgentFlowRunRepo) TerminateAnchor(ctx context.Context, runID string, st
 func scanFlowNode(scan interface{ Scan(...any) error }) (*domain.RunAgentFlowNode, error) {
 	var node domain.RunAgentFlowNode
 	var heroVersionID, skillsJSON, goalDigest, goalText, budgetJSON, acceptanceJSON, outputRef, childRunID, errorCode, createdAt, finishedAt, heroDefJSON, acceptanceVerdict sql.NullString
-	var childRunIDsJSON, writesJSON string
+	var childRunIDsJSON, writesJSON, fanOutInstancesJSON string
 	var readOnly, attempts, optional int
 	if err := scan.Scan(&node.RunID, &node.TaskIndex, &node.Handle, &heroVersionID,
 		&skillsJSON, &goalDigest, &goalText, &budgetJSON, &acceptanceJSON, &node.TerminalState,
 		&outputRef, &childRunID, &childRunIDsJSON, &errorCode, &createdAt, &finishedAt,
-		&readOnly, &writesJSON, &heroDefJSON, &acceptanceVerdict, &attempts, &optional); err != nil {
+		&readOnly, &writesJSON, &heroDefJSON, &acceptanceVerdict, &attempts, &optional, &fanOutInstancesJSON); err != nil {
 		return nil, err
 	}
 	node.ReadOnly = readOnly != 0
@@ -474,6 +474,9 @@ func scanFlowNode(scan interface{ Scan(...any) error }) (*domain.RunAgentFlowNod
 	}
 	if childRunIDsJSON != "" {
 		_ = json.Unmarshal([]byte(childRunIDsJSON), &node.ChildRunIDs)
+	}
+	if fanOutInstancesJSON != "" && fanOutInstancesJSON != "[]" {
+		_ = json.Unmarshal([]byte(fanOutInstancesJSON), &node.FanOutInstances)
 	}
 	if skillsJSON.Valid && skillsJSON.String != "" {
 		refs, err := domain.DecodeFrozenSkills([]byte(skillsJSON.String))

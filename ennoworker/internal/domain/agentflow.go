@@ -547,6 +547,20 @@ type RunAgentFlow struct {
 	FinishedAt *time.Time         `json:"finishedAt,omitempty"`
 }
 
+// FlowFanOutInstance is the durable state of one fan_out instance, indexed by
+// instance ordinal in RunAgentFlowNode.FanOutInstances (the same order the
+// aggregate uses). State reuses the FlowNodeState vocabulary subset
+// {pending, running, completed, failed}; Attempt counts how many times this
+// instance has been dispatched (1 on the first dispatch), so retry.max bounds
+// each instance independently. OutputRef is the folded payload of a completed
+// instance, kept so a retry of its siblings never re-runs or re-bills it.
+type FlowFanOutInstance struct {
+	State      FlowNodeState   `json:"state"`
+	Attempt    int             `json:"attempt"`
+	ChildRunID string          `json:"childRunId,omitempty"`
+	OutputRef  json.RawMessage `json:"outputRef,omitempty"`
+}
+
 // RunAgentFlowNode is one task checkpoint. terminal_state + output_ref is the
 // flow checkpoint: completed tasks are never replayed on resume.
 type RunAgentFlowNode struct {
@@ -581,8 +595,13 @@ type RunAgentFlowNode struct {
 	Attempts   int    `json:"attempts,omitempty"`
 	ChildRunID string `json:"childRunId,omitempty"`
 	// ChildRunIDs is the full set for fan_out tasks (parallel instances).
-	ChildRunIDs []string   `json:"childRunIds,omitempty"`
-	ErrorCode   string     `json:"errorCode,omitempty"`
+	ChildRunIDs []string `json:"childRunIds,omitempty"`
+	// FanOutInstances is the per-instance durable state for fan_out tasks,
+	// indexed by instance ordinal. Empty for non-fan_out nodes. It lets a retry
+	// (or a resume) re-dispatch only the failed instances and keep the completed
+	// ones' results and usage.
+	FanOutInstances []FlowFanOutInstance `json:"fanOutInstances,omitempty"`
+	ErrorCode       string               `json:"errorCode,omitempty"`
 	CreatedAt   time.Time  `json:"createdAt"`
 	FinishedAt  *time.Time `json:"finishedAt,omitempty"`
 	// ReadOnly is the frozen concurrency class: true = hero cannot mutate the
