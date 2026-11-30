@@ -30,6 +30,8 @@ func (s *Server) registerProfileRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /v1/policy-profiles/{policyID}", s.deactivatePolicyProfile)
 }
 
+// directoryProviderType maps a catalog wire protocol to the profile provider
+// type the Models tab's editor offers.
 func directoryProviderType(api string) domain.ProviderType {
 	switch api {
 	case "anthropic-messages":

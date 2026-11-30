@@ -83,12 +83,13 @@ var serverSurface = map[string][]string{
 	// handler dependency: SessionStores, GraphBuilder, MCP and SkillRoots are nil
 	// guards in routes(), not fields a handler reads.
 	"server.go": {
-		"Artifacts", "Branches", "CatalogDB", "Compactions", "Control", "DB",
-		"GraphBuilder", "InstanceID", "MCP", "Messages",
+		"Artifacts", "CatalogDB", "Compactions", "Control", "DB",
+		"GraphBuilder", "InstanceID", "MCP",
 		"Projection", "Projects", "PromptGate", "Queue", "Runs",
-		"RuntimeHome", "Sandbox", "SessionStores", "Sessions", "SkillRoots", "Token", "UsageDB",
+		"RuntimeHome", "Sandbox", "SessionStores", "SkillRoots", "Token", "UsageDB",
 	},
 	"profiles.go": {"Models", "Policies", "Providers"},
+	"sessions.go": {"Branches", "Messages", "Projection", "Runs", "Sessions", "SessionStores"},
 }
 
 // receiverOf returns the receiver name of a `func (x *Server)` declaration, or "" for
