@@ -341,6 +341,12 @@ const (
 	ErrorFanOutOverValueNotList          ErrorCode = "fan_out_over_value_not_list"
 	ErrorFanOutItemNotScalar             ErrorCode = "fan_out_item_not_scalar"
 	ErrorInputTypeMismatch               ErrorCode = "input_type_mismatch"
+	// ErrorInfraHoldExhausted is a task that kept hitting an infrastructure
+	// failure (provider rate-limit / credential) past its bounded hold budget.
+	// It is a named terminal code, not an endless running node: the delay is
+	// bounded by hold_count and a wall-clock cap, and exceeding either fails the
+	// task with this code instead of holding forever.
+	ErrorInfraHoldExhausted ErrorCode = "infra_hold_exhausted"
 )
 
 type CodedError struct {

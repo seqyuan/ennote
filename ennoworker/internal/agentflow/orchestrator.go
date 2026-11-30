@@ -96,6 +96,16 @@ type NodeUpdate struct {
 	// fan_out runtime writes it in the same CAS that records each instance's
 	// child id and state, so a cancel or resume reads the latest instance set.
 	FanOutInstances *[]domain.FlowFanOutInstance
+	// ResumeAt is tri-state: nil leaves the column alone, a non-nil zero time
+	// clears it (NULL), and a non-nil instant writes the hold's dispatch gate.
+	ResumeAt *time.Time
+	// HoldReason writes the infra kind of a hold; empty leaves the column alone.
+	HoldReason string
+	// HoldCount is tri-state: nil leaves the counter alone, non-nil writes it.
+	HoldCount *int
+	// HoldStartedAt is tri-state like ResumeAt: nil leaves, zero clears, an
+	// instant records the first-hold wall-clock baseline.
+	HoldStartedAt *time.Time
 }
 
 // EventSink publishes flow events after the durable commit (commit-before-publish).

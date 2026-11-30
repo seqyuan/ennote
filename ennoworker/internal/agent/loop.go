@@ -945,6 +945,8 @@ func modelErrorCode(err error) domain.ErrorCode {
 		switch llm.ClassifyProviderFailure(err).Category {
 		case domain.ProviderFailureAuthentication:
 			return domain.ErrorProviderAuthentication
+		case domain.ProviderFailureCredentialUnavailable:
+			return domain.ErrorProviderCredentialUnavailable
 		case domain.ProviderFailureModelNotFound:
 			return domain.ErrorProviderModelNotFound
 		case domain.ProviderFailureRateLimited:

@@ -59,6 +59,8 @@ func (s *OrchestratorStore) UpdateNode(ctx context.Context, runID string, upd ag
 		GoalText: upd.GoalText, ErrorCode: upd.ErrorCode, AcceptanceVerdict: upd.AcceptanceVerdict,
 		ClearErrorCode: upd.ClearErrorCode, ClearOutputRef: upd.ClearOutputRef,
 		IncrementAttempts: upd.IncrementAttempts, FanOutInstances: upd.FanOutInstances,
+		ResumeAt: upd.ResumeAt, HoldReason: upd.HoldReason, HoldCount: upd.HoldCount,
+		HoldStartedAt: upd.HoldStartedAt,
 	})
 	if errors.Is(err, ErrFlowNodeStateConflict) {
 		return agentflow.ErrCheckpointConflict
@@ -187,6 +189,21 @@ func (c *OrchestratorChildren) ChildRunStatus(ctx context.Context, runID string)
 	return domain.RunStatus(status), err
 }
 
+// ChildFailureCode reads the child's durable failure code. A missing row is not
+// an error here: the caller only asks after observing a terminal status, and an
+// absent code reads as "no classified failure" (the ordinary retry/fail path).
+func (c *OrchestratorChildren) ChildFailureCode(ctx context.Context, runID string) (string, error) {
+	var code sql.NullString
+	err := c.DB.QueryRowContext(ctx, `SELECT error_code FROM agent_runs WHERE id=?`, runID).Scan(&code)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return code.String, nil
+}
+
 // ChildTerminalResult reads the folded submit_result from the delegation item.
 func (c *OrchestratorChildren) ChildTerminalResult(ctx context.Context, runID string) (*domain.SubmitResult, error) {
 	var resultJSON sql.NullString
@@ -311,6 +328,15 @@ type NodeUpdate struct {
 	// FanOutInstances is tri-state: nil leaves the column alone, non-nil writes
 	// the full per-instance slice (an empty slice clears it to '[]').
 	FanOutInstances *[]domain.FlowFanOutInstance
+	// ResumeAt is tri-state: nil leaves, non-nil zero clears (NULL), non-nil
+	// instant writes the hold dispatch gate.
+	ResumeAt *time.Time
+	// HoldReason writes the infra hold kind; empty leaves the column alone.
+	HoldReason string
+	// HoldCount is tri-state: nil leaves, non-nil writes the counter.
+	HoldCount *int
+	// HoldStartedAt is tri-state like ResumeAt (the first-hold wall-clock baseline).
+	HoldStartedAt *time.Time
 }
 
 // UpdateNode applies a checkpoint mutation and returns the node when the CAS
@@ -365,6 +391,14 @@ func (r *AgentFlowRunRepo) UpdateNode(ctx context.Context, runID string, upd Nod
 			instancesJSON = string(encoded)
 		}
 	}
+	setResume, resumeVal := nullableTimePtr(upd.ResumeAt)
+	setHoldStarted, holdStartedVal := nullableTimePtr(upd.HoldStartedAt)
+	setHoldCount := 0
+	holdCountVal := 0
+	if upd.HoldCount != nil {
+		setHoldCount = 1
+		holdCountVal = *upd.HoldCount
+	}
 	res, err := r.DB.ExecContext(ctx, `UPDATE run_agent_flow_nodes SET
 		terminal_state=?, child_run_id=COALESCE(?, child_run_id),
 		child_run_ids_json=CASE WHEN ?='' THEN child_run_ids_json ELSE ? END,
@@ -374,6 +408,10 @@ func (r *AgentFlowRunRepo) UpdateNode(ctx context.Context, runID string, upd Nod
 		acceptance_verdict=CASE WHEN ?=1 THEN ? ELSE acceptance_verdict END,
 		attempts=attempts+?,
 		fan_out_instances=CASE WHEN ?=1 THEN ? ELSE fan_out_instances END,
+		resume_at=CASE WHEN ?=1 THEN ? ELSE resume_at END,
+		hold_reason=COALESCE(?, hold_reason),
+		hold_count=CASE WHEN ?=1 THEN ? ELSE hold_count END,
+		hold_started_at=CASE WHEN ?=1 THEN ? ELSE hold_started_at END,
 		finished_at=CASE WHEN ? IS NULL THEN finished_at ELSE ? END
 		WHERE run_id=? AND task_index=?`+expected,
 		upd.SetState, nullableOrNil(upd.ChildRunID), childRunIDsJSON, childRunIDsJSON,
@@ -381,6 +419,8 @@ func (r *AgentFlowRunRepo) UpdateNode(ctx context.Context, runID string, upd Nod
 		clearErrorCode, nullableOrNil(upd.ErrorCode),
 		setVerdict, verdict, spendAttempt,
 		setInstances, instancesJSON,
+		setResume, resumeVal, nullableOrNil(upd.HoldReason),
+		setHoldCount, holdCountVal, setHoldStarted, holdStartedVal,
 		nullableOrNil(now), nullableOrNil(now), runID, upd.TaskIndex)
 	if err != nil {
 		return nil, err
@@ -394,3 +434,16 @@ func (r *AgentFlowRunRepo) UpdateNode(ctx context.Context, runID string, upd Nod
 var (
 	ErrFlowNodeStateConflict = errors.New("flow node state conflict")
 )
+
+// nullableTime expresses the tri-state of a nullable timestamp column for the
+// checkpoint CAS: nil leaves the column alone (set=0), a non-nil zero time
+// clears it to NULL (set=1, val=nil), and a non-nil instant writes it.
+func nullableTimePtr(value *time.Time) (int, any) {
+	if value == nil {
+		return 0, nil
+	}
+	if value.IsZero() {
+		return 1, nil
+	}
+	return 1, heroTime(value.UTC())
+}

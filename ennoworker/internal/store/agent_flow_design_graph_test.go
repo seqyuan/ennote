@@ -232,6 +232,10 @@ func (c *counterStubChildren) ChildRunStatus(ctx context.Context, runID string) 
 	return (&store.OrchestratorChildren{DB: c.db}).ChildRunStatus(ctx, runID)
 }
 
+func (c *counterStubChildren) ChildFailureCode(ctx context.Context, runID string) (string, error) {
+	return (&store.OrchestratorChildren{DB: c.db}).ChildFailureCode(ctx, runID)
+}
+
 func (c *counterStubChildren) ChildTerminalResult(ctx context.Context, runID string) (*domain.SubmitResult, error) {
 	return (&store.OrchestratorChildren{DB: c.db}).ChildTerminalResult(ctx, runID)
 }

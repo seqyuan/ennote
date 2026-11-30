@@ -302,13 +302,16 @@ func (e *conflictError) Error() string { return "fake node state conflict" }
 // would look like it re-used the child it was supposed to have stopped, and the
 // "one child per node at a time" rule would be untestable.
 type fakeChildren struct {
-	mu          sync.Mutex
-	created     []ChildSpec
-	results     map[string]*domain.SubmitResult
-	status      map[string]domain.RunStatus
-	usage       map[string]domain.RunBudgetUsage
-	runIDSeq    int
-	failHandles map[string]bool
+	mu      sync.Mutex
+	created []ChildSpec
+	results map[string]*domain.SubmitResult
+	status  map[string]domain.RunStatus
+	usage   map[string]domain.RunBudgetUsage
+	// failureCodes maps a handle to the durable failure code its failed children
+	// carry (agent_runs.error_code), so a test can drive the infra-hold classifier.
+	failureCodes map[string]string
+	runIDSeq     int
+	failHandles  map[string]bool
 	// createErr makes CreateTaskChild refuse a handle outright: no child Run is
 	// materialized. Per the ChildProvider contract an admission refusal must
 	// carry ErrChildAdmissionRejected, so a test sets the wrapped form.
@@ -359,7 +362,7 @@ type fakeChildren struct {
 }
 
 func newFakeChildren() *fakeChildren {
-	return &fakeChildren{results: map[string]*domain.SubmitResult{}, status: map[string]domain.RunStatus{}, usage: map[string]domain.RunBudgetUsage{}, failHandles: map[string]bool{}, createErr: map[string]error{}, blockedHandles: map[string]bool{}, failTimes: map[string]int{}, blockTimes: map[string]int{}, interruptTimes: map[string]int{}, dispatchCount: map[string]int{}, handles: map[string]string{}, settledAtDispatch: map[string][]string{}, raceOnCancel: map[string]bool{}, ignoreCancel: map[string]bool{}, cancelBlocker: map[string]domain.RunStatus{}, settleAt: map[string]time.Time{}, raceReads: map[string]int{}, clock: time.Now}
+	return &fakeChildren{results: map[string]*domain.SubmitResult{}, status: map[string]domain.RunStatus{}, usage: map[string]domain.RunBudgetUsage{}, failureCodes: map[string]string{}, failHandles: map[string]bool{}, createErr: map[string]error{}, blockedHandles: map[string]bool{}, failTimes: map[string]int{}, blockTimes: map[string]int{}, interruptTimes: map[string]int{}, dispatchCount: map[string]int{}, handles: map[string]string{}, settledAtDispatch: map[string][]string{}, raceOnCancel: map[string]bool{}, ignoreCancel: map[string]bool{}, cancelBlocker: map[string]domain.RunStatus{}, settleAt: map[string]time.Time{}, raceReads: map[string]int{}, clock: time.Now}
 }
 
 // dispatched is the number of times a handle was handed to the substrate.
@@ -508,6 +511,12 @@ func (c *fakeChildren) ChildUsage(ctx context.Context, runID string) (domain.Run
 	defer c.mu.Unlock()
 	handle := c.handleOf(runID)
 	return c.usage[handle], nil
+}
+
+func (c *fakeChildren) ChildFailureCode(ctx context.Context, runID string) (string, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.failureCodes[c.handleOf(runID)], nil
 }
 
 // CancelChildRun delivers a cancel. A child that already settled refuses it the

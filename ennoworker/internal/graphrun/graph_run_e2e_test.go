@@ -66,6 +66,9 @@ func (c *e2eChildren) ChildRunStatus(_ context.Context, id string) (domain.RunSt
 func (c *e2eChildren) ChildTerminalResult(_ context.Context, id string) (*domain.SubmitResult, error) {
 	return &domain.SubmitResult{Status: domain.SubmitCompleted, Payload: json.RawMessage(`{"summary":"` + id + `"}`)}, nil
 }
+func (c *e2eChildren) ChildFailureCode(_ context.Context, _ string) (string, error) {
+	return "", nil
+}
 func (c *e2eChildren) ChildUsage(_ context.Context, _ string) (domain.RunBudgetUsage, error) {
 	return domain.RunBudgetUsage{Tokens: 10}, nil
 }

@@ -602,8 +602,25 @@ type RunAgentFlowNode struct {
 	// ones' results and usage.
 	FanOutInstances []FlowFanOutInstance `json:"fanOutInstances,omitempty"`
 	ErrorCode       string               `json:"errorCode,omitempty"`
-	CreatedAt   time.Time  `json:"createdAt"`
-	FinishedAt  *time.Time `json:"finishedAt,omitempty"`
+	// ResumeAt gates dispatch of an infrastructure-held node: while it is in the
+	// future the node stays pending but is not ready, so the flow delays the
+	// re-dispatch instead of spending a retry attempt on a provider rate-limit or
+	// credential failure. nil means "not held".
+	ResumeAt *time.Time `json:"resumeAt,omitempty"`
+	// HoldReason is the infra kind of the most recent hold (rate_limited /
+	// auth_required); empty when the node never held.
+	HoldReason string `json:"holdReason,omitempty"`
+	// HoldCount is how many infrastructure holds this node has taken. It bounds
+	// the delay independently of the retry budget: a node that keeps hitting the
+	// same provider failure fails with infra_hold_exhausted instead of holding
+	// forever.
+	HoldCount int `json:"holdCount,omitempty"`
+	// HoldStartedAt is the wall-clock instant of the first hold, the baseline of
+	// the hold wall-clock cap. Internal (json:"-"): the public surface reports
+	// resumeAt/holdReason/holdCount, not the cap baseline.
+	HoldStartedAt *time.Time `json:"-"`
+	CreatedAt     time.Time  `json:"createdAt"`
+	FinishedAt    *time.Time `json:"finishedAt,omitempty"`
 	// ReadOnly is the frozen concurrency class: true = hero cannot mutate the
 	// workspace (may run in parallel with other readers); false = writer
 	// (mutation lane, or disjoint-writes lane when the flow opts in).

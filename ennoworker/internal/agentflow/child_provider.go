@@ -57,6 +57,13 @@ var ErrChildAdmissionRejected = errors.New("child admission rejected")
 type ChildProvider interface {
 	CreateTaskChild(ctx context.Context, parentRunID, sessionID string, spec ChildSpec) (ChildInfo, error)
 	ChildRunStatus(ctx context.Context, runID string) (domain.RunStatus, error)
+	// ChildFailureCode reads the durable failure code of a settled child Run
+	// (agent_runs.error_code), or "" when it has none. ChildRunStatus drops this
+	// code on purpose (it answers "did it settle"), so the orchestrator needs a
+	// second read to classify WHY a failed child failed: an infrastructure
+	// failure (rate-limit / credential) is held and re-dispatched without spending
+	// a retry attempt, while a product verdict is not retried at all.
+	ChildFailureCode(ctx context.Context, runID string) (string, error)
 	ChildTerminalResult(ctx context.Context, runID string) (*domain.SubmitResult, error)
 	ChildUsage(ctx context.Context, runID string) (domain.RunBudgetUsage, error)
 	CancelChildRun(ctx context.Context, runID string) error
