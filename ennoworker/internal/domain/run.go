@@ -358,6 +358,10 @@ const (
 	// frozen definition/revision (legacy or corrupt): the fork never seeds from
 	// an empty plan.
 	ErrorForkRevisionUnreadable ErrorCode = "fork_revision_unreadable"
+	// ErrorForkIdempotencyConflict is a fork whose Idempotency-Key was already
+	// used on the same source run with a different fromTask: the key belongs to
+	// the original request, so a changed fork point is a new request, not a retry.
+	ErrorForkIdempotencyConflict ErrorCode = "fork_idempotency_conflict"
 )
 
 type CodedError struct {

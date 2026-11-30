@@ -144,7 +144,7 @@ type Server struct {
 	GraphRuns GraphRunStarter
 	// GraphRunResume restarts the orchestrator for a resumed run on the Worker context.
 	GraphRunResume func(ctx context.Context, db *sql.DB, sessionID, runID string) error
-	GraphRunFork   func(ctx context.Context, projectID, sessionID, runID, fromTask string) (*domain.RunAgentFlow, error) // nil disables fork only
+	GraphRunFork   func(ctx context.Context, projectID, sessionID, runID, fromTask, idempotencyKey string) (*domain.RunAgentFlow, error) // nil disables fork only
 	// SkillCatalog is the live global Skill id -> digest catalog used by flow
 	// publish validation. Nil falls back to no global Skills.
 	SkillCatalog func() map[string]string

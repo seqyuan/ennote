@@ -4,7 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -116,72 +118,139 @@ func createFlowAnchor(ctx context.Context, tx *sql.Tx, sessionID, runID string, 
 //   - total_tokens_used starts at 0: the new run counts only its own spend.
 //   - an inherited acceptance_verdict is marked inherited:true so the run-level
 //     summary never counts the parent's verdict as this run's judgment.
+//
+// ForkFlowRun creates the forked meta-Run. A non-empty idempotencyKey scopes the
+// request to (source run, key): a retry returns the original fork (existing =
+// true) instead of creating a second run, and a changed fromTask under the same
+// key is a conflict. Keyless forks keep the "concurrent forks are independent"
+// behavior.
 func (r *AgentFlowRunRepo) ForkFlowRun(ctx context.Context, input CreateFlowRunInput,
-	forkedFromRunID, forkedFromTask string, ancestors map[string]bool) (*domain.RunAgentFlow, error) {
+	forkedFromRunID, forkedFromTask string, ancestors map[string]bool, idempotencyKey string) (*domain.RunAgentFlow, bool, error) {
 	if input.SessionID == "" || input.ProjectID == "" || input.FlowVersionID == "" {
-		return nil, fmt.Errorf("session, project, and flow version are required")
+		return nil, false, fmt.Errorf("session, project, and flow version are required")
 	}
 	if forkedFromRunID == "" || forkedFromTask == "" {
-		return nil, fmt.Errorf("fork source run and task are required")
+		return nil, false, fmt.Errorf("fork source run and task are required")
 	}
 	var def domain.FlowDefinition
 	if len(input.DefinitionJSON) == 0 || json.Unmarshal(input.DefinitionJSON, &def) != nil {
-		return nil, fmt.Errorf("flow definition snapshot is required")
+		return nil, false, fmt.Errorf("flow definition snapshot is required")
 	}
 	if input.ConfigDigest == "" {
-		return nil, fmt.Errorf("flow config digest is required")
+		return nil, false, fmt.Errorf("flow config digest is required")
 	}
 	manifestDigest, err := agentflow.ManifestDigest(input.ConfigDigest, input.InputsJSON)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	sourceNodes, err := r.ListNodes(ctx, forkedFromRunID)
 	if err != nil {
-		return nil, fmt.Errorf("read fork source nodes: %w", err)
+		return nil, false, fmt.Errorf("read fork source nodes: %w", err)
 	}
 	if len(sourceNodes) != len(def.Tasks) {
-		return nil, fmt.Errorf("fork source freeze mismatch: version declares %d tasks, source covers %d",
+		return nil, false, fmt.Errorf("fork source freeze mismatch: version declares %d tasks, source covers %d",
 			len(def.Tasks), len(sourceNodes))
+	}
+	if idempotencyKey != "" {
+		run, existing, keyErr := r.replayForkByKey(ctx, forkedFromRunID, forkedFromTask, idempotencyKey)
+		if keyErr != nil || existing {
+			return run, existing, keyErr
+		}
 	}
 	now := time.Now().UTC()
 	timestamp := heroTime(now)
 	runID := uuid.NewString()
 	tx, err := r.DB.BeginTx(ctx, nil)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	defer tx.Rollback()
 	if err := createFlowAnchor(ctx, tx, input.SessionID, runID, &def, timestamp); err != nil {
-		return nil, err
+		if idempotencyKey != "" && strings.Contains(strings.ToLower(err.Error()), "unique") {
+			// A concurrent same-key fork committed its anchor first; the session's
+			// one-active-top-run index rejects ours before the idempotency insert
+			// runs. Roll back before re-reading (one connection per session DB).
+			tx.Rollback()
+			run, existing, keyErr := r.replayForkByKey(ctx, forkedFromRunID, forkedFromTask, idempotencyKey)
+			if keyErr != nil {
+				return nil, false, keyErr
+			}
+			if existing {
+				return run, true, nil
+			}
+		}
+		return nil, false, err
 	}
 	inputsJSON := input.InputsJSON
 	if len(inputsJSON) == 0 {
 		inputsJSON = json.RawMessage(`{}`)
 	}
+	var idempotencyKeyArg any
+	if idempotencyKey != "" {
+		idempotencyKeyArg = idempotencyKey
+	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO run_agent_flow
 		(run_id, session_id, project_id, flow_version_id, manifest_digest, inputs_json, state,
 		 total_tokens_used, created_at, updated_at, definition_json, config_digest,
-		 forked_from_run_id, forked_from_task)
-		VALUES (?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?, ?, ?, ?, ?)`,
+		 forked_from_run_id, forked_from_task, idempotency_key)
+		VALUES (?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?, ?, ?, ?, ?, ?)`,
 		runID, input.SessionID, input.ProjectID, input.FlowVersionID, manifestDigest,
 		string(inputsJSON), timestamp, timestamp, string(input.DefinitionJSON), input.ConfigDigest,
-		forkedFromRunID, forkedFromTask); err != nil {
-		return nil, fmt.Errorf("create forked flow run: %w", err)
+		forkedFromRunID, forkedFromTask, idempotencyKeyArg); err != nil {
+		if idempotencyKey != "" && strings.Contains(strings.ToLower(err.Error()), "unique") {
+			// A concurrent request with the same key won the insert; the partial
+			// unique index is the real dedup guard. Roll back before re-reading:
+			// the session database serves one connection at a time.
+			tx.Rollback()
+			run, existing, keyErr := r.replayForkByKey(ctx, forkedFromRunID, forkedFromTask, idempotencyKey)
+			if keyErr != nil {
+				return nil, false, keyErr
+			}
+			if existing {
+				return run, true, nil
+			}
+		}
+		return nil, false, fmt.Errorf("create forked flow run: %w", err)
 	}
 	for _, node := range sourceNodes {
 		if err := insertForkedNode(ctx, tx, runID, node, ancestors[node.Handle], timestamp); err != nil {
-			return nil, err
+			return nil, false, err
 		}
 	}
 	if err := tx.Commit(); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	return &domain.RunAgentFlow{
 		RunID: runID, SessionID: input.SessionID, ProjectID: input.ProjectID,
 		FlowVersionID: input.FlowVersionID, ManifestDigest: manifestDigest,
 		State: domain.FlowStatePending, InputsJSON: inputsJSON, CreatedAt: now, UpdatedAt: now,
 		ForkedFromRunID: forkedFromRunID, ForkedFromTask: forkedFromTask, ForkReplayed: true,
-	}, nil
+	}, false, nil
+}
+
+// replayForkByKey resolves a fork Idempotency-Key against its source run. A hit
+// with the same fromTask returns the persisted run (its state may have advanced
+// since creation); a hit with a different fromTask is a conflict, because the
+// key belongs to the original request.
+func (r *AgentFlowRunRepo) replayForkByKey(ctx context.Context, sourceRunID, fromTask, key string) (*domain.RunAgentFlow, bool, error) {
+	var existingID, existingTask string
+	err := r.DB.QueryRowContext(ctx, `SELECT run_id, forked_from_task FROM run_agent_flow
+		WHERE forked_from_run_id=? AND idempotency_key=?`, sourceRunID, key).Scan(&existingID, &existingTask)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("read fork idempotency key: %w", err)
+	}
+	if existingTask != fromTask {
+		return nil, false, domain.NewCodedError(domain.ErrorForkIdempotencyConflict,
+			fmt.Errorf("idempotency key already forked run %s from task %q", sourceRunID, existingTask))
+	}
+	run, err := r.GetRun(ctx, existingID)
+	if err != nil {
+		return nil, false, fmt.Errorf("read idempotent forked run: %w", err)
+	}
+	return run, true, nil
 }
 
 // insertForkedNode copies one source node into the forked run. A completed

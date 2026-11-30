@@ -3,6 +3,7 @@ package store_test
 import (
 	"context"
 	"encoding/json"
+	"sync"
 	"testing"
 
 	"github.com/seqyuan/ennote/ennoworker/internal/agentflow"
@@ -11,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
 func forkReadFixture(t *testing.T) (*store.AgentFlowRunRepo, string, json.RawMessage, string) {
 	t.Helper()
 	db, flowRuns, projectID, _, _ := setupFlowFixture(t)
@@ -132,8 +134,8 @@ func TestForkFlowRunCopiesAncestorsAndReplaysRest(t *testing.T) {
 	completeNode(t, flowRuns, sourceID, "producer")
 
 	// Fork from reviewer: producer is its only ancestor.
-	forked, err := flowRuns.ForkFlowRun(ctx, forkInput(t, flowRuns, sourceID), sourceID, "reviewer",
-		map[string]bool{"producer": true})
+	forked, _, err := flowRuns.ForkFlowRun(ctx, forkInput(t, flowRuns, sourceID), sourceID, "reviewer",
+		map[string]bool{"producer": true}, "")
 	require.NoError(t, err)
 	assert.NotEqual(t, sourceID, forked.RunID)
 	assert.Equal(t, sourceID, forked.ForkedFromRunID)
@@ -178,8 +180,8 @@ func TestForkInheritedVerdictExcludedFromSummary(t *testing.T) {
 		`[{"file":"outputs/qc.csv","check":"non-empty"}]`, sourceID, producer.TaskIndex)
 	require.NoError(t, err)
 
-	forked, err := flowRuns.ForkFlowRun(ctx, forkInput(t, flowRuns, sourceID), sourceID, "reviewer",
-		map[string]bool{"producer": true})
+	forked, _, err := flowRuns.ForkFlowRun(ctx, forkInput(t, flowRuns, sourceID), sourceID, "reviewer",
+		map[string]bool{"producer": true}, "")
 	require.NoError(t, err)
 	summary, err := flowRuns.AcceptanceSummary(ctx, forked.RunID)
 	require.NoError(t, err)
@@ -196,12 +198,101 @@ func TestForkConcurrentRunsAreIndependent(t *testing.T) {
 	ctx := context.Background()
 	completeNode(t, flowRuns, sourceID, "producer")
 	input := forkInput(t, flowRuns, sourceID)
-	first, err := flowRuns.ForkFlowRun(ctx, input, sourceID, "reviewer", map[string]bool{"producer": true})
+	first, _, err := flowRuns.ForkFlowRun(ctx, input, sourceID, "reviewer", map[string]bool{"producer": true}, "")
 	require.NoError(t, err)
 	require.NoError(t, flowRuns.TerminateAnchor(ctx, first.RunID, domain.RunSucceeded, "", ""))
-	second, err := flowRuns.ForkFlowRun(ctx, input, sourceID, "reviewer", map[string]bool{"producer": true})
+	second, _, err := flowRuns.ForkFlowRun(ctx, input, sourceID, "reviewer", map[string]bool{"producer": true}, "")
 	require.NoError(t, err)
 	assert.NotEqual(t, first.RunID, second.RunID)
 	assert.Equal(t, int64(0), first.TotalTokensUsed)
 	assert.Equal(t, int64(0), second.TotalTokensUsed)
+}
+
+// A retry with the same Idempotency-Key returns the ORIGINAL fork (its current
+// persisted state, not a fresh pending copy) and never creates a second row.
+func TestForkIdempotencyKeyReplaysOriginal(t *testing.T) {
+	flowRuns, sourceID, _, _ := forkReadFixture(t)
+	ctx := context.Background()
+	completeNode(t, flowRuns, sourceID, "producer")
+	input := forkInput(t, flowRuns, sourceID)
+	first, existing, err := flowRuns.ForkFlowRun(ctx, input, sourceID, "reviewer", map[string]bool{"producer": true}, "retry-key")
+	require.NoError(t, err)
+	assert.False(t, existing)
+
+	// Advance the fork so the replay must read persisted state, not re-create.
+	require.NoError(t, flowRuns.TerminateAnchor(ctx, first.RunID, domain.RunSucceeded, "", ""))
+	_, err = flowRuns.UpdateFlowState(ctx, first.RunID, domain.FlowStateCompleted, 0, "")
+	require.NoError(t, err)
+
+	again, existing, err := flowRuns.ForkFlowRun(ctx, input, sourceID, "reviewer", map[string]bool{"producer": true}, "retry-key")
+	require.NoError(t, err)
+	assert.True(t, existing)
+	assert.Equal(t, first.RunID, again.RunID)
+	assert.Equal(t, domain.FlowStateCompleted, again.State)
+	var count int
+	require.NoError(t, flowRuns.DB.QueryRow(
+		`SELECT COUNT(*) FROM run_agent_flow WHERE forked_from_run_id=?`, sourceID).Scan(&count))
+	assert.Equal(t, 1, count)
+}
+
+// The key belongs to the original request: reusing it with a different fromTask
+// is a conflict, not a second fork and not a silent replay of the old one.
+func TestForkIdempotencyKeyConflictOnChangedTask(t *testing.T) {
+	flowRuns, sourceID, _, _ := forkReadFixture(t)
+	ctx := context.Background()
+	completeNode(t, flowRuns, sourceID, "producer")
+	input := forkInput(t, flowRuns, sourceID)
+	_, _, err := flowRuns.ForkFlowRun(ctx, input, sourceID, "reviewer", map[string]bool{"producer": true}, "retry-key")
+	require.NoError(t, err)
+	_, _, err = flowRuns.ForkFlowRun(ctx, input, sourceID, "producer", map[string]bool{}, "retry-key")
+	require.Error(t, err)
+	assert.Equal(t, domain.ErrorForkIdempotencyConflict, domain.ErrorCodeOf(err))
+}
+
+// Two concurrent requests with the same key produce exactly one fork; both
+// callers receive the same run id. The loser's anchor insert trips the session's
+// one-active-top-run index; the recovery re-read resolves the winner's fork.
+func TestForkIdempotencyKeyConcurrentRetry(t *testing.T) {
+	flowRuns, sourceID, _, _ := forkReadFixture(t)
+	ctx := context.Background()
+	completeNode(t, flowRuns, sourceID, "producer")
+	input := forkInput(t, flowRuns, sourceID)
+	ids := make([]string, 2)
+	errs := make([]error, 2)
+	var wg sync.WaitGroup
+	for i := 0; i < 2; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			run, _, err := flowRuns.ForkFlowRun(ctx, input, sourceID, "reviewer", map[string]bool{"producer": true}, "same-key")
+			errs[i] = err
+			if run != nil {
+				ids[i] = run.RunID
+			}
+		}(i)
+	}
+	wg.Wait()
+	require.NoError(t, errs[0])
+	require.NoError(t, errs[1])
+	assert.NotEmpty(t, ids[0])
+	assert.Equal(t, ids[0], ids[1])
+	var count int
+	require.NoError(t, flowRuns.DB.QueryRow(
+		`SELECT COUNT(*) FROM run_agent_flow WHERE forked_from_run_id=?`, sourceID).Scan(&count))
+	assert.Equal(t, 1, count)
+}
+
+// The key is scoped to the source run: the same key on two different sources
+// forks two independent runs.
+func TestForkIdempotencyKeyScopedToSourceRun(t *testing.T) {
+	ctx := context.Background()
+	flowRunsA, sourceA, _, _ := forkReadFixture(t)
+	flowRunsB, sourceB, _, _ := forkReadFixture(t)
+	completeNode(t, flowRunsA, sourceA, "producer")
+	completeNode(t, flowRunsB, sourceB, "producer")
+	forkA, _, err := flowRunsA.ForkFlowRun(ctx, forkInput(t, flowRunsA, sourceA), sourceA, "reviewer", map[string]bool{"producer": true}, "shared-key")
+	require.NoError(t, err)
+	forkB, _, err := flowRunsB.ForkFlowRun(ctx, forkInput(t, flowRunsB, sourceB), sourceB, "reviewer", map[string]bool{"producer": true}, "shared-key")
+	require.NoError(t, err)
+	assert.NotEqual(t, forkA.RunID, forkB.RunID)
 }

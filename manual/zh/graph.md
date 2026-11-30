@@ -209,6 +209,8 @@ PUT /v1/projects/{projectID}/graph-bindings/{graphID}
 - 进程重启后，服务会扫描该 Session 里所有非终态 Graph Run 并恢复（`RecoverSession`）
 - 恢复只续跑未完成节点，已完成的 checkpoint 不重放
 - 取消只写一个 `cancel_requested` 标志，由编排器在节点边界收敛，避免把正在执行的子 Run 撕开
+- fork 请求可携带 `Idempotency-Key` 头：用同一个 key 重试会返回原来的 fork，不会重复创建；
+  同一个 key 换 `fromTask` 会被拒绝。不带这个头时，并发 fork 相互独立
 
 ## 读一次运行
 

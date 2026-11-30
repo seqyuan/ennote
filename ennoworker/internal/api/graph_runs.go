@@ -3,6 +3,7 @@ package api
 import (
 	"database/sql"
 	"net/http"
+	"strings"
 
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
 	"github.com/seqyuan/ennote/ennoworker/internal/store"
@@ -200,6 +201,9 @@ func (s *Server) resumeSessionGraphRun(w http.ResponseWriter, r *http.Request) {
 // replaying from fromTask (inclusive). The source run stays read-only; the fork
 // lands in the same Session. The body carries only fromTask — a fork is
 // replay/what-if, not a parameter override (vars/inputs are deliberately frozen).
+// An optional Idempotency-Key header makes a client retry return the original
+// fork instead of creating a duplicate; without it, concurrent forks stay
+// independent.
 func (s *Server) forkSessionGraphRun(w http.ResponseWriter, r *http.Request) {
 	_, repo, ok := s.sessionGraphRunRepo(w, r)
 	if !ok {
@@ -219,14 +223,20 @@ func (s *Server) forkSessionGraphRun(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusUnprocessableEntity, "fork_task_unknown", "fromTask is required", false)
 		return
 	}
+	idempotencyKey := strings.TrimSpace(r.Header.Get("Idempotency-Key"))
+	if r.Header.Get("Idempotency-Key") != "" && !validForkIdempotencyKey(idempotencyKey) {
+		writeError(w, r, http.StatusUnprocessableEntity, "fork_idempotency_key_invalid",
+			"Idempotency-Key must be 1-128 characters without control characters", false)
+		return
+	}
 	if s.GraphRunFork == nil {
 		writeError(w, r, http.StatusServiceUnavailable, "graph_runner_unavailable", "Graph runner is unavailable", true)
 		return
 	}
-	forked, err := s.GraphRunFork(r.Context(), run.ProjectID, run.SessionID, run.RunID, body.FromTask)
+	forked, err := s.GraphRunFork(r.Context(), run.ProjectID, run.SessionID, run.RunID, body.FromTask, idempotencyKey)
 	if err != nil {
 		switch code := domain.ErrorCodeOf(err); code {
-		case domain.ErrorForkRunNotTerminal, domain.ErrorForkRevisionUnreadable:
+		case domain.ErrorForkRunNotTerminal, domain.ErrorForkRevisionUnreadable, domain.ErrorForkIdempotencyConflict:
 			writeError(w, r, http.StatusConflict, string(code), err.Error(), false)
 		case domain.ErrorForkTaskUnknown:
 			writeError(w, r, http.StatusUnprocessableEntity, string(code), err.Error(), false)
@@ -236,4 +246,16 @@ func (s *Server) forkSessionGraphRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeData(w, http.StatusCreated, forked)
+}
+
+func validForkIdempotencyKey(key string) bool {
+	if key == "" || len(key) > 128 {
+		return false
+	}
+	for _, c := range key {
+		if c < 0x20 || c == 0x7f {
+			return false
+		}
+	}
+	return true
 }

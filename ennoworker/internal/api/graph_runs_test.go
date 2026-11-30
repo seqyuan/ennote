@@ -1,12 +1,15 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
@@ -211,11 +214,12 @@ func TestSessionGraphRunFork(t *testing.T) {
 	require.Equal(t, http.StatusServiceUnavailable, rec.Code, rec.Body.String())
 
 	// Success returns the new run with its lineage back to the source.
-	server.GraphRunFork = func(_ context.Context, projectID, sessionID, sourceRunID, fromTask string) (*domain.RunAgentFlow, error) {
+	server.GraphRunFork = func(_ context.Context, projectID, sessionID, sourceRunID, fromTask, idempotencyKey string) (*domain.RunAgentFlow, error) {
 		assert.Equal(t, project.ID, projectID)
 		assert.Equal(t, session.ID, sessionID)
 		assert.Equal(t, runID, sourceRunID)
 		assert.Equal(t, "review", fromTask)
+		assert.Equal(t, "", idempotencyKey)
 		return &domain.RunAgentFlow{
 			RunID: "forked-run", SessionID: sessionID, ProjectID: projectID,
 			State: domain.FlowStatePending, ForkedFromRunID: sourceRunID,
@@ -240,9 +244,10 @@ func TestSessionGraphRunFork(t *testing.T) {
 		{domain.NewCodedError(domain.ErrorForkRunNotTerminal, errors.New("running")), http.StatusConflict},
 		{domain.NewCodedError(domain.ErrorForkRevisionUnreadable, errors.New("no revision")), http.StatusConflict},
 		{domain.NewCodedError(domain.ErrorForkTaskUnknown, errors.New("unknown")), http.StatusUnprocessableEntity},
+		{domain.NewCodedError(domain.ErrorForkIdempotencyConflict, errors.New("key reused")), http.StatusConflict},
 		{errors.New("boom"), http.StatusConflict},
 	} {
-		server.GraphRunFork = func(context.Context, string, string, string, string) (*domain.RunAgentFlow, error) {
+		server.GraphRunFork = func(context.Context, string, string, string, string, string) (*domain.RunAgentFlow, error) {
 			return nil, tc.err
 		}
 		rec = request(t, handler, http.MethodPost, forkPath, body, true)
@@ -253,6 +258,51 @@ func TestSessionGraphRunFork(t *testing.T) {
 	rec = request(t, handler, http.MethodPost,
 		"/v1/sessions/other-session/graph-runs/"+runID+"/fork", body, true)
 	require.Equal(t, http.StatusNotFound, rec.Code, rec.Body.String())
+}
+
+// The Idempotency-Key header is trimmed and passed through to the fork seam;
+// an invalid key is rejected before the seam is reached.
+func TestSessionGraphRunForkIdempotencyKeyHeader(t *testing.T) {
+	server, handler, project, session, sessionDB := setupGraphRunsServer(t)
+	repo := &store.AgentFlowRunRepo{DB: sessionDB}
+	runID := seedGraphRun(t, repo, project.ID, session.ID, json.RawMessage(`[]`))
+	forkPath := "/v1/sessions/" + session.ID + "/graph-runs/" + runID + "/fork"
+	body := map[string]any{"fromTask": "review"}
+
+	var gotKey string
+	server.GraphRunFork = func(_ context.Context, _, _, _, fromTask, idempotencyKey string) (*domain.RunAgentFlow, error) {
+		gotKey = idempotencyKey
+		return &domain.RunAgentFlow{
+			RunID: "forked-run", SessionID: session.ID, ProjectID: project.ID,
+			State: domain.FlowStatePending, ForkedFromRunID: runID,
+			ForkedFromTask: fromTask, ForkReplayed: true,
+		}, nil
+	}
+
+	post := func(key string) *httptest.ResponseRecorder {
+		encoded, err := json.Marshal(body)
+		require.NoError(t, err)
+		req := httptest.NewRequest(http.MethodPost, forkPath, bytes.NewReader(encoded))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer test-token")
+		if key != "" {
+			req.Header.Set("Idempotency-Key", key)
+		}
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec
+	}
+
+	rec := post("  retry-key  ")
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+	assert.Equal(t, "retry-key", gotKey)
+
+	for _, key := range []string{"   ", strings.Repeat("k", 129), "bad\x01key", "del\x7f"} {
+		rec := post(key)
+		require.Equal(t, http.StatusUnprocessableEntity, rec.Code, rec.Body.String())
+		assert.Contains(t, rec.Body.String(), "fork_idempotency_key_invalid")
+	}
+	assert.Equal(t, "retry-key", gotKey, "invalid keys must never reach the seam")
 }
 
 // The detail of a forked run projects the copied ancestors' spend from the source
@@ -291,10 +341,10 @@ func TestSessionGraphRunInheritedUsage(t *testing.T) {
 
 	snap, err := repo.GetRunSnapshot(ctx, sourceID)
 	require.NoError(t, err)
-	forked, err := repo.ForkFlowRun(ctx, store.CreateFlowRunInput{
+	forked, _, err := repo.ForkFlowRun(ctx, store.CreateFlowRunInput{
 		SessionID: snap.Run.SessionID, ProjectID: snap.Run.ProjectID, FlowVersionID: snap.Run.FlowVersionID,
 		DefinitionJSON: snap.DefinitionJSON, ConfigDigest: snap.ConfigDigest, InputsJSON: snap.Run.InputsJSON,
-	}, sourceID, "review", map[string]bool{"produce": true})
+	}, sourceID, "review", map[string]bool{"produce": true}, "")
 	require.NoError(t, err)
 
 	rec := request(t, handler, http.MethodGet,

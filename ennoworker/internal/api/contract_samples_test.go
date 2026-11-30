@@ -1023,7 +1023,7 @@ func TestContractSamples(t *testing.T) {
 	// that have nothing to do with the shape. The source row seeded above is what
 	// loadSessionGraphRun reads before the seam is reached.
 	forkTime := time.Date(2026, 11, 15, 0, 0, 0, 0, time.UTC)
-	server.GraphRunFork = func(_ context.Context, projectID, sessionID, runID, fromTask string) (*domain.RunAgentFlow, error) {
+	server.GraphRunFork = func(_ context.Context, projectID, sessionID, runID, fromTask, _ string) (*domain.RunAgentFlow, error) {
 		return &domain.RunAgentFlow{
 			RunID: "9a4f2c1e-6b8d-4e3a-b1c7-2d5f0a9e8b34", SessionID: sessionID, ProjectID: projectID,
 			FlowVersionID: "qc-sample@v000001", ManifestDigest: "4b1d0a7c9e2f3568",

@@ -229,6 +229,9 @@ Recovery semantics:
 - Resume continues only unfinished nodes; completed checkpoints are not replayed
 - Cancelling writes a `cancel_requested` flag that the orchestrator observes at node boundaries, so an
   executing child Run is not torn apart
+- A fork request may carry an `Idempotency-Key` header: retrying with the same key returns the
+  original fork instead of creating a duplicate; reusing the key with a different `fromTask` is
+  rejected. Without the header, concurrent forks stay independent
 
 ## Reading a run
 

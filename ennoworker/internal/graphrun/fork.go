@@ -19,7 +19,10 @@ import (
 // not offered: an ancestor's goal was resolved against the old vars, so changing
 // them while inheriting its completed state would break the very audit chain the
 // fork exists to preserve.
-func (s *Service) Fork(ctx context.Context, projectID, sessionID, runID, fromTask string) (*domain.RunAgentFlow, error) {
+//
+// A non-empty idempotencyKey makes a retry return the original fork instead of
+// creating a second run; the starter is not fired again for an existing run.
+func (s *Service) Fork(ctx context.Context, projectID, sessionID, runID, fromTask, idempotencyKey string) (*domain.RunAgentFlow, error) {
 	if s.Sessions == nil {
 		return nil, fmt.Errorf("Graph runner is not configured")
 	}
@@ -54,13 +57,16 @@ func (s *Service) Fork(ctx context.Context, projectID, sessionID, runID, fromTas
 		return nil, domain.NewCodedError(domain.ErrorForkTaskUnknown,
 			fmt.Errorf("task %q is not in the frozen revision of run %s", fromTask, runID))
 	}
-	run, err := repo.ForkFlowRun(ctx, store.CreateFlowRunInput{
+	run, existing, err := repo.ForkFlowRun(ctx, store.CreateFlowRunInput{
 		SessionID: sessionID, ProjectID: projectID, FlowVersionID: snap.Run.FlowVersionID,
 		DefinitionJSON: snap.DefinitionJSON, ConfigDigest: snap.ConfigDigest,
 		InputsJSON: snap.Run.InputsJSON,
-	}, runID, fromTask, transitiveAncestors(&def, fromTask))
+	}, runID, fromTask, transitiveAncestors(&def, fromTask), idempotencyKey)
 	if err != nil {
 		return nil, err
+	}
+	if existing {
+		return run, nil
 	}
 	if s.OnRunStarted != nil {
 		sessionPath, pathErr := s.Sessions.SessionPath(sessionID)

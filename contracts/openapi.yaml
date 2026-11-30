@@ -677,7 +677,19 @@ paths:
         and reusing the source's frozen revision and inputs verbatim. The source
         run stays read-only; the fork lands in the same Session and counts only its
         own token usage. vars/inputs overrides are not offered: a fork is
-        replay/what-if, not a parameter change.
+        replay/what-if, not a parameter change. An optional Idempotency-Key header
+        scopes the request to (source run, key): a retry with the same key and
+        fromTask returns the original fork instead of creating a duplicate; the
+        same key with a different fromTask is a 409 fork_idempotency_conflict.
+        Without the header, concurrent forks stay independent.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema: { type: string, minLength: 1, maxLength: 128 }
+          description: >
+            Client-chosen retry key (1-128 characters, no control characters).
+            An invalid key is a 422 fork_idempotency_key_invalid.
       requestBody:
         required: true
         content:

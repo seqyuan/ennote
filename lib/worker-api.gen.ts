@@ -514,7 +514,7 @@ export interface paths {
         put?: never;
         /**
          * Fork a new Graph Run from a terminal run's checkpoint
-         * @description Creates a NEW run that replays from fromTask (inclusive), copying the completed transitive ancestors of fromTask as checkpoints (never re-run) and reusing the source's frozen revision and inputs verbatim. The source run stays read-only; the fork lands in the same Session and counts only its own token usage. vars/inputs overrides are not offered: a fork is replay/what-if, not a parameter change.
+         * @description Creates a NEW run that replays from fromTask (inclusive), copying the completed transitive ancestors of fromTask as checkpoints (never re-run) and reusing the source's frozen revision and inputs verbatim. The source run stays read-only; the fork lands in the same Session and counts only its own token usage. vars/inputs overrides are not offered: a fork is replay/what-if, not a parameter change. An optional Idempotency-Key header scopes the request to (source run, key): a retry with the same key and fromTask returns the original fork instead of creating a duplicate; the same key with a different fromTask is a 409 fork_idempotency_conflict. Without the header, concurrent forks stay independent.
          */
         post: operations["forkSessionGraphRun"];
         delete?: never;
@@ -5721,7 +5721,10 @@ export interface operations {
     forkSessionGraphRun: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Client-chosen retry key (1-128 characters, no control characters). An invalid key is a 422 fork_idempotency_key_invalid. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 sessionID: string;
                 runID: string;
