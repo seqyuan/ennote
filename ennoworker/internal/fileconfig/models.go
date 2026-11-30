@@ -844,9 +844,9 @@ func modelProfile(providerID string, model ModelConfig, isDefault bool, modified
 	if model.ThinkingDialect != nil {
 		dialect = *model.ThinkingDialect
 	}
-	var efforts []domain.ThinkingEffort
+	efforts := []domain.ThinkingEffort{}
 	if model.ThinkingEfforts != nil {
-		efforts = append([]domain.ThinkingEffort(nil), *model.ThinkingEfforts...)
+		efforts = append(efforts, *model.ThinkingEfforts...)
 	}
 	return &domain.ModelProfile{
 		ID: providerID + "/" + model.ID, ProviderID: providerID, ModelName: model.ID,
