@@ -136,7 +136,7 @@ func (s *Service) freezeAndStart(ctx context.Context, projectID, sessionID, sour
 	if err != nil {
 		return nil, err
 	}
-	freeze, err := s.freezeDefinition(ctx, sourceID, definition, heroes, bundle)
+	freeze, err := s.freezeDefinition(ctx, sourceID, definition, heroes, bundle, inputs)
 	if err != nil {
 		return nil, err
 	}

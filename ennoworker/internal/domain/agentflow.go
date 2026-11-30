@@ -85,12 +85,15 @@ const (
 	PortTypeInt      = "int"
 	PortTypeFile     = "file"
 	PortTypeArtifact = "artifact"
+	PortTypeList     = "list"
 )
 
-// FlowPort declares a typed input/output port.
+// FlowPort declares a typed input/output port. Items names the element type of
+// a list port and is meaningless for every other type; v1 elements are scalars.
 type FlowPort struct {
 	Type     string `json:"type" yaml:"type"`
 	Required bool   `json:"required,omitempty" yaml:"required,omitempty"`
+	Items    string `json:"items,omitempty" yaml:"items,omitempty"`
 }
 
 // FlowBudget is the flow-level total budget. max_total_tokens is mandatory
@@ -104,11 +107,14 @@ type FlowTaskBudget struct {
 	Tokens int64 `json:"tokens,omitempty" yaml:"tokens,omitempty"`
 }
 
-// FlowFanOut declares a read-only parallel expansion. The orchestrator starts
-// Min instances and aggregates their outputs in order.
+// FlowFanOut declares a read-only parallel expansion. Without Over the
+// orchestrator starts Min instances; with Over it starts one instance per
+// element of the frozen list input named by Over, and Min/Max are bounds on
+// that count rather than its source. Outputs aggregate in instance order.
 type FlowFanOut struct {
-	Min int `json:"min" yaml:"min"`
-	Max int `json:"max" yaml:"max"`
+	Min  int    `json:"min" yaml:"min"`
+	Max  int    `json:"max" yaml:"max"`
+	Over string `json:"over,omitempty" yaml:"over,omitempty"`
 }
 
 // FlowTerminal declares a terminal task (no child Run; flow completes).

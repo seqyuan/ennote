@@ -16,6 +16,9 @@ export type FlowAcceptanceDecl = components["schemas"]["FlowAcceptanceDecl"];
 export interface FlowPort {
   type: string;
   required?: boolean;
+  // Element type of a `list` port; meaningless for every other type. The task
+  // form does not edit it, but a PATCH must not drop it on the way through.
+  items?: string;
 }
 
 export interface FlowTaskBudget {
@@ -25,6 +28,10 @@ export interface FlowTaskBudget {
 export interface FlowFanOut {
   min: number;
   max: number;
+  // A declared `list` input frozen at Run start; min/max bound the element
+  // count instead of supplying it. The form does not edit it yet; a PATCH must
+  // round-trip it.
+  over?: string;
 }
 
 export interface FlowTerminal {

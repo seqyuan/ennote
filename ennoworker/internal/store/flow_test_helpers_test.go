@@ -180,20 +180,20 @@ func freezeFlowForTest(t *testing.T, db *sql.DB, flowRuns *store.AgentFlowRunRep
 		if task.Budget != nil && task.Budget.Tokens > 0 {
 			taskBudgetTokens = task.Budget.Tokens
 		}
-		fanOutMin := 0
+		fanOutInstances := 0
 		if task.FanOut != nil {
-			fanOutMin = task.FanOut.Min
+			fanOutInstances = task.FanOut.Min
 		}
 		taskInvocations := int64(1)
-		if fanOutMin > 1 {
-			taskInvocations = int64(fanOutMin)
+		if fanOutInstances > 1 {
+			taskInvocations = int64(fanOutInstances)
 		}
 		if admission := agentflow.HeroAdmissibilityDiagnostics(agentflow.HeroGraphAdmission{
 			Hero:                    &heroDef,
 			HeroRef:                 task.Hero,
 			TaskBudgetTokens:        taskBudgetTokens,
 			SameHeroTaskInvocations: taskInvocations,
-			FanOutMin:               fanOutMin,
+			FanOutInstances:         fanOutInstances,
 			CallerKind:              "host",
 			Strategy:                string(domain.DelegationStrategySingle),
 		}); len(admission) > 0 {

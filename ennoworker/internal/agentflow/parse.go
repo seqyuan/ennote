@@ -240,6 +240,10 @@ func normalizeDefinition(def *domain.FlowDefinition) error {
 			if port.Type == "" {
 				port.Type = domain.PortTypeString
 			}
+			port.Items = strings.TrimSpace(port.Items)
+			if port.Type == domain.PortTypeList && port.Items == "" {
+				port.Items = domain.PortTypeString
+			}
 			def.Inputs[name] = port
 		}
 	}
@@ -248,6 +252,10 @@ func normalizeDefinition(def *domain.FlowDefinition) error {
 			port.Type = strings.TrimSpace(port.Type)
 			if port.Type == "" {
 				port.Type = domain.PortTypeString
+			}
+			port.Items = strings.TrimSpace(port.Items)
+			if port.Type == domain.PortTypeList && port.Items == "" {
+				port.Items = domain.PortTypeString
 			}
 			def.Outputs[name] = port
 		}

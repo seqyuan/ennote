@@ -3436,6 +3436,20 @@ export interface components {
                 tokens?: number;
             };
             writes?: string[];
+            /**
+             * @description Read-only parallel expansion. Without `over` the task starts `min`
+             *     instances. With `over` naming a declared `list` input, it starts one
+             *     instance per element of that input as frozen at Run start, and
+             *     `min`/`max` bound that count instead of supplying it: a count outside
+             *     the range fails the Run start (`fan_out_count_out_of_range`) before
+             *     any child exists. `over` therefore allows `min: 0` (an empty list is a
+             *     legitimate result) and requires `max >= 1`.
+             */
+            fanOut?: {
+                min: number;
+                max: number;
+                over?: string;
+            };
             /** @description Machine-checked conditions on this task's artifacts, verified after its child Run */
             acceptance?: components["schemas"]["FlowAcceptanceDecl"][];
             /**

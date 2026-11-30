@@ -204,24 +204,62 @@ func (v *Validator) Validate(ctx context.Context, def *domain.FlowDefinition) *V
 			if task.Budget != nil && task.Budget.Tokens > 0 {
 				taskBudgetTokens = task.Budget.Tokens
 			}
-			fanOutMin := 0
+			fanOutInstances, fanOutSource := 0, ""
 			if task.FanOut != nil {
-				fanOutMin = task.FanOut.Min
+				fanOutInstances = task.FanOut.Min
+				// The list length is a Run-start fact, so publish admits against
+				// the declared upper bound. Counting min here would admit a graph
+				// whose every real expansion is refused.
+				if strings.TrimSpace(task.FanOut.Over) != "" {
+					fanOutInstances = task.FanOut.Max
+					fanOutSource = "fan_out.max as the upper bound"
+				}
 			}
 			heroFacts = append(heroFacts, heroAdmissionFacts{
 				taskName: name, heroRef: task.Hero,
 				heroObjectID:     heroObjectID(info.VersionID, task.Hero),
 				definition:       heroDef,
 				taskBudgetTokens: taskBudgetTokens,
-				fanOutMin:        fanOutMin,
+				fanOutInstances:  fanOutInstances,
+				fanOutSource:     fanOutSource,
 			})
 			readOnly := heroAllToolsReadOnly(ctx, v.Resolver, heroDef)
 			if task.FanOut != nil {
-				if task.FanOut.Min < 1 || task.FanOut.Max < task.FanOut.Min ||
+				over := strings.TrimSpace(task.FanOut.Over)
+				// With over, the instance count comes from the frozen list, so
+				// min: 0 is how an author says "zero matches is a valid result".
+				// max still has to be at least 1: max: 0 would publish and then
+				// fail every non-empty list at Run start.
+				minimum := 1
+				if over != "" {
+					minimum = 0
+				}
+				if task.FanOut.Min < minimum || task.FanOut.Max < task.FanOut.Min ||
 					(v.MaxFanOut > 0 && task.FanOut.Max > v.MaxFanOut) {
 					add(v.fail("fan_out_range_invalid",
 						fmt.Sprintf("task %q fan_out range %d..%d is invalid", name, task.FanOut.Min, task.FanOut.Max),
 						field+".fanOut"))
+				}
+				if over != "" {
+					if task.FanOut.Max < 1 {
+						add(v.fail("fan_out_over_max_required",
+							fmt.Sprintf("task %q fan_out.over requires max >= 1; the list length is bounded by max", name),
+							field+".fanOut.max"))
+					}
+					port, declared := def.Inputs[over]
+					if !declared {
+						add(v.fail("fan_out_over_unknown_input",
+							fmt.Sprintf("task %q fan_out.over %q is not a declared flow input", name, over),
+							field+".fanOut.over"))
+					} else if port.Type != domain.PortTypeList {
+						add(v.fail("fan_out_over_not_list",
+							fmt.Sprintf("task %q fan_out.over %q is a %q input; fan_out expands a list input", name, over, port.Type),
+							field+".fanOut.over"))
+					} else if !scalarPortType(port.Items) {
+						add(v.fail("fan_out_over_items_unsupported",
+							fmt.Sprintf("task %q fan_out.over %q declares items %q; v1 expands lists of scalars", name, over, port.Items),
+							field+".fanOut.over"))
+					}
 				}
 				if !readOnly {
 					add(v.fail("fan_out_not_read_only",

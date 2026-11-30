@@ -23,8 +23,12 @@ func (s *Service) localHeroVersionID(sourceID, heroID, digest string) string {
 // freezeDefinition snapshots every task, including check and terminal gates.
 // It is the only freeze: every Graph Run writes the same
 // run_agent_flow_nodes contract.
+// inputs is the same map NormalizeFlowInputs froze, so the instance count the
+// admission gate checks here is the count the dispatch loop will resolve from
+// the frozen payload.
 func (s *Service) freezeDefinition(ctx context.Context, graphID string, definition *domain.FlowDefinition,
-	bundledHeroes map[string]*heroesource.Document, bundle *globalsource.GraphRevisionBundle) ([]store.FlowNodeFreeze, error) {
+	bundledHeroes map[string]*heroesource.Document, bundle *globalsource.GraphRevisionBundle,
+	inputs map[string]any) ([]store.FlowNodeFreeze, error) {
 	order, err := agentflow.TaskOrder(definition)
 	if err != nil {
 		return nil, err
@@ -93,22 +97,33 @@ func (s *Service) freezeDefinition(ctx context.Context, graphID string, definiti
 			taskBudgetTokens = task.Budget.Tokens
 		}
 		// A Run start validates one task at a time, so the delegation limits only
-		// see this task's share: one invocation, or fan_out.min when the task fans
-		// out. The flow-wide totals are a publish-time fact and stay there.
-		fanOutMin := 0
+		// see this task's share: one invocation, or the instance count the frozen
+		// inputs resolve to. The flow-wide totals are a publish-time fact and stay
+		// there. This is a per-dispatch lower bound, not a prediction of the total:
+		// retries and convergence rounds consume further shares, which the store
+		// enforces at dispatch.
+		fanOutInstances, fanOutSource := 0, ""
 		if task.FanOut != nil {
-			fanOutMin = task.FanOut.Min
+			count, err := agentflow.FanOutInstanceCount(task, inputs)
+			if err != nil {
+				return nil, fmt.Errorf("Task %q: %w", name, err)
+			}
+			fanOutInstances = count
+			if strings.TrimSpace(task.FanOut.Over) != "" {
+				fanOutSource = "the frozen fan_out instance count"
+			}
 		}
 		taskInvocations := int64(1)
-		if fanOutMin > 1 {
-			taskInvocations = int64(fanOutMin)
+		if fanOutInstances > 1 {
+			taskInvocations = int64(fanOutInstances)
 		}
 		admission := agentflow.HeroAdmissibilityDiagnostics(agentflow.HeroGraphAdmission{
 			Hero:                    &hero.Definition,
 			HeroRef:                 strings.TrimSpace(task.Hero),
 			TaskBudgetTokens:        taskBudgetTokens,
 			SameHeroTaskInvocations: taskInvocations,
-			FanOutMin:               fanOutMin,
+			FanOutInstances:         fanOutInstances,
+			FanOutSource:            fanOutSource,
 			CallerKind:              "host",
 			Strategy:                string(domain.DelegationStrategySingle),
 		})

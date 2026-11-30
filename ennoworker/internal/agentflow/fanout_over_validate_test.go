@@ -1,0 +1,92 @@
+package agentflow
+
+import (
+	"context"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func overGraphYAML(inputs, fanOut string) string {
+	return `schemaVersion: 1
+id: x
+inputs:
+` + inputs + `
+budget: {max_total_tokens: 10000}
+tasks:
+  fan:
+    hero: reader@1
+    goal: "scan the sample"
+    fan_out: ` + fanOut + `
+`
+}
+
+func TestValidationFanOutOver(t *testing.T) {
+	listInput := "  samples: {type: list, items: string}\n"
+
+	result := validateDef(t, overGraphYAML(listInput, `{min: 0, max: 8, over: samples}`))
+	assert.True(t, result.Valid, "%v", result.Diagnostics)
+
+	cases := []struct {
+		name   string
+		inputs string
+		fanOut string
+		code   string
+	}{
+		{"unknown input", listInput, `{min: 0, max: 8, over: nope}`, "fan_out_over_unknown_input"},
+		{"not a list", "  samples: {type: string}\n", `{min: 0, max: 8, over: samples}`, "fan_out_over_not_list"},
+		{"max 0 would fail every non-empty list", listInput, `{min: 0, max: 0, over: samples}`, "fan_out_over_max_required"},
+		{"object elements are not v1", "  samples: {type: list, items: object}\n", `{min: 0, max: 8, over: samples}`, "fan_out_over_items_unsupported"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			result := validateDef(t, overGraphYAML(tc.inputs, tc.fanOut))
+			assert.False(t, result.Valid)
+			assert.True(t, hasCode(result, tc.code), "%v", result.Diagnostics)
+		})
+	}
+}
+
+// min: 0 is only meaningful with over. Without it there is no list to be empty,
+// so the old floor still applies.
+func TestValidationFanOutMinFloor(t *testing.T) {
+	result := validateDef(t, overGraphYAML("", `{min: 0, max: 8}`))
+	assert.False(t, result.Valid)
+	assert.True(t, hasCode(result, "fan_out_range_invalid"), "%v", result.Diagnostics)
+}
+
+// The admission gate has to count the upper bound when the count comes from a
+// list, and its message has to name the field the author wrote.
+func TestValidationFanOutOverAdmissionCountsMax(t *testing.T) {
+	yaml := `schemaVersion: 1
+id: x
+inputs:
+  samples: {type: list, items: string}
+budget: {max_total_tokens: 10000}
+tasks:
+  fan:
+    hero: limited@1
+    goal: "scan the sample"
+    fan_out: {min: 0, max: 16, over: samples}
+`
+	v := validator()
+	resolver := newStubResolver()
+	definition := resolver.heroDefs["reader@1"]
+	definition.DelegationPolicy.MaxInvocationsPerParentRun = 4
+	definition.DelegationPolicy.MaxConcurrentInstances = 4
+	resolver.heroDefs["limited@1"] = definition
+	v.Resolver = resolver
+
+	def, err := ParseDefinition([]byte(yaml))
+	require.NoError(t, err)
+	result := v.Validate(context.Background(), def)
+	assert.False(t, result.Valid)
+	assert.True(t, hasCode(result, "hero_invocation_limit_exceeded"), "%v", result.Diagnostics)
+	assert.True(t, hasCode(result, "hero_concurrency_limit_exceeded"), "%v", result.Diagnostics)
+	for _, diagnostic := range result.Diagnostics {
+		assert.NotContains(t, diagnostic.Message, "fan_out.min",
+			"the author wrote max: 16, so the diagnostic must not name min")
+		assert.Contains(t, diagnostic.Message, "fan_out.max")
+	}
+}

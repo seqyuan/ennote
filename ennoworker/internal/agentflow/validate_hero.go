@@ -20,7 +20,8 @@ import (
 // The delegation limits are not per task, they are per Hero object id, so a
 // caller that only knows one task cannot answer them: SameHeroTaskInvocations is
 // the invocation total the flow's tasks resolving to this Hero object consume,
-// and FanOutMin is this task's own fan_out.min. Pass them explicitly.
+// and FanOutInstances is how many instances this task opens at once. Pass them
+// explicitly.
 //
 // It is the input to the shared admission gate: the publish validator and the
 // Graph Run freeze build it from the same facts, so publish and Run start
@@ -37,10 +38,16 @@ type HeroGraphAdmission struct {
 	// this Hero object consume, max(1, fan_out.min) each. Zero means "one
 	// task", the single-task baseline the freeze path uses.
 	SameHeroTaskInvocations int64
-	// FanOutMin is this task's fan_out.min; 0 means the task does not fan out.
-	FanOutMin  int
-	CallerKind string
-	Strategy   string
+	// FanOutInstances is how many instances this task opens at once: fan_out.min,
+	// fan_out.max as an upper bound when the count comes from a frozen list, or
+	// the resolved count at freeze. 0 means the task does not fan out.
+	FanOutInstances int
+	// FanOutSource names the quantity FanOutInstances carries. A diagnostic that
+	// says "fan_out.min 16" to an author who wrote max: 16 reads as a validator
+	// bug. Empty keeps the fan_out.min wording for graphs without over.
+	FanOutSource string
+	CallerKind   string
+	Strategy     string
 }
 
 // sameHeroTaskInvocations reads the invocation fact, treating "not supplied" as
@@ -170,7 +177,7 @@ func HeroAdmissibilityDiagnostics(in HeroGraphAdmission) []ValidationDiagnostic 
 	}
 	// Two runtime failures are statically guaranteed and reported here: every
 	// task referencing the Hero consumes one invocation (a fan-out task consumes
-	// fan_out.min), and a fan-out task opens fan_out.min children at once. Nothing
+	// its instance count), and a fan-out task opens that many children at once. Nothing
 	// else is modelled: whether two dependent tasks become co-ready inside one Run
 	// is a scheduling question, not a publish-time fact, so the gate does not try
 	// to predict it.
@@ -178,15 +185,19 @@ func HeroAdmissibilityDiagnostics(in HeroGraphAdmission) []ValidationDiagnostic 
 	if delegation.MaxInvocationsPerParentRun >= 1 && invocations > int64(delegation.MaxInvocationsPerParentRun) {
 		diagnostics = append(diagnostics, ValidationDiagnostic{
 			Code: "hero_invocation_limit_exceeded",
-			Message: fmt.Sprintf("%s consumes %d invocations (every task counts max(1, fan_out.min)); delegation.maxInvocationsPerParentRun is %d",
-				hero, invocations, delegation.MaxInvocationsPerParentRun),
+			Message: fmt.Sprintf("%s consumes %d invocations (%s); delegation.maxInvocationsPerParentRun is %d",
+				hero, invocations, in.invocationBasis(), delegation.MaxInvocationsPerParentRun),
 		})
 	}
-	if delegation.MaxConcurrentInstances >= 1 && in.FanOutMin > delegation.MaxConcurrentInstances {
+	if delegation.MaxConcurrentInstances >= 1 && in.FanOutInstances > delegation.MaxConcurrentInstances {
+		message := fmt.Sprintf("%s fan_out.min %d would open that many concurrent instances; delegation.maxConcurrentInstances is %d",
+			hero, in.FanOutInstances, delegation.MaxConcurrentInstances)
+		if source := strings.TrimSpace(in.FanOutSource); source != "" {
+			message = fmt.Sprintf("%s opens %d concurrent instances (%s); delegation.maxConcurrentInstances is %d",
+				hero, in.FanOutInstances, source, delegation.MaxConcurrentInstances)
+		}
 		diagnostics = append(diagnostics, ValidationDiagnostic{
-			Code: "hero_concurrency_limit_exceeded",
-			Message: fmt.Sprintf("%s fan_out.min %d would open that many concurrent instances; delegation.maxConcurrentInstances is %d",
-				hero, in.FanOutMin, delegation.MaxConcurrentInstances),
+			Code: "hero_concurrency_limit_exceeded", Message: message,
 		})
 	}
 	if in.TaskBudgetTokens > 0 && in.TaskBudgetTokens > ceiling.MaxTotalTokens {
@@ -199,6 +210,15 @@ func HeroAdmissibilityDiagnostics(in HeroGraphAdmission) []ValidationDiagnostic 
 	return diagnostics
 }
 
+// invocationBasis names what the invocation total counts, so the diagnostic
+// matches the field the author actually wrote.
+func (in HeroGraphAdmission) invocationBasis() string {
+	if source := strings.TrimSpace(in.FanOutSource); source != "" {
+		return "each task counts " + source
+	}
+	return "every task counts max(1, fan_out.min)"
+}
+
 // heroAdmissionFacts is one resolved Hero task as the admission gate sees it.
 // The gate also needs flow-level totals, so the task loop collects facts and the
 // gate runs once every task has resolved.
@@ -208,7 +228,8 @@ type heroAdmissionFacts struct {
 	heroObjectID     string
 	definition       domain.HeroDefinition
 	taskBudgetTokens int64
-	fanOutMin        int
+	fanOutInstances  int
+	fanOutSource     string
 }
 
 // heroObjectID is the delegation bucket the store counts both limits on: the
@@ -229,8 +250,8 @@ func heroObjectID(versionID, heroRef string) string {
 // validateHeroAdmission runs the shared admission gate once per Hero task.
 //
 // The delegation limits are counted per Hero object id across the flow: every
-// task referencing the Hero consumes max(1, fan_out.min) invocations, and a
-// fan-out task needs fan_out.min concurrent instances. Those totals are a
+// task referencing the Hero consumes max(1, its instance count) invocations, and
+// a fan-out task needs that many concurrent instances. Those totals are a
 // publish-only fact - graphrun freeze validates one task at a time and passes the
 // single-task baseline instead (see HeroAdmissibilityDiagnostics).
 func validateHeroAdmission(facts []heroAdmissionFacts, add func(ValidationDiagnostic)) {
@@ -240,8 +261,8 @@ func validateHeroAdmission(facts []heroAdmissionFacts, add func(ValidationDiagno
 	invocations := make(map[string]int64, len(facts))
 	for _, fact := range facts {
 		consumed := int64(1)
-		if fact.fanOutMin > 1 {
-			consumed = int64(fact.fanOutMin)
+		if fact.fanOutInstances > 1 {
+			consumed = int64(fact.fanOutInstances)
 		}
 		invocations[fact.heroObjectID] += consumed
 	}
@@ -253,7 +274,8 @@ func validateHeroAdmission(facts []heroAdmissionFacts, add func(ValidationDiagno
 			HeroRef:                 fact.heroRef,
 			TaskBudgetTokens:        fact.taskBudgetTokens,
 			SameHeroTaskInvocations: invocations[fact.heroObjectID],
-			FanOutMin:               fact.fanOutMin,
+			FanOutInstances:         fact.fanOutInstances,
+			FanOutSource:            fact.fanOutSource,
 			CallerKind:              "host",
 			Strategy:                string(domain.DelegationStrategySingle),
 		}) {

@@ -801,7 +801,7 @@ func TestHeroAdmissibilityDiagnosticsAdmissible(t *testing.T) {
 	heroDef := admissibleHeroDefinition()
 	assert.Empty(t, HeroAdmissibilityDiagnostics(HeroGraphAdmission{
 		Hero: &heroDef, HeroRef: "global/checker", TaskBudgetTokens: 5000,
-		SameHeroTaskInvocations: 2, FanOutMin: 0, CallerKind: "host", Strategy: "single",
+		SameHeroTaskInvocations: 2, FanOutInstances: 0, CallerKind: "host", Strategy: "single",
 	}))
 }
 

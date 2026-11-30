@@ -4,7 +4,7 @@
 # ErrorCode constants, and literal envelope codes. Do not edit by hand: run
 # `npm run generate:error-codes` and commit the diff, which makes a vocabulary
 # change visible in review instead of at runtime.
-# 271 codes.
+# 274 codes.
 active_runs_unavailable
 approval_checkpoint_invalid
 approval_conflict
@@ -66,6 +66,9 @@ directory_not_empty
 event_persistence_failed
 expanded_prompt_empty
 expanded_prompt_too_large
+fan_out_count_out_of_range
+fan_out_item_not_scalar
+fan_out_over_value_not_list
 file_too_large
 flow_validation_failed
 flow_validation_unavailable

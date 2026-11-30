@@ -337,6 +337,9 @@ const (
 	ErrorGraphBindingDisabled            ErrorCode = "graph_binding_disabled"
 	ErrorGraphBindingRevisionMissing     ErrorCode = "graph_binding_revision_missing"
 	ErrorGraphBindingRevisionMismatch    ErrorCode = "graph_binding_revision_mismatch"
+	ErrorFanOutCountOutOfRange           ErrorCode = "fan_out_count_out_of_range"
+	ErrorFanOutOverValueNotList          ErrorCode = "fan_out_over_value_not_list"
+	ErrorFanOutItemNotScalar             ErrorCode = "fan_out_item_not_scalar"
 )
 
 type CodedError struct {
