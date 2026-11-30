@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -130,4 +131,49 @@ func TestAssemblerWritesNoSessionFacts(t *testing.T) {
 	}
 	require.NoError(t, s.EvaluateSettled(context.Background(), run))
 	assert.Equal(t, domain.GoalEvalOK, readLastEval(t, repo, "c1").Status)
+}
+
+// TestSessionAssemblerBoundsEvidence pins the bounded-input contract: the goal and
+// session windows are capped at their rune budgets (never the full history), and
+// raw tool_call parts are excluded from the model-facing window.
+func TestSessionAssemblerBoundsEvidence(t *testing.T) {
+	s, repo, db, run, sessionID := sessionFixture(t)
+	ctx := context.Background()
+	now := time.Now().UTC().Format(time.RFC3339Nano)
+	long := strings.Repeat("a", 5000)
+	_, err := db.Exec(`INSERT INTO messages (id, session_id, role, created_at, seq) VALUES (?, ?, 'user', ?, 1)`,
+		"m-long", sessionID, now)
+	require.NoError(t, err)
+	textPayload, err := json.Marshal(domain.ContentBlock{Kind: domain.ContentText, Text: long})
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO message_parts (id, message_id, ordinal, block_kind, payload_json) VALUES (?, ?, 0, 'text', ?)`,
+		"p-text", "m-long", string(textPayload))
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO message_parts (id, message_id, ordinal, block_kind, payload_json) VALUES (?, ?, 1, 'tool_call', ?)`,
+		"p-tool", "m-long", `{"kind":"tool_call","text":"RAW_TOOL_CALL_SECRET"}`)
+	require.NoError(t, err)
+
+	c := domain.Commitment{
+		ID: "c-bound", SessionID: sessionID, Title: "bound",
+		Acceptance: long, AcceptanceDigest: "goal-bound", State: domain.CommitmentAccepted,
+		AutoContinuation: true, CreatedAt: time.Now().UTC(),
+	}
+	require.NoError(t, repo.CreateCommitment(ctx, c))
+	a := domain.Assignment{
+		ID: "a-bound", CommitmentID: c.ID, SessionID: sessionID, Goal: "g", Acceptance: long,
+		Target: domain.TargetRef{Kind: "flow", ID: "flow-1"}, Placement: "local", CreatedAt: time.Now().UTC(),
+	}
+	require.NoError(t, repo.CreateAssignment(ctx, a))
+
+	asm := s.Assembler.(*SessionAssembler)
+	asm.GoalRunes = 100
+	asm.WindowRunes = 200
+	ev, err := asm.Assemble(ctx, run, c, a)
+	require.NoError(t, err)
+
+	assert.True(t, ev.Terminal)
+	assert.LessOrEqual(t, len([]rune(ev.GoalText)), 100, "goal window must be capped")
+	assert.LessOrEqual(t, len([]rune(ev.SessionWindow)), 2*200+len("user: \nassistant: "), "session window must be capped, not full history")
+	assert.Contains(t, ev.SessionWindow, "aaa", "the latest user text is present (bounded)")
+	assert.NotContains(t, ev.SessionWindow, "RAW_TOOL_CALL_SECRET", "raw tool_call parts must be excluded")
 }
