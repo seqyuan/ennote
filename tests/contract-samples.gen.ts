@@ -11,6 +11,47 @@
 
 import type { WorkerOperationResponse } from "@/lib/contract-samples";
 
+/** activateSessionBranch answering 200. */
+export const activateSessionBranch200: WorkerOperationResponse<"activateSessionBranch", 200> = {
+  "data": {
+    "branches": [
+      {
+        "active": true,
+        "createdAt": "2026-01-01T00:00:40Z",
+        "id": "00000000-0000-0000-0000-000000000060",
+        "label": "Main",
+        "leafMessageId": "00000000-0000-0000-0000-000000000061",
+        "messageCount": 2,
+        "sessionId": "00000000-0000-0000-0000-000000000062",
+        "updatedAt": "2026-01-01T00:00:12Z"
+      },
+      {
+        "active": false,
+        "createdAt": "2026-01-01T00:00:41Z",
+        "forkMessageId": "00000000-0000-0000-0000-000000000063",
+        "id": "00000000-0000-0000-0000-000000000064",
+        "label": "contract branch",
+        "leafMessageId": "00000000-0000-0000-0000-000000000063",
+        "messageCount": 1,
+        "parentBranchId": "00000000-0000-0000-0000-000000000060",
+        "sessionId": "00000000-0000-0000-0000-000000000062",
+        "updatedAt": "2026-01-01T00:00:41Z"
+      }
+    ],
+    "session": {
+      "activeBranchId": "00000000-0000-0000-0000-000000000060",
+      "activeLeafMessageId": "00000000-0000-0000-0000-000000000061",
+      "createdAt": "2026-01-01T00:00:40Z",
+      "id": "00000000-0000-0000-0000-000000000062",
+      "mode": "hosted",
+      "projectId": "00000000-0000-0000-0000-000000000002",
+      "status": "active",
+      "title": "contract transcript",
+      "updatedAt": "2026-01-01T00:00:42Z"
+    }
+  }
+};
+
 /** answerApprovalQuestion answering 200. */
 export const answerApprovalQuestion200: WorkerOperationResponse<"answerApprovalQuestion", 200> = {
   "data": {
@@ -182,6 +223,16 @@ export const continueDelegationItem200: WorkerOperationResponse<"continueDelegat
   }
 };
 
+/** createContextCompaction answering 202. */
+export const createContextCompaction202: WorkerOperationResponse<"createContextCompaction", 202> = {
+  "data": {
+    "compactionId": "00000000-0000-0000-0000-000000000065",
+    "existing": false,
+    "runId": "00000000-0000-0000-0000-000000000066",
+    "status": "queued"
+  }
+};
+
 /** createGlobalHero answering 201. */
 export const createGlobalHero201: WorkerOperationResponse<"createGlobalHero", 201> = {
   "data": {
@@ -260,6 +311,29 @@ export const createGraph201: WorkerOperationResponse<"createGraph", 201> = {
   }
 };
 
+/** createModelProfile answering 201. */
+export const createModelProfile201: WorkerOperationResponse<"createModelProfile", 201> = {
+  "data": {
+    "contextWindow": 128000,
+    "createdAt": "2026-01-01T00:00:47Z",
+    "displayName": "Contract Model",
+    "id": "contract-provider/contract-model",
+    "inputCostUsdMicrosPerMillion": 1000000,
+    "isDefault": false,
+    "maxOutputTokens": 4096,
+    "modelName": "contract-model",
+    "outputCostUsdMicrosPerMillion": 2000000,
+    "providerId": "contract-provider",
+    "status": "active",
+    "supportedThinkingEfforts": [],
+    "supportsThinking": false,
+    "supportsToolUse": true,
+    "supportsVision": false,
+    "thinkingDialect": "none",
+    "updatedAt": "2026-01-01T00:00:47Z"
+  }
+};
+
 /** createPolicyProfileVersion answering 201. */
 export const createPolicyProfileVersion201: WorkerOperationResponse<"createPolicyProfileVersion", 201> = {
   "data": {
@@ -311,6 +385,23 @@ export const createProjectFileEntry201: WorkerOperationResponse<"createProjectFi
   }
 };
 
+/** createProviderProfile answering 201. */
+export const createProviderProfile201: WorkerOperationResponse<"createProviderProfile", 201> = {
+  "data": {
+    "api": "openai-completions",
+    "baseUrl": "https://contract.example.invalid/v1",
+    "createdAt": "2026-01-01T00:00:44Z",
+    "credentialConfigured": true,
+    "custom": true,
+    "id": "contract-provider",
+    "modelsCustomized": false,
+    "name": "Contract Provider",
+    "providerType": "openai-compatible",
+    "status": "active",
+    "updatedAt": "2026-01-01T00:00:44Z"
+  }
+};
+
 /** createSession answering 201. */
 export const createSession201: WorkerOperationResponse<"createSession", 201> = {
   "data": {
@@ -322,6 +413,47 @@ export const createSession201: WorkerOperationResponse<"createSession", 201> = {
     "status": "active",
     "title": "contract",
     "updatedAt": "2026-01-01T00:00:04Z"
+  }
+};
+
+/** createSessionBranch answering 201. */
+export const createSessionBranch201: WorkerOperationResponse<"createSessionBranch", 201> = {
+  "data": {
+    "branches": [
+      {
+        "active": false,
+        "createdAt": "2026-01-01T00:00:40Z",
+        "id": "00000000-0000-0000-0000-000000000060",
+        "label": "Main",
+        "leafMessageId": "00000000-0000-0000-0000-000000000061",
+        "messageCount": 2,
+        "sessionId": "00000000-0000-0000-0000-000000000062",
+        "updatedAt": "2026-01-01T00:00:12Z"
+      },
+      {
+        "active": true,
+        "createdAt": "2026-01-01T00:00:41Z",
+        "forkMessageId": "00000000-0000-0000-0000-000000000063",
+        "id": "00000000-0000-0000-0000-000000000064",
+        "label": "contract branch",
+        "leafMessageId": "00000000-0000-0000-0000-000000000063",
+        "messageCount": 1,
+        "parentBranchId": "00000000-0000-0000-0000-000000000060",
+        "sessionId": "00000000-0000-0000-0000-000000000062",
+        "updatedAt": "2026-01-01T00:00:41Z"
+      }
+    ],
+    "session": {
+      "activeBranchId": "00000000-0000-0000-0000-000000000064",
+      "activeLeafMessageId": "00000000-0000-0000-0000-000000000063",
+      "createdAt": "2026-01-01T00:00:40Z",
+      "id": "00000000-0000-0000-0000-000000000062",
+      "mode": "hosted",
+      "projectId": "00000000-0000-0000-0000-000000000002",
+      "status": "active",
+      "title": "contract transcript",
+      "updatedAt": "2026-01-01T00:00:41Z"
+    }
   }
 };
 
@@ -429,6 +561,35 @@ export const getArtifact200: WorkerOperationResponse<"getArtifact", 200> = {
     "sha256": "0000000000000000000000000000000000000000000000000000000000000005",
     "sizeBytes": 75,
     "sourceKind": "workspace_publish"
+  }
+};
+
+/** getContextCompaction answering 200. */
+export const getContextCompaction200: WorkerOperationResponse<"getContextCompaction", 200> = {
+  "data": {
+    "baseLeafMessageId": "00000000-0000-0000-0000-000000000061",
+    "clientRequestId": "contract-sample-compaction",
+    "createdAt": "2026-01-01T00:00:43Z",
+    "effectiveConfig": {},
+    "estimatedTokensAfter": 0,
+    "firstKeptMessageId": "00000000-0000-0000-0000-000000000061",
+    "id": "00000000-0000-0000-0000-000000000065",
+    "policyProfileId": "builtin-compaction-manual-only-v1",
+    "policyVersion": 1,
+    "promptVersion": "v1",
+    "reason": "manual",
+    "reclaimedTokens": 0,
+    "requestedConfig": {
+      "compactionPolicyProfileId": "builtin-compaction-manual-only-v1"
+    },
+    "runId": "00000000-0000-0000-0000-000000000066",
+    "sessionId": "00000000-0000-0000-0000-000000000062",
+    "sourceDigest": "",
+    "status": "planned",
+    "summary": "",
+    "summaryContractDigest": "",
+    "summaryDigest": "",
+    "tokensBefore": 0
   }
 };
 
@@ -1283,6 +1444,52 @@ export const listGraphs200: WorkerOperationResponse<"listGraphs", 200> = {
   ]
 };
 
+/** listModelProfiles answering 200. */
+export const listModelProfiles200: WorkerOperationResponse<"listModelProfiles", 200> = {
+  "data": [
+    {
+      "contextWindow": 32768,
+      "createdAt": "2026-01-01T00:00:48Z",
+      "displayName": "claude-sonnet-4",
+      "id": "anthropic/claude-sonnet-4",
+      "inputCostUsdMicrosPerMillion": 0,
+      "isDefault": false,
+      "maxOutputTokens": 4096,
+      "modelName": "claude-sonnet-4",
+      "outputCostUsdMicrosPerMillion": 0,
+      "providerId": "anthropic",
+      "status": "active",
+      "supportedThinkingEfforts": [
+        "default"
+      ],
+      "supportsThinking": false,
+      "supportsToolUse": true,
+      "supportsVision": false,
+      "thinkingDialect": "none",
+      "updatedAt": "2026-01-01T00:00:48Z"
+    },
+    {
+      "contextWindow": 128000,
+      "createdAt": "2026-01-01T00:00:48Z",
+      "displayName": "Contract Model",
+      "id": "contract-provider/contract-model",
+      "inputCostUsdMicrosPerMillion": 1000000,
+      "isDefault": false,
+      "maxOutputTokens": 4096,
+      "modelName": "contract-model",
+      "outputCostUsdMicrosPerMillion": 2000000,
+      "providerId": "contract-provider",
+      "status": "active",
+      "supportedThinkingEfforts": [],
+      "supportsThinking": false,
+      "supportsToolUse": true,
+      "supportsVision": false,
+      "thinkingDialect": "none",
+      "updatedAt": "2026-01-01T00:00:48Z"
+    }
+  ]
+};
+
 /** listPinnedArtifacts answering 200. */
 export const listPinnedArtifacts200: WorkerOperationResponse<"listPinnedArtifacts", 200> = {
   "data": {
@@ -1548,6 +1755,66 @@ export const listProjects200: WorkerOperationResponse<"listProjects", 200> = {
       "name": "api",
       "status": "active",
       "updatedAt": "2026-01-01T00:00:00Z"
+    }
+  ]
+};
+
+/** listProviderProfiles answering 200. */
+export const listProviderProfiles200: WorkerOperationResponse<"listProviderProfiles", 200> = {
+  "data": [
+    {
+      "api": "openai-completions",
+      "baseUrl": "https://anthropic.test/v1",
+      "createdAt": "2026-01-01T00:00:45Z",
+      "credentialConfigured": true,
+      "custom": false,
+      "id": "anthropic",
+      "modelsCustomized": true,
+      "name": "Anthropic",
+      "providerType": "openai-compatible",
+      "status": "active",
+      "updatedAt": "2026-01-01T00:00:45Z"
+    },
+    {
+      "api": "openai-completions",
+      "baseUrl": "https://contract.example.invalid/v1",
+      "createdAt": "2026-01-01T00:00:45Z",
+      "credentialConfigured": true,
+      "custom": true,
+      "id": "contract-provider",
+      "modelsCustomized": false,
+      "name": "Contract Provider",
+      "providerType": "openai-compatible",
+      "status": "active",
+      "updatedAt": "2026-01-01T00:00:45Z"
+    },
+    {
+      "api": "openai-completions",
+      "baseUrl": "https://api.deepseek.com",
+      "createdAt": "2026-01-01T00:00:46Z",
+      "credentialConfigured": false,
+      "custom": false,
+      "directory": true,
+      "id": "deepseek",
+      "modelsCustomized": false,
+      "name": "DeepSeek",
+      "providerType": "openai-compatible",
+      "status": "active",
+      "updatedAt": "2026-01-01T00:00:46Z"
+    },
+    {
+      "api": "openai-completions",
+      "baseUrl": "https://api.openai.com/v1",
+      "createdAt": "2026-01-01T00:00:46Z",
+      "credentialConfigured": false,
+      "custom": false,
+      "directory": true,
+      "id": "openai",
+      "modelsCustomized": false,
+      "name": "OpenAI",
+      "providerType": "openai-compatible",
+      "status": "active",
+      "updatedAt": "2026-01-01T00:00:46Z"
     }
   ]
 };
@@ -2067,6 +2334,29 @@ export const retryRun202: WorkerOperationResponse<"retryRun", 202> = {
   }
 };
 
+/** setDefaultModelProfile answering 200. */
+export const setDefaultModelProfile200: WorkerOperationResponse<"setDefaultModelProfile", 200> = {
+  "data": {
+    "contextWindow": 128000,
+    "createdAt": "2026-01-01T00:00:48Z",
+    "displayName": "Contract Model",
+    "id": "contract-provider/contract-model",
+    "inputCostUsdMicrosPerMillion": 1000000,
+    "isDefault": true,
+    "maxOutputTokens": 4096,
+    "modelName": "contract-model",
+    "outputCostUsdMicrosPerMillion": 2000000,
+    "providerId": "contract-provider",
+    "status": "active",
+    "supportedThinkingEfforts": [],
+    "supportsThinking": false,
+    "supportsToolUse": true,
+    "supportsVision": false,
+    "thinkingDialect": "none",
+    "updatedAt": "2026-01-01T00:00:48Z"
+  }
+};
+
 /** submitInvocation answering 202. */
 export const submitInvocation202: WorkerOperationResponse<"submitInvocation", 202> = {
   "data": {
@@ -2295,5 +2585,20 @@ export const updateGraphLocalHero200: WorkerOperationResponse<"updateGraphLocalH
     "id": "qc-check",
     "name": "QC check",
     "path": "<temp-path>"
+  }
+};
+
+/** updateSession answering 200. */
+export const updateSession200: WorkerOperationResponse<"updateSession", 200> = {
+  "data": {
+    "activeBranchId": "00000000-0000-0000-0000-000000000057",
+    "activeLeafMessageId": "00000000-0000-0000-0000-000000000058",
+    "createdAt": "2026-01-01T00:00:38Z",
+    "id": "00000000-0000-0000-0000-000000000059",
+    "mode": "hosted",
+    "projectId": "00000000-0000-0000-0000-000000000002",
+    "status": "active",
+    "title": "contract inspection renamed",
+    "updatedAt": "2026-01-01T00:00:39Z"
   }
 };

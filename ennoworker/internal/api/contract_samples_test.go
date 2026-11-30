@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -1594,6 +1595,93 @@ func TestContractSamples(t *testing.T) {
 	samples.record(contractSampleRequest{
 		method: http.MethodPost, route: "/v1/sessions/{sessionID}/restore", auth: true,
 		values: map[string]string{"sessionID": recoverySessionBody.ID}, status: http.StatusOK,
+	})
+
+	// Session defaults and lineage navigation. Branch operations come before
+	// compaction: a manual compaction queues a Run, and a busy Session refuses
+	// branch creation/activation.
+	samples.record(contractSampleRequest{
+		method: http.MethodPatch, route: "/v1/sessions/{sessionID}", auth: true,
+		values: map[string]string{"sessionID": inspectionSessionBody.ID},
+		body:   map[string]any{"title": "contract inspection renamed"}, status: http.StatusOK,
+	})
+	var branchPointID string
+	require.NoError(t, transcriptDB.QueryRow(`SELECT id FROM messages
+		WHERE session_id=? AND role='user'`, transcriptSessionBody.ID).Scan(&branchPointID))
+	branchCreated := samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/sessions/{sessionID}/branches", auth: true,
+		values: map[string]string{"sessionID": transcriptSessionBody.ID},
+		body:   map[string]any{"fromMessageId": branchPointID, "label": "contract branch"},
+		status: http.StatusCreated,
+	})
+	var branchNavigation domain.BranchNavigation
+	decodeData(t, branchCreated, &branchNavigation)
+	var mainBranchID string
+	for _, branch := range branchNavigation.Branches {
+		if !branch.Active {
+			mainBranchID = branch.ID
+		}
+	}
+	require.NotEmpty(t, mainBranchID)
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/sessions/{sessionID}/branches/{branchID}/activate", auth: true,
+		values: map[string]string{"sessionID": transcriptSessionBody.ID, "branchID": mainBranchID},
+		status: http.StatusOK,
+	})
+	var compactionLeafID string
+	require.NoError(t, transcriptDB.QueryRow(`SELECT active_leaf_message_id FROM sessions
+		WHERE id=?`, transcriptSessionBody.ID).Scan(&compactionLeafID))
+	compactionCreated := samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/sessions/{sessionID}/compactions", auth: true,
+		values: map[string]string{"sessionID": transcriptSessionBody.ID},
+		body: map[string]any{
+			"baseMessageId": compactionLeafID, "clientRequestId": "contract-sample-compaction",
+			"instructions": "keep the sample ids",
+		},
+		status: http.StatusAccepted,
+	})
+	var compactionSubmission domain.CompactionSubmission
+	decodeData(t, compactionCreated, &compactionSubmission)
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/compactions/{compactionID}", auth: true,
+		values: map[string]string{"compactionID": compactionSubmission.CompactionID}, status: http.StatusOK,
+	})
+
+	// Provider/Model settings. The fixture key is a dummy: both handlers blank
+	// APIKey before answering, so no credential material reaches a sample.
+	providerCreated := samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/provider-profiles", auth: true,
+		body: map[string]any{
+			"name": "Contract Provider", "key": "contract-provider",
+			"providerType": "openai-compatible", "baseUrl": "https://contract.example.invalid/v1",
+			"apiKey": "contract-dummy-key",
+		},
+		status: http.StatusCreated,
+	})
+	var providerProfile domain.ProviderProfile
+	decodeData(t, providerCreated, &providerProfile)
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/provider-profiles", auth: true, status: http.StatusOK,
+	})
+	modelCreated := samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/model-profiles", auth: true,
+		body: map[string]any{
+			"providerId": providerProfile.ID, "modelName": "contract-model", "displayName": "Contract Model",
+			"contextWindow": 128000, "maxOutputTokens": 4096,
+			"inputCostUsdMicrosPerMillion": 1000000, "outputCostUsdMicrosPerMillion": 2000000,
+			"supportsVision": false, "supportsToolUse": true, "supportsThinking": false,
+			"thinkingDialect": "none", "supportedThinkingEfforts": []string{}, "isDefault": false,
+		},
+		status: http.StatusCreated,
+	})
+	var modelProfile domain.ModelProfile
+	decodeData(t, modelCreated, &modelProfile)
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/model-profiles", auth: true, status: http.StatusOK,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodPut, route: "/v1/model-profiles/{modelID}/default", auth: true,
+		values: map[string]string{"modelID": url.PathEscape(modelProfile.ID)}, status: http.StatusOK,
 	})
 
 	if os.Getenv(contractSampleUpdateEnv) != "1" {

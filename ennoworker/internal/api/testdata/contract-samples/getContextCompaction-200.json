@@ -1,0 +1,27 @@
+{
+  "data": {
+    "baseLeafMessageId": "00000000-0000-0000-0000-000000000061",
+    "clientRequestId": "contract-sample-compaction",
+    "createdAt": "2026-01-01T00:00:43Z",
+    "effectiveConfig": {},
+    "estimatedTokensAfter": 0,
+    "firstKeptMessageId": "00000000-0000-0000-0000-000000000061",
+    "id": "00000000-0000-0000-0000-000000000065",
+    "policyProfileId": "builtin-compaction-manual-only-v1",
+    "policyVersion": 1,
+    "promptVersion": "v1",
+    "reason": "manual",
+    "reclaimedTokens": 0,
+    "requestedConfig": {
+      "compactionPolicyProfileId": "builtin-compaction-manual-only-v1"
+    },
+    "runId": "00000000-0000-0000-0000-000000000066",
+    "sessionId": "00000000-0000-0000-0000-000000000062",
+    "sourceDigest": "",
+    "status": "planned",
+    "summary": "",
+    "summaryContractDigest": "",
+    "summaryDigest": "",
+    "tokensBefore": 0
+  }
+}

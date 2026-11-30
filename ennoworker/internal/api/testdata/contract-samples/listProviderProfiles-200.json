@@ -1,0 +1,58 @@
+{
+  "data": [
+    {
+      "api": "openai-completions",
+      "baseUrl": "https://anthropic.test/v1",
+      "createdAt": "2026-01-01T00:00:45Z",
+      "credentialConfigured": true,
+      "custom": false,
+      "id": "anthropic",
+      "modelsCustomized": true,
+      "name": "Anthropic",
+      "providerType": "openai-compatible",
+      "status": "active",
+      "updatedAt": "2026-01-01T00:00:45Z"
+    },
+    {
+      "api": "openai-completions",
+      "baseUrl": "https://contract.example.invalid/v1",
+      "createdAt": "2026-01-01T00:00:45Z",
+      "credentialConfigured": true,
+      "custom": true,
+      "id": "contract-provider",
+      "modelsCustomized": false,
+      "name": "Contract Provider",
+      "providerType": "openai-compatible",
+      "status": "active",
+      "updatedAt": "2026-01-01T00:00:45Z"
+    },
+    {
+      "api": "openai-completions",
+      "baseUrl": "https://api.deepseek.com",
+      "createdAt": "2026-01-01T00:00:46Z",
+      "credentialConfigured": false,
+      "custom": false,
+      "directory": true,
+      "id": "deepseek",
+      "modelsCustomized": false,
+      "name": "DeepSeek",
+      "providerType": "openai-compatible",
+      "status": "active",
+      "updatedAt": "2026-01-01T00:00:46Z"
+    },
+    {
+      "api": "openai-completions",
+      "baseUrl": "https://api.openai.com/v1",
+      "createdAt": "2026-01-01T00:00:46Z",
+      "credentialConfigured": false,
+      "custom": false,
+      "directory": true,
+      "id": "openai",
+      "modelsCustomized": false,
+      "name": "OpenAI",
+      "providerType": "openai-compatible",
+      "status": "active",
+      "updatedAt": "2026-01-01T00:00:46Z"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "data": {
+    "contextWindow": 128000,
+    "createdAt": "2026-01-01T00:00:47Z",
+    "displayName": "Contract Model",
+    "id": "contract-provider/contract-model",
+    "inputCostUsdMicrosPerMillion": 1000000,
+    "isDefault": false,
+    "maxOutputTokens": 4096,
+    "modelName": "contract-model",
+    "outputCostUsdMicrosPerMillion": 2000000,
+    "providerId": "contract-provider",
+    "status": "active",
+    "supportedThinkingEfforts": [],
+    "supportsThinking": false,
+    "supportsToolUse": true,
+    "supportsVision": false,
+    "thinkingDialect": "none",
+    "updatedAt": "2026-01-01T00:00:47Z"
+  }
+}
