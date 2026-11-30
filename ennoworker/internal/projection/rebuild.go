@@ -16,6 +16,10 @@ type Rebuilder struct {
 	Sessions *sessionstore.Manager
 }
 
+// Rebuild recomputes the catalog and usage projections from the Session stores.
+// It never touches coordination.db: that ledger is authoritative (human decisions
+// and ownership), not derived data, so it is opened with a hard-fail migration
+// path and is never quarantined or rebuilt here.
 func (r *Rebuilder) Rebuild(ctx context.Context) error {
 	if r == nil || r.Stores == nil || r.Projects == nil || r.Sessions == nil {
 		return fmt.Errorf("projection rebuilder is incomplete")

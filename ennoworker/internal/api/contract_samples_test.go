@@ -1742,7 +1742,7 @@ func TestContractSamples(t *testing.T) {
 		method: http.MethodPut, route: "/v1/prompt-templates/{name}", auth: true,
 		values: map[string]string{"name": "contract-template"},
 		body: map[string]any{
-			"description": "contract sample template updated",
+			"description":  "contract sample template updated",
 			"argumentHint": "<text>", "body": "Say $1 again",
 		},
 		status: http.StatusOK,
@@ -1961,8 +1961,8 @@ func TestContractSamples(t *testing.T) {
 	heroEncoded, err := heroesource.Encode(&heroesource.Document{
 		SchemaVersion: 1, Handle: "contract-hero", Name: "Contract Hero", Description: "fixture hero",
 		Positioning: "Independent", Icon: "bot", Color: "neutral",
-		Model: heroesource.ModelBinding{Ref: modelProfile.ID, ThinkingEffort: domain.ThinkingDefault, Fallbacks: []string{}},
-		Skills: []heroesource.SkillBinding{},
+		Model:     heroesource.ModelBinding{Ref: modelProfile.ID, ThinkingEffort: domain.ThinkingDefault, Fallbacks: []string{}},
+		Skills:    []heroesource.SkillBinding{},
 		Authority: heroesource.AuthorityReadOnly, PermissionCeiling: domain.PermissionDiscuss,
 		AllowedTools: []string{"read", "grep"},
 		Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextTask,
@@ -1980,11 +1980,11 @@ func TestContractSamples(t *testing.T) {
 	packSource := map[string]any{"kind": "path", "path": packDir}
 	samples.record(contractSampleRequest{
 		method: http.MethodPost, route: "/v1/packs/inspect", auth: true,
-		body:   map[string]any{"source": packSource}, status: http.StatusOK,
+		body: map[string]any{"source": packSource}, status: http.StatusOK,
 	})
 	samples.record(contractSampleRequest{
 		method: http.MethodPost, route: "/v1/packs/install", auth: true,
-		body:   map[string]any{"source": packSource, "dryRun": true}, status: http.StatusOK,
+		body: map[string]any{"source": packSource, "dryRun": true}, status: http.StatusOK,
 	})
 	samples.record(contractSampleRequest{
 		method: http.MethodGet, route: "/v1/packs", auth: true, status: http.StatusOK,
@@ -2086,6 +2086,66 @@ func TestContractSamples(t *testing.T) {
 			"inputs":    map[string]any{}, "vars": map[string]any{},
 		},
 		status: http.StatusCreated,
+	})
+
+	// Coordination ledger: the write surface plus the derived board. The board
+	// sample carries a real card (a Commitment with one Assignment pointing at the
+	// turn's Run) so the element types are checked, not an empty array. A second
+	// Commitment is seeded through the repo (not a sample) to exercise drop without
+	// recording createCommitment twice.
+	createdCommitment := samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/commitments", auth: true, status: http.StatusCreated,
+		body: map[string]any{
+			"projectId": project.Project.ID, "sessionId": session.ID,
+			"title": "contract ledger", "acceptance": "board renders",
+		},
+	})
+	var commitment domain.Commitment
+	decodeData(t, createdCommitment, &commitment)
+	require.NotEmpty(t, commitment.ID)
+	commitmentRoute := map[string]string{"commitmentID": commitment.ID}
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/commitments/{commitmentID}/accept", auth: true,
+		values: commitmentRoute, status: http.StatusOK,
+	})
+	createdAssignment := samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/commitments/{commitmentID}/assignments", auth: true,
+		values: commitmentRoute, status: http.StatusCreated,
+		body: map[string]any{
+			"projectId": project.Project.ID, "sessionId": session.ID,
+			"goal": "run the suite", "acceptance": "board renders",
+			"target": map[string]any{"kind": "run", "id": submission.Run.ID},
+		},
+	})
+	var assignment domain.Assignment
+	decodeData(t, createdAssignment, &assignment)
+	require.NotEmpty(t, assignment.ID)
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/leases", auth: true, status: http.StatusCreated,
+		body: map[string]any{
+			"assignmentId": assignment.ID, "source": "standing-approval:contract",
+			"scope": "workspace:read", "expiresAt": time.Now().UTC().Add(time.Hour).Format(time.RFC3339Nano),
+			"revocableEpoch": 1, "provenance": "user",
+		},
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/board", auth: true,
+		query: map[string]string{"projectId": project.Project.ID}, status: http.StatusOK,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/commitments/{commitmentID}/close", auth: true,
+		values: commitmentRoute, status: http.StatusOK,
+		body: map[string]any{"evidence": map[string]any{"report": "artifact-contract"}},
+	})
+	dropped := domain.Commitment{
+		ID: newID(), ProjectID: project.Project.ID, SessionID: session.ID,
+		Title: "dropped ledger", Acceptance: "n/a", State: domain.CommitmentProposed,
+		CreatedAt: time.Now().UTC(),
+	}
+	require.NoError(t, store.NewCoordinationRepo(server.Coordination).CreateCommitment(context.Background(), dropped))
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/commitments/{commitmentID}/drop", auth: true,
+		values: map[string]string{"commitmentID": dropped.ID}, status: http.StatusOK,
 	})
 
 	if os.Getenv(contractSampleUpdateEnv) != "1" {

@@ -72,18 +72,31 @@ func run() error {
 	}
 
 	var projections *projection.Stores
+	var coordinationDB *sql.DB
 	layout, err := storage.Bootstrap(cfg.HomeDir, func(layout storage.Layout) error {
 		var openErr error
 		projections, openErr = projection.Open(layout.CatalogDB, layout.UsageDB)
+		if openErr != nil {
+			return openErr
+		}
+		// coordination.db is authoritative, not a rebuildable projection: a
+		// migration failure here is fatal rather than a quarantine-and-rebuild.
+		coordinationDB, openErr = store.OpenCoordination(layout.CoordinationDB)
 		return openErr
 	})
 	if err != nil {
 		if projections != nil {
 			_ = projections.Close()
 		}
+		if coordinationDB != nil {
+			_ = coordinationDB.Close()
+		}
 		return fmt.Errorf("bootstrap V2 storage: %w", err)
 	}
 	defer projections.Close()
+	if coordinationDB != nil {
+		defer coordinationDB.Close()
+	}
 
 	projectFiles := &projectstore.Store{Root: layout.Projects}
 	projects := &store.ProjectRepo{Files: projectFiles}
@@ -315,7 +328,7 @@ func run() error {
 	})
 
 	server := &api.Server{
-		CatalogDB: projections.Catalog, UsageDB: projections.Usage, SessionStores: sessionManager,
+		CatalogDB: projections.Catalog, UsageDB: projections.Usage, Coordination: coordinationDB, SessionStores: sessionManager,
 		Token: cfg.BootstrapToken, Sandbox: cfg.SandboxMode,
 		Projects: projects, Providers: providers, Models: models, Policies: policies,
 		Artifacts: &artifacts.Service{}, Sessions: sessions,

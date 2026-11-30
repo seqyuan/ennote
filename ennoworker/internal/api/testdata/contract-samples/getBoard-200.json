@@ -1,0 +1,41 @@
+{
+  "data": {
+    "items": [
+      {
+        "assignments": [
+          {
+            "acceptance": "board renders",
+            "budget": {},
+            "commitmentId": "00000000000000000000000000000021",
+            "createdAt": "2026-01-01T00:01:13Z",
+            "goal": "run the suite",
+            "id": "00000000000000000000000000000022",
+            "leaseId": "00000000000000000000000000000023",
+            "placement": "local",
+            "projectId": "00000000-0000-0000-0000-000000000002",
+            "sessionId": "00000000-0000-0000-0000-000000000005",
+            "target": {
+              "id": "00000000-0000-0000-0000-000000000007",
+              "kind": "run"
+            }
+          }
+        ],
+        "attentionKind": "",
+        "blocker": "",
+        "boardBucket": "active",
+        "closingRequiresHuman": true,
+        "commitment": {
+          "acceptance": "board renders",
+          "acceptanceDigest": "0000000000000000000000000000000000000000000000000000000000000020",
+          "createdAt": "2026-01-01T00:01:12Z",
+          "evidence": {},
+          "id": "00000000000000000000000000000021",
+          "projectId": "00000000-0000-0000-0000-000000000002",
+          "sessionId": "00000000-0000-0000-0000-000000000005",
+          "state": "accepted",
+          "title": "contract ledger"
+        }
+      }
+    ]
+  }
+}

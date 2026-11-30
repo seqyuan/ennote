@@ -101,6 +101,7 @@ type Server struct {
 	DB                  *sql.DB
 	CatalogDB           *sql.DB
 	UsageDB             *sql.DB
+	Coordination        *sql.DB
 	SessionStores       *sessionstore.Manager
 	Token               string
 	Sandbox             string
@@ -191,6 +192,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /v1/runtime", s.runtimeInfo)
 	s.registerProfileRoutes(mux)
 	s.registerSessionRoutes(mux)
+	s.registerCoordinationRoutes(mux)
 	mux.HandleFunc("POST /v1/provider-profiles/discover-models", s.discoverProviderModels)
 	mux.HandleFunc("POST /v1/provider-profiles/{providerID}/test", s.testProviderProfile)
 	mux.HandleFunc("GET /v1/global-heroes", s.listGlobalHeroes)

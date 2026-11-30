@@ -11,6 +11,21 @@
 
 import type { WorkerOperationResponse } from "@/lib/contract-samples";
 
+/** acceptCommitment answering 200. */
+export const acceptCommitment200: WorkerOperationResponse<"acceptCommitment", 200> = {
+  "data": {
+    "acceptance": "board renders",
+    "acceptanceDigest": "0000000000000000000000000000000000000000000000000000000000000020",
+    "createdAt": "2026-01-01T00:01:12Z",
+    "evidence": {},
+    "id": "00000000000000000000000000000021",
+    "projectId": "00000000-0000-0000-0000-000000000002",
+    "sessionId": "00000000-0000-0000-0000-000000000005",
+    "state": "accepted",
+    "title": "contract ledger"
+  }
+};
+
 /** activateSessionBranch answering 200. */
 export const activateSessionBranch200: WorkerOperationResponse<"activateSessionBranch", 200> = {
   "data": {
@@ -211,6 +226,24 @@ export const cancelSessionGraphRun200: WorkerOperationResponse<"cancelSessionGra
   }
 };
 
+/** closeCommitment answering 200. */
+export const closeCommitment200: WorkerOperationResponse<"closeCommitment", 200> = {
+  "data": {
+    "acceptance": "board renders",
+    "acceptanceDigest": "0000000000000000000000000000000000000000000000000000000000000020",
+    "closedAt": "2026-01-01T00:01:16Z",
+    "createdAt": "2026-01-01T00:01:12Z",
+    "evidence": {
+      "report": "artifact-contract"
+    },
+    "id": "00000000000000000000000000000021",
+    "projectId": "00000000-0000-0000-0000-000000000002",
+    "sessionId": "00000000-0000-0000-0000-000000000005",
+    "state": "closed",
+    "title": "contract ledger"
+  }
+};
+
 /** continueDelegationItem answering 200. */
 export const continueDelegationItem200: WorkerOperationResponse<"continueDelegationItem", 200> = {
   "data": {
@@ -253,6 +286,40 @@ export const continueDelegationItem200: WorkerOperationResponse<"continueDelegat
       ],
       "status": "running"
     }
+  }
+};
+
+/** createAssignment answering 201. */
+export const createAssignment201: WorkerOperationResponse<"createAssignment", 201> = {
+  "data": {
+    "acceptance": "board renders",
+    "budget": {},
+    "commitmentId": "00000000000000000000000000000021",
+    "createdAt": "2026-01-01T00:01:13Z",
+    "goal": "run the suite",
+    "id": "00000000000000000000000000000022",
+    "placement": "local",
+    "projectId": "00000000-0000-0000-0000-000000000002",
+    "sessionId": "00000000-0000-0000-0000-000000000005",
+    "target": {
+      "id": "00000000-0000-0000-0000-000000000007",
+      "kind": "run"
+    }
+  }
+};
+
+/** createCommitment answering 201. */
+export const createCommitment201: WorkerOperationResponse<"createCommitment", 201> = {
+  "data": {
+    "acceptance": "board renders",
+    "acceptanceDigest": "0000000000000000000000000000000000000000000000000000000000000020",
+    "createdAt": "2026-01-01T00:01:12Z",
+    "evidence": {},
+    "id": "00000000000000000000000000000021",
+    "projectId": "00000000-0000-0000-0000-000000000002",
+    "sessionId": "00000000-0000-0000-0000-000000000005",
+    "state": "proposed",
+    "title": "contract ledger"
   }
 };
 
@@ -348,6 +415,20 @@ export const createGraph201: WorkerOperationResponse<"createGraph", 201> = {
 export const createHostDirectory201: WorkerOperationResponse<"createHostDirectory", 201> = {
   "data": {
     "path": "<temp-path>"
+  }
+};
+
+/** createLease answering 201. */
+export const createLease201: WorkerOperationResponse<"createLease", 201> = {
+  "data": {
+    "assignmentId": "00000000000000000000000000000022",
+    "createdAt": "2026-01-01T00:01:14Z",
+    "expiresAt": "2026-01-01T00:01:15Z",
+    "id": "00000000000000000000000000000023",
+    "provenance": "user",
+    "revocableEpoch": 1,
+    "scope": "workspace:read",
+    "source": "standing-approval:contract"
   }
 };
 
@@ -666,6 +747,21 @@ export const dismissAttention200: WorkerOperationResponse<"dismissAttention", 20
   }
 };
 
+/** dropCommitment answering 200. */
+export const dropCommitment200: WorkerOperationResponse<"dropCommitment", 200> = {
+  "data": {
+    "acceptance": "n/a",
+    "acceptanceDigest": "0000000000000000000000000000000000000000000000000000000000000024",
+    "createdAt": "2026-01-01T00:01:17Z",
+    "evidence": {},
+    "id": "00000000000000000000000000000025",
+    "projectId": "00000000-0000-0000-0000-000000000002",
+    "sessionId": "00000000-0000-0000-0000-000000000005",
+    "state": "dropped",
+    "title": "dropped ledger"
+  }
+};
+
 /** expandPromptTemplate answering 200. */
 export const expandPromptTemplate200: WorkerOperationResponse<"expandPromptTemplate", 200> = {
   "data": {
@@ -712,6 +808,49 @@ export const getArtifact200: WorkerOperationResponse<"getArtifact", 200> = {
     "sha256": "0000000000000000000000000000000000000000000000000000000000000005",
     "sizeBytes": 75,
     "sourceKind": "workspace_publish"
+  }
+};
+
+/** getBoard answering 200. */
+export const getBoard200: WorkerOperationResponse<"getBoard", 200> = {
+  "data": {
+    "items": [
+      {
+        "assignments": [
+          {
+            "acceptance": "board renders",
+            "budget": {},
+            "commitmentId": "00000000000000000000000000000021",
+            "createdAt": "2026-01-01T00:01:13Z",
+            "goal": "run the suite",
+            "id": "00000000000000000000000000000022",
+            "leaseId": "00000000000000000000000000000023",
+            "placement": "local",
+            "projectId": "00000000-0000-0000-0000-000000000002",
+            "sessionId": "00000000-0000-0000-0000-000000000005",
+            "target": {
+              "id": "00000000-0000-0000-0000-000000000007",
+              "kind": "run"
+            }
+          }
+        ],
+        "attentionKind": "",
+        "blocker": "",
+        "boardBucket": "active",
+        "closingRequiresHuman": true,
+        "commitment": {
+          "acceptance": "board renders",
+          "acceptanceDigest": "0000000000000000000000000000000000000000000000000000000000000020",
+          "createdAt": "2026-01-01T00:01:12Z",
+          "evidence": {},
+          "id": "00000000000000000000000000000021",
+          "projectId": "00000000-0000-0000-0000-000000000002",
+          "sessionId": "00000000-0000-0000-0000-000000000005",
+          "state": "accepted",
+          "title": "contract ledger"
+        }
+      }
+    ]
   }
 };
 

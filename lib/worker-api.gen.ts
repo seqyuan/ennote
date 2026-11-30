@@ -2464,12 +2464,205 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commitments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Propose a verifiable Commitment */
+        post: operations["createCommitment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commitments/{commitmentID}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commitmentID: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept a proposed Commitment */
+        post: operations["acceptCommitment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commitments/{commitmentID}/drop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commitmentID: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Drop a Commitment */
+        post: operations["dropCommitment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commitments/{commitmentID}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commitmentID: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close an accepted Commitment with evidence */
+        post: operations["closeCommitment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commitments/{commitmentID}/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commitmentID: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dispatch a reference-style Assignment against a Commitment */
+        post: operations["createAssignment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/leases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a read-only Lease audit reference for an Assignment */
+        post: operations["createLease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the derived coordination board */
+        get: operations["getBoard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         Envelope: {
             data?: unknown;
+        };
+        TargetRef: {
+            /** @enum {string} */
+            kind: "run" | "flow" | "delegation";
+            id: string;
+        };
+        Commitment: {
+            id: string;
+            projectId?: string;
+            sessionId: string;
+            title: string;
+            acceptance: string;
+            acceptanceDigest: string;
+            /** @enum {string} */
+            state: "proposed" | "accepted" | "dropped" | "closed";
+            evidence: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            closedAt?: string | null;
+        };
+        Assignment: {
+            id: string;
+            commitmentId: string;
+            projectId: string;
+            sessionId: string;
+            goal: string;
+            acceptance: string;
+            budget: {
+                [key: string]: unknown;
+            };
+            leaseId?: string | null;
+            target: components["schemas"]["TargetRef"];
+            /** @enum {string} */
+            placement: "local";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        Lease: {
+            id: string;
+            assignmentId: string;
+            source: string;
+            scope: string;
+            /** Format: date-time */
+            expiresAt: string;
+            revocableEpoch: number;
+            /** Format: date-time */
+            revokedAt?: string | null;
+            provenance: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        BoardCard: {
+            commitment: components["schemas"]["Commitment"];
+            blocker: string;
+            /** @enum {string} */
+            boardBucket: "needs_me" | "active" | "scheduled" | "done";
+            /** @enum {string} */
+            attentionKind: "delegation_failed" | "needs_input" | "delegation_completed" | "";
+            assignments: components["schemas"]["Assignment"][];
+            closingRequiresHuman: boolean;
+        };
+        BoardPage: {
+            items: components["schemas"]["BoardCard"][];
         };
         RuntimeInfo: {
             instanceId: string;
@@ -9529,6 +9722,231 @@ export interface operations {
             400: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    createCommitment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    projectId?: string;
+                    sessionId: string;
+                    title: string;
+                    acceptance: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Commitment proposed */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["Commitment"];
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    acceptCommitment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commitmentID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Commitment accepted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["Commitment"];
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    dropCommitment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commitmentID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Commitment dropped */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["Commitment"];
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    closeCommitment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commitmentID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    evidence: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Commitment closed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["Commitment"];
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    createAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commitmentID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    projectId: string;
+                    sessionId: string;
+                    goal: string;
+                    acceptance?: string;
+                    budget?: {
+                        [key: string]: unknown;
+                    };
+                    target: components["schemas"]["TargetRef"];
+                };
+            };
+        };
+        responses: {
+            /** @description Assignment created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["Assignment"];
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    createLease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    assignmentId: string;
+                    source: string;
+                    scope: string;
+                    /** Format: date-time */
+                    expiresAt: string;
+                    revocableEpoch: number;
+                    provenance: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Lease recorded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["Lease"];
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    getBoard: {
+        parameters: {
+            query?: {
+                projectId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Board page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["BoardPage"];
+                    };
+                };
+            };
             500: components["responses"]["Error"];
         };
     };

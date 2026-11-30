@@ -1,0 +1,16 @@
+{
+  "data": {
+    "acceptance": "board renders",
+    "acceptanceDigest": "0000000000000000000000000000000000000000000000000000000000000020",
+    "closedAt": "2026-01-01T00:01:16Z",
+    "createdAt": "2026-01-01T00:01:12Z",
+    "evidence": {
+      "report": "artifact-contract"
+    },
+    "id": "00000000000000000000000000000021",
+    "projectId": "00000000-0000-0000-0000-000000000002",
+    "sessionId": "00000000-0000-0000-0000-000000000005",
+    "state": "closed",
+    "title": "contract ledger"
+  }
+}

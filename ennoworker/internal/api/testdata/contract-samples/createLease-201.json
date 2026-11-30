@@ -1,0 +1,12 @@
+{
+  "data": {
+    "assignmentId": "00000000000000000000000000000022",
+    "createdAt": "2026-01-01T00:01:14Z",
+    "expiresAt": "2026-01-01T00:01:15Z",
+    "id": "00000000000000000000000000000023",
+    "provenance": "user",
+    "revocableEpoch": 1,
+    "scope": "workspace:read",
+    "source": "standing-approval:contract"
+  }
+}

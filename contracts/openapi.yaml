@@ -3898,6 +3898,209 @@ paths:
         "409": { $ref: "#/components/responses/Error" }
         "500": { $ref: "#/components/responses/Error" }
 
+  /v1/commitments:
+    post:
+      operationId: createCommitment
+      summary: Propose a verifiable Commitment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sessionId, title, acceptance]
+              additionalProperties: false
+              properties:
+                projectId: { type: string }
+                sessionId: { type: string, minLength: 1 }
+                title: { type: string, minLength: 1 }
+                acceptance: { type: string, minLength: 1 }
+      responses:
+        "201":
+          description: Commitment proposed
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/Commitment" }
+        "400": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /v1/commitments/{commitmentID}/accept:
+    parameters:
+      - name: commitmentID
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      operationId: acceptCommitment
+      summary: Accept a proposed Commitment
+      responses:
+        "200":
+          description: Commitment accepted
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/Commitment" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /v1/commitments/{commitmentID}/drop:
+    parameters:
+      - name: commitmentID
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      operationId: dropCommitment
+      summary: Drop a Commitment
+      responses:
+        "200":
+          description: Commitment dropped
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/Commitment" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /v1/commitments/{commitmentID}/close:
+    parameters:
+      - name: commitmentID
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      operationId: closeCommitment
+      summary: Close an accepted Commitment with evidence
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [evidence]
+              additionalProperties: false
+              properties:
+                evidence: { type: object, additionalProperties: true }
+      responses:
+        "200":
+          description: Commitment closed
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/Commitment" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /v1/commitments/{commitmentID}/assignments:
+    parameters:
+      - name: commitmentID
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      operationId: createAssignment
+      summary: Dispatch a reference-style Assignment against a Commitment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [projectId, sessionId, goal, target]
+              additionalProperties: false
+              properties:
+                projectId: { type: string }
+                sessionId: { type: string, minLength: 1 }
+                goal: { type: string, minLength: 1 }
+                acceptance: { type: string }
+                budget: { type: object, additionalProperties: true }
+                target: { $ref: "#/components/schemas/TargetRef" }
+      responses:
+        "201":
+          description: Assignment created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/Assignment" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /v1/leases:
+    post:
+      operationId: createLease
+      summary: Record a read-only Lease audit reference for an Assignment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [assignmentId, source, scope, expiresAt, revocableEpoch, provenance]
+              additionalProperties: false
+              properties:
+                assignmentId: { type: string, minLength: 1 }
+                source: { type: string }
+                scope: { type: string }
+                expiresAt: { type: string, format: date-time }
+                revocableEpoch: { type: integer }
+                provenance: { type: string }
+      responses:
+        "201":
+          description: Lease recorded
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/Lease" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /v1/board:
+    get:
+      operationId: getBoard
+      summary: Read the derived coordination board
+      parameters:
+        - name: projectId
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        "200":
+          description: Board page
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/BoardPage" }
+        "500": { $ref: "#/components/responses/Error" }
+
 
 components:
   securitySchemes:
@@ -3942,6 +4145,79 @@ components:
       type: object
       properties:
         data: {}
+    TargetRef:
+      type: object
+      required: [kind, id]
+      additionalProperties: false
+      properties:
+        kind: { type: string, enum: [run, flow, delegation] }
+        id: { type: string, minLength: 1 }
+    Commitment:
+      type: object
+      required: [id, sessionId, title, acceptance, acceptanceDigest, state, evidence, createdAt]
+      additionalProperties: false
+      properties:
+        id: { type: string }
+        projectId: { type: string }
+        sessionId: { type: string }
+        title: { type: string }
+        acceptance: { type: string }
+        acceptanceDigest: { type: string }
+        state: { type: string, enum: [proposed, accepted, dropped, closed] }
+        evidence: { type: object, additionalProperties: true }
+        createdAt: { type: string, format: date-time }
+        closedAt: { type: string, format: date-time, nullable: true }
+    Assignment:
+      type: object
+      required: [id, commitmentId, projectId, sessionId, goal, acceptance, budget, target, placement, createdAt]
+      additionalProperties: false
+      properties:
+        id: { type: string }
+        commitmentId: { type: string }
+        projectId: { type: string }
+        sessionId: { type: string }
+        goal: { type: string }
+        acceptance: { type: string }
+        budget: { type: object, additionalProperties: true }
+        leaseId: { type: string, nullable: true }
+        target: { $ref: "#/components/schemas/TargetRef" }
+        placement: { type: string, enum: [local] }
+        createdAt: { type: string, format: date-time }
+    Lease:
+      type: object
+      required: [id, assignmentId, source, scope, expiresAt, revocableEpoch, provenance, createdAt]
+      additionalProperties: false
+      properties:
+        id: { type: string }
+        assignmentId: { type: string }
+        source: { type: string }
+        scope: { type: string }
+        expiresAt: { type: string, format: date-time }
+        revocableEpoch: { type: integer }
+        revokedAt: { type: string, format: date-time, nullable: true }
+        provenance: { type: string }
+        createdAt: { type: string, format: date-time }
+    BoardCard:
+      type: object
+      required: [commitment, blocker, boardBucket, attentionKind, assignments, closingRequiresHuman]
+      additionalProperties: false
+      properties:
+        commitment: { $ref: "#/components/schemas/Commitment" }
+        blocker: { type: string }
+        boardBucket: { type: string, enum: [needs_me, active, scheduled, done] }
+        attentionKind: { type: string, enum: [delegation_failed, needs_input, delegation_completed, ""] }
+        assignments:
+          type: array
+          items: { $ref: "#/components/schemas/Assignment" }
+        closingRequiresHuman: { type: boolean }
+    BoardPage:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/BoardCard" }
     RuntimeInfo:
       type: object
       required: [instanceId, version, sandbox, degraded]

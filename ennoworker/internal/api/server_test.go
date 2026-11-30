@@ -90,6 +90,9 @@ func setupServer(t *testing.T, control RunController) (*Server, http.Handler) {
 	// Legacy repos that still consult global tables (SQL HeroRepo until B3d,
 	// MCP profiles) get their own fixture database.
 	fixDB := sessionstoretest.OpenFixture(t)
+	coordinationDB, err := store.OpenCoordination(filepath.Join(home, "data", "coordination.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, coordinationDB.Close()) })
 	// V2: provider/model/policy repos resolve from file stores.
 	modelFiles := fileconfig.NewModelStore(
 		filepath.Join(home, "config", "models.json"),
@@ -103,7 +106,7 @@ func setupServer(t *testing.T, control RunController) (*Server, http.Handler) {
 	heroFiles := &globalsource.Store{HomeDir: home}
 	server := &Server{
 		DB: db, Token: "test-token", Sandbox: "none", SessionStores: manager,
-		CatalogDB: fixDB, UsageDB: fixDB,
+		CatalogDB: fixDB, UsageDB: fixDB, Coordination: coordinationDB,
 		Projects: &store.ProjectRepo{Files: projectFiles}, Providers: providers,
 		Models: models, Policies: policies,
 		Artifacts: &artifacts.Service{DB: db, Root: t.TempDir()}, Sessions: &store.SessionRepo{Files: manager},

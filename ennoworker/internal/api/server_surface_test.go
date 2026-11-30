@@ -47,6 +47,7 @@ var serverSurface = map[string][]string{
 	"artifacts.go":              {"Artifacts", "SessionStores"},
 	"approvals.go":              {"Approvals", "Control", "Runs", "Sessions", "StandingApprovals"},
 	"attention.go":              {"Attention", "DB", "SessionStores", "Sessions"},
+	"coordination.go":           {"Coordination", "SessionStores"},
 	"delegation_approvals.go":   {"DelegationApprovals"},
 	"delegation_follow_up.go":   {"Delegations"},
 	"delegations.go":            {"Delegations", "Runs"},
