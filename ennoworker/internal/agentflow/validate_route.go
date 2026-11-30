@@ -140,12 +140,16 @@ func validateRouteWhen(add func(ValidationDiagnostic), def *domain.FlowDefinitio
 	}
 }
 
-// routeClaims collects every conditional-edge route into a target handle as a
-// branch claim, so branchConditions treats a route target like a check-gate
-// target: each target of one router demands a distinct decision on that router,
-// which makes two route-separated terminals mutually exclusive. The decision is
-// namespaced ("route:"+target) so it never collides with a check's pass/fail.
-func routeClaims(def *domain.FlowDefinition) map[string][]branchClaim {
+// branchClaims collects every branch into a target handle as a branch claim, so
+// branchConditions treats a check-gate target and a conditional-edge target alike:
+// each target of one branching task demands a distinct decision on that task, which
+// makes two branch-separated terminals mutually exclusive. It walks the same
+// branchProjection the runtime uses, so the publish model and the run model enumerate
+// targets from one source. Check decisions stay "pass"/"fail"; route decisions stay
+// namespaced ("route:"+target) so the two never collide. The condition algebra is
+// order-independent and sharedGateDecision sorts gates, so the single sorted walk
+// preserves every diagnostic.
+func branchClaims(def *domain.FlowDefinition) map[string][]branchClaim {
 	names := make([]string, 0, len(def.Tasks))
 	for name := range def.Tasks {
 		names = append(names, name)
@@ -153,19 +157,14 @@ func routeClaims(def *domain.FlowDefinition) map[string][]branchClaim {
 	sort.Strings(names)
 	claims := make(map[string][]branchClaim)
 	for _, name := range names {
-		task := def.Tasks[name]
-		if len(task.Route) == 0 || task.Type == domain.FlowTaskCheck || task.Terminal != nil {
-			continue
-		}
-		for i := range task.Route {
-			target := strings.TrimSpace(task.Route[i].To)
-			if target == "" || target == name {
+		for _, bt := range branchProjection(def.Tasks[name]) {
+			if bt.target == name {
 				continue
 			}
-			if _, ok := def.Tasks[target]; !ok {
+			if _, ok := def.Tasks[bt.target]; !ok {
 				continue
 			}
-			claims[target] = append(claims[target], branchClaim{gate: name, decision: "route:" + target})
+			claims[bt.target] = append(claims[bt.target], branchClaim{gate: name, decision: bt.decision})
 		}
 	}
 	return claims

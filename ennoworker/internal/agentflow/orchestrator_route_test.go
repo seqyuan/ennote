@@ -201,15 +201,15 @@ func TestRouteUnresolvedRouterKeepsTargetsInactive(t *testing.T) {
 		"producer": {Handle: "producer", TerminalState: domain.FlowNodeCompleted, OutputRef: json.RawMessage(`{"kind":"a"}`)},
 		"router":   {Handle: "router", TerminalState: domain.FlowNodePending},
 	}
-	assert.True(t, routeMismatchedTarget("branchA", def, pending))
-	assert.True(t, routeMismatchedTarget("branchB", def, pending))
+	assert.True(t, branchMismatchedTarget("branchA", def, pending))
+	assert.True(t, branchMismatchedTarget("branchB", def, pending))
 
 	resolved := map[string]*domain.RunAgentFlowNode{
 		"producer": {Handle: "producer", TerminalState: domain.FlowNodeCompleted, OutputRef: json.RawMessage(`{"kind":"a"}`)},
 		"router":   {Handle: "router", TerminalState: domain.FlowNodeCompleted, OutputRef: json.RawMessage(`{}`)},
 	}
-	assert.False(t, routeMismatchedTarget("branchA", def, resolved))
-	assert.True(t, routeMismatchedTarget("branchB", def, resolved))
+	assert.False(t, branchMismatchedTarget("branchA", def, resolved))
+	assert.True(t, branchMismatchedTarget("branchB", def, resolved))
 }
 
 // A check gate and a route coexist: inactiveBranch skips the unselected target of

@@ -1,9 +1,9 @@
 package agentflow
 
 // Conditional-edge (route) runtime: deterministic predicate evaluation over a
-// producer's recorded payload, and the cascade skip that keeps unselected
-// branches out of the ready set. Split out of orchestrator.go so the run loop
-// stays within its size ceiling next to the check-gate routing it mirrors.
+// producer's recorded payload, and selectRouteTarget (first match wins, else the
+// fallback). The inactivity join and cascade skip are shared with check-gate
+// routing in branch.go; this file owns only the route-specific selection.
 //
 // Route is pure data evaluation — no code execution. A regex predicate uses Go's
 // RE2 engine (linear time, no catastrophic backtracking) bounded by a pattern
@@ -21,39 +21,6 @@ import (
 // already linear, so this is a belt-and-suspenders ceiling on unbounded payloads;
 // an over-long input simply does not match.
 const maxRouteInputLen = 64 * 1024
-
-// routeMismatchedTarget reports whether the node is the target of a conditional
-// edge that is unresolved or does not select it. It mirrors mismatchedTarget for
-// check gates: an uncompleted router keeps every target inactive, and a completed
-// router selects exactly one target (first matching predicate, else the fallback).
-func routeMismatchedTarget(handle string, def *domain.FlowDefinition, nodes map[string]*domain.RunAgentFlowNode) bool {
-	for name, task := range def.Tasks {
-		if len(task.Route) == 0 || task.Type == domain.FlowTaskCheck || task.Terminal != nil {
-			continue
-		}
-		if !routeTargets(task.Route, handle) {
-			continue
-		}
-		routerNode := nodes[name]
-		if routerNode == nil || routerNode.TerminalState != domain.FlowNodeCompleted {
-			return true // router not yet resolved -> target inactive
-		}
-		if selectRouteTarget(task.Route, nodes) != handle {
-			return true // predicate selects another branch
-		}
-	}
-	return false
-}
-
-// routeTargets reports whether handle is one of the route's entry targets.
-func routeTargets(route []domain.FlowRouteEntry, handle string) bool {
-	for i := range route {
-		if strings.TrimSpace(route[i].To) == handle {
-			return true
-		}
-	}
-	return false
-}
 
 // selectRouteTarget evaluates the route deterministically: the first entry whose
 // predicate matches wins; if none match, the fallback entry (no when) is selected.

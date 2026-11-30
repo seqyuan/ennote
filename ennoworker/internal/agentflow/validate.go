@@ -657,10 +657,11 @@ func validateBranchRouting(add func(ValidationDiagnostic), def *domain.FlowDefin
 	}
 }
 
-// branchCondition is the set of check-gate decisions a task requires to be
-// reached (gate handle -> "pass"/"fail"). conflict marks a condition that
-// demands both verdicts on one gate: such a task is unreachable, so it can
-// never be unlocked together with anything.
+// branchCondition is the set of branch decisions a task requires to be reached
+// (branching handle -> decision: "pass"/"fail" for a check gate, "route:"+target
+// for a conditional edge). conflict marks a condition that demands two different
+// decisions on one branch: such a task is unreachable, so it can never be unlocked
+// together with anything.
 type branchCondition struct {
 	decisions map[string]string
 	conflict  bool
@@ -738,16 +739,17 @@ func sharedGateDecision(a, b *branchCondition) (string, string, bool) {
 	return "", "", false
 }
 
-// branchClaim is one check-gate route into a task handle.
+// branchClaim is one branch (check gate or conditional edge) into a task handle.
 type branchClaim struct {
 	gate     string
 	decision string
 }
 
-// branchConditions computes every task's check-gate condition in dependency
-// order. ok is false when the graph has no DAG order (dag_cycle owns that
-// diagnostic). A check task's pass/fail targets extend the gate's condition
-// with the verdict that selects them; every other task merges its depends.
+// branchConditions computes every task's branch condition in dependency order.
+// ok is false when the graph has no DAG order (dag_cycle owns that diagnostic).
+// A branching task's targets (a check gate's pass/fail, a conditional edge's
+// route targets) extend its condition with the decision that selects them; every
+// other task merges its depends.
 func branchConditions(def *domain.FlowDefinition) (map[string]*branchCondition, bool) {
 	backEdges := make(map[[2]string]bool, len(def.Convergence))
 	for _, rule := range def.Convergence {
@@ -772,33 +774,13 @@ func branchConditions(def *domain.FlowDefinition) (map[string]*branchCondition, 
 	if err != nil {
 		return nil, false
 	}
-	// Route claims are collected in sorted task order so the message is stable.
-	gateNames := make([]string, 0, len(def.Tasks))
-	for name := range def.Tasks {
-		gateNames = append(gateNames, name)
-	}
-	sort.Strings(gateNames)
+	// Check gates and conditional edges claim their targets through one
+	// projection (branchClaims), in sorted task order so the message is stable.
+	// Each target demands a distinct decision on its branching task, so two
+	// branch-separated terminals are mutually exclusive. The condition model is
+	// order-independent.
 	claims := make(map[string][]branchClaim)
-	for _, name := range gateNames {
-		task := def.Tasks[name]
-		if task.Type != domain.FlowTaskCheck {
-			continue
-		}
-		for _, decision := range []string{"pass", "fail"} {
-			target := strings.TrimSpace(task.Next[decision])
-			if target == "" || target == name {
-				continue
-			}
-			if _, ok := tasks[target]; !ok {
-				continue
-			}
-			claims[target] = append(claims[target], branchClaim{gate: name, decision: decision})
-		}
-	}
-	// Conditional edges claim their targets the same way: each route target
-	// demands a distinct decision on its router, so route-separated terminals
-	// are mutually exclusive. The condition model is order-independent.
-	for target, extra := range routeClaims(def) {
+	for target, extra := range branchClaims(def) {
 		claims[target] = append(claims[target], extra...)
 	}
 	conditions := make(map[string]*branchCondition, len(order))

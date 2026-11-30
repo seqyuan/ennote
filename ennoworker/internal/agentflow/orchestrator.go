@@ -860,11 +860,11 @@ func terminalGateTask(def *domain.FlowDefinition, byHandle map[string]*domain.Ru
 	return &value, false
 }
 
-// inactiveBranch reports whether a node lies on an inactive check-gate
-// branch: it (or any of its depends ancestors) is the target of a check whose
-// gate is unresolved or whose verdict does not select that branch. Inactive
-// targets and everything downstream of them are never dispatched — this is
-// what makes branch routing deterministic and keeps unselected branches from
+// inactiveBranch reports whether a node lies on an inactive branch: it (or any
+// of its depends ancestors) is the target of a check gate or conditional edge
+// that is unresolved or whose verdict/predicate does not select that branch.
+// Inactive targets and everything downstream of them are never dispatched — this
+// is what makes branch routing deterministic and keeps unselected branches from
 // leaking into the DAG.
 func inactiveBranch(handle string, def *domain.FlowDefinition, nodes map[string]*domain.RunAgentFlowNode,
 	seen map[string]bool) bool {
@@ -872,7 +872,7 @@ func inactiveBranch(handle string, def *domain.FlowDefinition, nodes map[string]
 		return false
 	}
 	seen[handle] = true
-	if mismatchedTarget(handle, def, nodes) || routeMismatchedTarget(handle, def, nodes) {
+	if branchMismatchedTarget(handle, def, nodes) {
 		return true
 	}
 	if task, ok := def.Tasks[handle]; ok {
@@ -883,46 +883,6 @@ func inactiveBranch(handle string, def *domain.FlowDefinition, nodes map[string]
 		}
 	}
 	return false
-}
-
-// mismatchedTarget reports whether the node is the target of a check-gate
-// branch that is unresolved or does not select it.
-func mismatchedTarget(handle string, def *domain.FlowDefinition, nodes map[string]*domain.RunAgentFlowNode) bool {
-	for name, task := range def.Tasks {
-		if task.Type != domain.FlowTaskCheck || task.Next == nil {
-			continue
-		}
-		wanted := ""
-		if task.Next["pass"] == handle {
-			wanted = "pass"
-		} else if task.Next["fail"] == handle {
-			wanted = "fail"
-		} else {
-			continue
-		}
-		checkNode := nodes[name]
-		if checkNode == nil || checkNode.TerminalState != domain.FlowNodeCompleted {
-			return true // gate not yet resolved -> target inactive
-		}
-		if checkNodePass(checkNode.OutputRef) != (wanted == "pass") {
-			return true // verdict selects the other branch
-		}
-	}
-	return false
-}
-
-// checkNodePass reads the deterministic pass verdict from a check checkpoint.
-func checkNodePass(outputRef json.RawMessage) bool {
-	if len(outputRef) == 0 {
-		return false
-	}
-	var out struct {
-		Pass bool `json:"pass"`
-	}
-	if err := json.Unmarshal(outputRef, &out); err != nil {
-		return false
-	}
-	return out.Pass
 }
 
 // depSatisfied reports whether a checkpoint satisfies the dependency it is
