@@ -438,6 +438,9 @@ func mergeTask(existing, incoming domain.FlowTask) domain.FlowTask {
 	if incoming.Next != nil {
 		merged.Next = incoming.Next
 	}
+	if incoming.Route != nil {
+		merged.Route = incoming.Route
+	}
 	if incoming.Writes != nil {
 		merged.Writes = incoming.Writes
 	}

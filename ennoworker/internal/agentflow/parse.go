@@ -226,6 +226,16 @@ func normalizeDefinition(def *domain.FlowDefinition) error {
 				task.Outputs[name] = normalizePort(port)
 			}
 		}
+		// Route entries stay in author order (first match wins); only trim the
+		// string operands so the digest is independent of surrounding whitespace.
+		for i := range task.Route {
+			task.Route[i].To = strings.TrimSpace(task.Route[i].To)
+			if when := task.Route[i].When; when != nil {
+				when.Task = strings.TrimSpace(when.Task)
+				when.Field = strings.TrimSpace(when.Field)
+				when.Op = strings.TrimSpace(when.Op)
+			}
+		}
 		for i := range task.Acceptance {
 			task.Acceptance[i].File = strings.TrimSpace(task.Acceptance[i].File)
 			task.Acceptance[i].Check = strings.TrimSpace(task.Acceptance[i].Check)

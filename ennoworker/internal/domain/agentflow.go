@@ -117,6 +117,38 @@ type FlowFanOut struct {
 	Over string `json:"over,omitempty" yaml:"over,omitempty"`
 }
 
+// RouteOp is the declarative predicate vocabulary of a conditional edge. It is
+// deliberately data-only: no status operand (completion-status branching is the
+// check gate's next{pass,fail}) and no expression/code evaluation.
+const (
+	RouteOpEq       = "eq"
+	RouteOpNeq      = "neq"
+	RouteOpContains = "contains"
+	RouteOpRegex    = "regex"
+	RouteOpGt       = "gt"
+	RouteOpLt       = "lt"
+)
+
+// FlowRouteWhen is one predicate on a producer task's structured output: read
+// Field from Task's recorded payload and compare it to Value with Op. Task must
+// be the router itself or an upstream ancestor so the payload exists when the
+// router completes; Field is checked against the producer's declared outputs
+// only when it declares a schema (additive otherwise).
+type FlowRouteWhen struct {
+	Task  string `json:"task" yaml:"task"`
+	Field string `json:"field" yaml:"field"`
+	Op    string `json:"op" yaml:"op"`
+	Value any    `json:"value,omitempty" yaml:"value,omitempty"`
+}
+
+// FlowRouteEntry selects a downstream target. An entry with no When is the
+// fallback; a route must declare exactly one. Entries are ordered: the first
+// matching When wins, otherwise the fallback is selected.
+type FlowRouteEntry struct {
+	When *FlowRouteWhen `json:"when,omitempty" yaml:"when,omitempty"`
+	To   string         `json:"to" yaml:"to"`
+}
+
 // FlowTerminal declares a terminal task (no child Run; flow completes).
 type FlowTerminal struct {
 	Status string `json:"status" yaml:"status"` // "success"
@@ -263,6 +295,12 @@ type FlowTask struct {
 	// keeps the historical behavior: no schema, no fold check.
 	Outputs map[string]FlowPort `json:"outputs,omitempty" yaml:"outputs,omitempty"`
 	Next    map[string]string   `json:"next,omitempty" yaml:"next,omitempty"`
+	// Route declares deterministic predicate branches on structured upstream
+	// output: after this task completes, the first matching entry selects its
+	// downstream target and every other target (with its dependents) is skipped.
+	// Pure data evaluation, no code execution. Empty keeps the historical
+	// behavior: no conditional edge.
+	Route []FlowRouteEntry `json:"route,omitempty" yaml:"route,omitempty"`
 	// Writes declares the workspace paths this task mutates (globs relative to
 	// /workspace). Used to grant controlled parallelism between writers when
 	// the flow enables parallelism.allow_disjoint_writers; an unset/empty

@@ -25,6 +25,7 @@ func fullTask() domain.FlowTask {
 		Terminal:    &domain.FlowTerminal{Status: "success", Output: "report"},
 		Outputs:     map[string]domain.FlowPort{"summary": {Type: domain.PortTypeString}},
 		Next:        map[string]string{"passed": "done"},
+		Route:       []domain.FlowRouteEntry{{To: "done"}},
 		Writes:      []string{"out/*.tsv"},
 		Acceptance:  []domain.FlowAcceptance{{Check: "tests-passed", Command: "go test -v ./..."}},
 		ContextMode: domain.FlowTaskContextSnapshot,
@@ -113,10 +114,11 @@ func TestUpsertTaskKeepsFieldsTheProposalOmits(t *testing.T) {
 		{
 			name:     "an explicitly empty acceptance clause clears the clause",
 			existing: fullTask(),
-			incoming: domain.FlowTask{Acceptance: []domain.FlowAcceptance{}},
+			incoming: domain.FlowTask{Acceptance: []domain.FlowAcceptance{}, Route: []domain.FlowRouteEntry{}},
 			want: func() domain.FlowTask {
 				cleared := fullTask()
 				cleared.Acceptance = []domain.FlowAcceptance{}
+				cleared.Route = []domain.FlowRouteEntry{}
 				return cleared
 			}(),
 		},

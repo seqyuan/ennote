@@ -378,6 +378,9 @@ func (v *Validator) Validate(ctx context.Context, def *domain.FlowDefinition) *V
 	// 13. outputs data contract: port type vocabulary and where outputs may hang.
 	validateOutputDeclarations(add, def)
 
+	// 14. conditional edges: declarative predicate branches on structured output.
+	validateRoute(add, def)
+
 	result.Valid = len(result.Diagnostics) == 0
 	if result.Valid {
 		digest, err := ConfigDigest(def)
@@ -766,6 +769,12 @@ func branchConditions(def *domain.FlowDefinition) (map[string]*branchCondition, 
 			}
 			claims[target] = append(claims[target], branchClaim{gate: name, decision: decision})
 		}
+	}
+	// Conditional edges claim their targets the same way: each route target
+	// demands a distinct decision on its router, so route-separated terminals
+	// are mutually exclusive. The condition model is order-independent.
+	for target, extra := range routeClaims(def) {
+		claims[target] = append(claims[target], extra...)
 	}
 	conditions := make(map[string]*branchCondition, len(order))
 	for _, name := range order {
