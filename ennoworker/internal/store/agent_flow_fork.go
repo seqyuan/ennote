@@ -5,7 +5,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"time"
 
+	"github.com/google/uuid"
+	"github.com/seqyuan/ennote/ennoworker/internal/agentflow"
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
 )
 
@@ -43,4 +46,221 @@ func (r *AgentFlowRunRepo) GetRunSnapshot(ctx context.Context, runID string) (*F
 		DefinitionJSON: json.RawMessage(definition.String),
 		ConfigDigest:   digest.String,
 	}, nil
+}
+
+// createFlowAnchor materializes the anchor transcript (one private system message
+// + one host turn) and the top-level Host agent run a meta-Run hangs off. Shared
+// by CreateFlowRun and ForkFlowRun so a forked run is born with the same anchor
+// invariants (an agent run needs a turn; the session busy constraint applies). The
+// anchor is born running: a row with an end and no beginning is not a self-consistent Run.
+func createFlowAnchor(ctx context.Context, tx *sql.Tx, sessionID, runID string, def *domain.FlowDefinition, timestamp string) error {
+	messageID := uuid.NewString()
+	turnID := uuid.NewString()
+	messageSeq, err := nextMessageSeq(ctx, tx, sessionID)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO messages
+		(id,session_id,parent_message_id,role,status,speaker_kind,speaker_snapshot_json,visibility,created_at,seq)
+		VALUES(?,?,NULL,'user','complete','system','{"kind":"system","displayName":"System"}','private',?,?)`,
+		messageID, sessionID, timestamp, messageSeq); err != nil {
+		return fmt.Errorf("create flow anchor message: %w", err)
+	}
+	if err := insertMessageParts(ctx, tx, messageID, []domain.ContentBlock{{
+		Kind: domain.ContentText,
+		Text: fmt.Sprintf("Agent Flow %s v%d started.", def.ID, def.Version),
+	}}); err != nil {
+		return fmt.Errorf("create flow anchor message parts: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO turns
+		(id,session_id,client_request_id,user_message_id,base_message_id,status,
+		 input_message_id,input_kind,target_kind,context_mode,reply_to_json,created_at,updated_at)
+		VALUES(?,?,?,?,NULL,'pending',?,'user_message','host','task_only','[]',?,?)`,
+		turnID, sessionID, "agent-flow:"+runID, messageID, messageID, timestamp, timestamp); err != nil {
+		return fmt.Errorf("create flow anchor turn: %w", err)
+	}
+	// The anchor freezes the session default model profile id so child Runs with
+	// mode=inherit resolve their model from the parent (the delegation substrate contract).
+	var modelProfileID string
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(default_model_profile_id, '') FROM sessions WHERE id=?`,
+		sessionID).Scan(&modelProfileID); err != nil {
+		return err
+	}
+	anchorConfig := map[string]any{}
+	if modelProfileID != "" {
+		anchorConfig["modelProfileId"] = modelProfileID
+	}
+	anchorConfigJSON, _ := json.Marshal(anchorConfig)
+	if _, err := tx.ExecContext(ctx, `INSERT INTO agent_runs
+		(id, turn_id, session_id, run_kind, base_message_id, attempt, status, requested_config_json,
+		 effective_config_json, speaker_snapshot_json, root_run_id, execution_depth, publish_mode,
+		 commit_format_version, context_snapshot_json, created_at, started_at)
+		VALUES (?, ?, ?, 'agent', ?, 1, 'running', '{}', ?, '{"kind":"host","displayName":"Host"}', ?, 0, 'private_to_parent', 2, '{}', ?, ?)`,
+		runID, turnID, sessionID, messageID, string(anchorConfigJSON), runID, timestamp, timestamp); err != nil {
+		return fmt.Errorf("create flow anchor run: %w", err)
+	}
+	return nil
+}
+
+// ForkFlowRun materializes a NEW meta-Run forked from a terminal source run. The
+// completed transitive ancestors of the fork point (ancestors, by handle) are
+// copied as checkpoints — never re-run — and every other node is seeded pending.
+// The frozen plan (definition_json / config_digest / inputs_json) is reused
+// verbatim; the source run is left read-only.
+//
+// Copy accounting (the audit chain the fork exists to preserve):
+//   - child_run_id / child_run_ids_json / fan_out_instances are emptied: copying
+//     the source's child ids would make the new run cancel the source's children
+//     through nodeChildIDs and double-settle their usage. Lineage is derived from
+//     forked_from_run_id + task_index, not stored on the node.
+//   - total_tokens_used starts at 0: the new run counts only its own spend.
+//   - an inherited acceptance_verdict is marked inherited:true so the run-level
+//     summary never counts the parent's verdict as this run's judgment.
+func (r *AgentFlowRunRepo) ForkFlowRun(ctx context.Context, input CreateFlowRunInput,
+	forkedFromRunID, forkedFromTask string, ancestors map[string]bool) (*domain.RunAgentFlow, error) {
+	if input.SessionID == "" || input.ProjectID == "" || input.FlowVersionID == "" {
+		return nil, fmt.Errorf("session, project, and flow version are required")
+	}
+	if forkedFromRunID == "" || forkedFromTask == "" {
+		return nil, fmt.Errorf("fork source run and task are required")
+	}
+	var def domain.FlowDefinition
+	if len(input.DefinitionJSON) == 0 || json.Unmarshal(input.DefinitionJSON, &def) != nil {
+		return nil, fmt.Errorf("flow definition snapshot is required")
+	}
+	if input.ConfigDigest == "" {
+		return nil, fmt.Errorf("flow config digest is required")
+	}
+	manifestDigest, err := agentflow.ManifestDigest(input.ConfigDigest, input.InputsJSON)
+	if err != nil {
+		return nil, err
+	}
+	sourceNodes, err := r.ListNodes(ctx, forkedFromRunID)
+	if err != nil {
+		return nil, fmt.Errorf("read fork source nodes: %w", err)
+	}
+	if len(sourceNodes) != len(def.Tasks) {
+		return nil, fmt.Errorf("fork source freeze mismatch: version declares %d tasks, source covers %d",
+			len(def.Tasks), len(sourceNodes))
+	}
+	now := time.Now().UTC()
+	timestamp := heroTime(now)
+	runID := uuid.NewString()
+	tx, err := r.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	if err := createFlowAnchor(ctx, tx, input.SessionID, runID, &def, timestamp); err != nil {
+		return nil, err
+	}
+	inputsJSON := input.InputsJSON
+	if len(inputsJSON) == 0 {
+		inputsJSON = json.RawMessage(`{}`)
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO run_agent_flow
+		(run_id, session_id, project_id, flow_version_id, manifest_digest, inputs_json, state,
+		 total_tokens_used, created_at, updated_at, definition_json, config_digest,
+		 forked_from_run_id, forked_from_task)
+		VALUES (?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?, ?, ?, ?, ?)`,
+		runID, input.SessionID, input.ProjectID, input.FlowVersionID, manifestDigest,
+		string(inputsJSON), timestamp, timestamp, string(input.DefinitionJSON), input.ConfigDigest,
+		forkedFromRunID, forkedFromTask); err != nil {
+		return nil, fmt.Errorf("create forked flow run: %w", err)
+	}
+	for _, node := range sourceNodes {
+		if err := insertForkedNode(ctx, tx, runID, node, ancestors[node.Handle], timestamp); err != nil {
+			return nil, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return &domain.RunAgentFlow{
+		RunID: runID, SessionID: input.SessionID, ProjectID: input.ProjectID,
+		FlowVersionID: input.FlowVersionID, ManifestDigest: manifestDigest,
+		State: domain.FlowStatePending, InputsJSON: inputsJSON, CreatedAt: now, UpdatedAt: now,
+		ForkedFromRunID: forkedFromRunID, ForkedFromTask: forkedFromTask, ForkReplayed: true,
+	}, nil
+}
+
+// insertForkedNode copies one source node into the forked run. A completed
+// ancestor keeps its checkpoint (output + inherited verdict + finished_at); every
+// other node is seeded pending with no checkpoint. Either way the child ids are
+// emptied and attempts reset, so the fork never inherits the source's children or
+// its spent retry budget.
+func insertForkedNode(ctx context.Context, tx *sql.Tx, runID string, node *domain.RunAgentFlowNode,
+	inheritedAncestor bool, timestamp string) error {
+	skillsJSON, err := domain.EncodeFrozenSkills(node.FrozenSkills)
+	if err != nil {
+		return fmt.Errorf("fork node %d skills: %w", node.TaskIndex, err)
+	}
+	acceptanceJSON, _ := json.Marshal(node.Acceptance)
+	if len(acceptanceJSON) == 0 || string(acceptanceJSON) == "null" {
+		acceptanceJSON = json.RawMessage(`[]`)
+	}
+	budgetJSON := node.BudgetJSON
+	if len(budgetJSON) == 0 {
+		budgetJSON = json.RawMessage(`{}`)
+	}
+	writesJSON, _ := json.Marshal(node.Writes)
+	heroDefJSON := node.HeroDefinitionJSON
+	if len(heroDefJSON) == 0 {
+		heroDefJSON = json.RawMessage(`{}`)
+	}
+	readOnly := 0
+	if node.ReadOnly {
+		readOnly = 1
+	}
+	optional := 0
+	if node.Optional {
+		optional = 1
+	}
+	state := "pending"
+	var outputRef, verdict, finishedAt any
+	verdict = ""
+	if inheritedAncestor && node.TerminalState == domain.FlowNodeCompleted {
+		state = "completed"
+		if len(node.OutputRef) > 0 {
+			outputRef = string(node.OutputRef)
+		}
+		if marked := markInheritedVerdict(node.AcceptanceVerdict); len(marked) > 0 {
+			verdict = string(marked)
+		}
+		if node.FinishedAt != nil {
+			finishedAt = heroTime(*node.FinishedAt)
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO run_agent_flow_nodes
+		(run_id, task_index, handle, hero_version_id, skill_digests_json, goal_digest, goal_text,
+		 budget_json, acceptance_json, terminal_state, output_ref, acceptance_verdict,
+		 created_at, finished_at, read_only, writes_json, hero_definition_json, optional, attempts,
+		 child_run_id, child_run_ids_json)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, '[]')`,
+		runID, node.TaskIndex, node.Handle, node.HeroVersionID, string(skillsJSON),
+		node.GoalDigest, node.GoalText, string(budgetJSON), string(acceptanceJSON), state,
+		outputRef, verdict, timestamp, finishedAt, readOnly, string(writesJSON), string(heroDefJSON),
+		optional); err != nil {
+		return fmt.Errorf("create forked node %d: %w", node.TaskIndex, err)
+	}
+	return nil
+}
+
+// markInheritedVerdict stamps a copied acceptance verdict as inherited so the
+// run-level summary excludes it (it is the parent run's judgment, not this run's).
+// An absent or unreadable verdict is left alone: there is nothing to inherit.
+func markInheritedVerdict(verdict json.RawMessage) json.RawMessage {
+	if len(verdict) == 0 {
+		return nil
+	}
+	var doc map[string]any
+	if json.Unmarshal(verdict, &doc) != nil {
+		return verdict
+	}
+	doc["inherited"] = true
+	out, err := json.Marshal(doc)
+	if err != nil {
+		return verdict
+	}
+	return out
 }

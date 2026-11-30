@@ -11,9 +11,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
-
-// forkReadFixture creates one terminal flow run and returns its repo, id, and the
-// frozen definition/digest it was created with.
 func forkReadFixture(t *testing.T) (*store.AgentFlowRunRepo, string, json.RawMessage, string) {
 	t.Helper()
 	db, flowRuns, projectID, _, _ := setupFlowFixture(t)
@@ -90,4 +87,121 @@ func TestGetRunSnapshotRejectsUnreadableRevision(t *testing.T) {
 	_, err = flowRuns.GetRunSnapshot(ctx, runID)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "no readable frozen revision")
+}
+
+// completeNode marks a source node completed with an output, a verdict, and a
+// child id, mirroring a folded checkpoint a fork may copy.
+func completeNode(t *testing.T, repo *store.AgentFlowRunRepo, runID, handle string) {
+	t.Helper()
+	nodes, err := repo.ListNodes(context.Background(), runID)
+	require.NoError(t, err)
+	var node *domain.RunAgentFlowNode
+	for _, n := range nodes {
+		if n.Handle == handle {
+			node = n
+		}
+	}
+	require.NotNil(t, node, "handle %s", handle)
+	output := json.RawMessage(`{"changedFiles":["a.go"]}`)
+	verdict := json.RawMessage(`{"result":"holds","checks":[{"check":"non-empty","verdict":"holds"}]}`)
+	_, err = repo.UpdateNode(context.Background(), runID, store.NodeUpdate{
+		TaskIndex: node.TaskIndex, ExpectedStates: []domain.FlowNodeState{domain.FlowNodePending},
+		SetState: domain.FlowNodeCompleted, ChildRunID: "child-" + handle,
+		OutputRef: output, AcceptanceVerdict: &verdict,
+	})
+	require.NoError(t, err)
+}
+
+// forkInput builds the CreateFlowRunInput a fork reuses from a source snapshot.
+func forkInput(t *testing.T, repo *store.AgentFlowRunRepo, runID string) store.CreateFlowRunInput {
+	t.Helper()
+	snap, err := repo.GetRunSnapshot(context.Background(), runID)
+	require.NoError(t, err)
+	return store.CreateFlowRunInput{
+		SessionID: snap.Run.SessionID, ProjectID: snap.Run.ProjectID, FlowVersionID: snap.Run.FlowVersionID,
+		DefinitionJSON: snap.DefinitionJSON, ConfigDigest: snap.ConfigDigest, InputsJSON: snap.Run.InputsJSON,
+	}
+}
+
+// A fork copies the completed ancestors of the fork point as checkpoints (never
+// re-run) and seeds the rest pending. The copied node keeps its output but loses
+// the source's child ids; the new run starts at zero usage with lineage recorded.
+func TestForkFlowRunCopiesAncestorsAndReplaysRest(t *testing.T) {
+	flowRuns, sourceID, _, _ := forkReadFixture(t)
+	ctx := context.Background()
+	completeNode(t, flowRuns, sourceID, "producer")
+
+	// Fork from reviewer: producer is its only ancestor.
+	forked, err := flowRuns.ForkFlowRun(ctx, forkInput(t, flowRuns, sourceID), sourceID, "reviewer",
+		map[string]bool{"producer": true})
+	require.NoError(t, err)
+	assert.NotEqual(t, sourceID, forked.RunID)
+	assert.Equal(t, sourceID, forked.ForkedFromRunID)
+	assert.Equal(t, "reviewer", forked.ForkedFromTask)
+	assert.True(t, forked.ForkReplayed)
+	assert.Equal(t, domain.FlowStatePending, forked.State)
+	assert.Equal(t, int64(0), forked.TotalTokensUsed)
+
+	nodes, err := flowRuns.ListNodes(ctx, forked.RunID)
+	require.NoError(t, err)
+	byHandle := map[string]*domain.RunAgentFlowNode{}
+	for _, n := range nodes {
+		byHandle[n.Handle] = n
+	}
+	producer := byHandle["producer"]
+	assert.Equal(t, domain.FlowNodeCompleted, producer.TerminalState, "the completed ancestor is copied")
+	assert.JSONEq(t, `{"changedFiles":["a.go"]}`, string(producer.OutputRef))
+	assert.Empty(t, producer.ChildRunID, "the source's child id is not copied")
+	assert.Empty(t, producer.ChildRunIDs)
+	assert.Equal(t, 0, producer.Attempts)
+	assert.Contains(t, string(producer.AcceptanceVerdict), `"inherited":true`)
+	assert.Equal(t, domain.FlowNodePending, byHandle["reviewer"].TerminalState, "the fork point replays")
+	assert.Equal(t, domain.FlowNodePending, byHandle["accept"].TerminalState)
+
+	// The source run is untouched: its producer keeps its child id and verdict.
+	sourceProducer := nodeByHandle(t, flowRuns, sourceID, "producer")
+	assert.Equal(t, "child-producer", sourceProducer.ChildRunID)
+	assert.NotContains(t, string(sourceProducer.AcceptanceVerdict), "inherited")
+}
+
+// An inherited verdict is the parent's judgment: the fork's run-level acceptance
+// summary must not count it. The fork point (reviewer) declared no clause here, so
+// the copied producer's inherited holds verdict leaves the fork with no summary.
+func TestForkInheritedVerdictExcludedFromSummary(t *testing.T) {
+	flowRuns, sourceID, _, _ := forkReadFixture(t)
+	ctx := context.Background()
+	completeNode(t, flowRuns, sourceID, "producer")
+	// Give the source producer a declared clause so its verdict is summary-visible.
+	producer := nodeByHandle(t, flowRuns, sourceID, "producer")
+	_, err := flowRuns.DB.ExecContext(ctx,
+		`UPDATE run_agent_flow_nodes SET acceptance_json=? WHERE run_id=? AND task_index=?`,
+		`[{"file":"outputs/qc.csv","check":"non-empty"}]`, sourceID, producer.TaskIndex)
+	require.NoError(t, err)
+
+	forked, err := flowRuns.ForkFlowRun(ctx, forkInput(t, flowRuns, sourceID), sourceID, "reviewer",
+		map[string]bool{"producer": true})
+	require.NoError(t, err)
+	summary, err := flowRuns.AcceptanceSummary(ctx, forked.RunID)
+	require.NoError(t, err)
+	assert.Nil(t, summary, "an inherited verdict never folds into the fork's own summary")
+}
+
+// Two forks of one source produce two independent runs: no shared writes, each
+// with its own id and zero usage (the body has no idempotency key). A Session
+// allows one active top-level Run at a time, so the first fork's anchor is
+// terminated before the second — the independence under test is that neither
+// fork reads or mutates the other's state, not simultaneous anchors.
+func TestForkConcurrentRunsAreIndependent(t *testing.T) {
+	flowRuns, sourceID, _, _ := forkReadFixture(t)
+	ctx := context.Background()
+	completeNode(t, flowRuns, sourceID, "producer")
+	input := forkInput(t, flowRuns, sourceID)
+	first, err := flowRuns.ForkFlowRun(ctx, input, sourceID, "reviewer", map[string]bool{"producer": true})
+	require.NoError(t, err)
+	require.NoError(t, flowRuns.TerminateAnchor(ctx, first.RunID, domain.RunSucceeded, "", ""))
+	second, err := flowRuns.ForkFlowRun(ctx, input, sourceID, "reviewer", map[string]bool{"producer": true})
+	require.NoError(t, err)
+	assert.NotEqual(t, first.RunID, second.RunID)
+	assert.Equal(t, int64(0), first.TotalTokensUsed)
+	assert.Equal(t, int64(0), second.TotalTokensUsed)
 }

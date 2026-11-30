@@ -77,6 +77,11 @@ func aggregateAcceptanceSummaries(rows *sql.Rows) (map[string]*domain.Acceptance
 		if !declaredAcceptance(acceptanceJSON.String) {
 			continue
 		}
+		// An inherited verdict is the fork source's judgment, not this run's: a
+		// copied ancestor checkpoint must never fold into the fork's own summary.
+		if inheritedVerdict(verdictJSON.String) {
+			continue
+		}
 		summary := summaries[runID]
 		if summary == nil {
 			summary = &domain.AcceptanceSummary{}
@@ -93,4 +98,17 @@ func aggregateAcceptanceSummaries(rows *sql.Rows) (map[string]*domain.Acceptance
 func declaredAcceptance(raw string) bool {
 	trimmed := strings.TrimSpace(raw)
 	return trimmed != "" && trimmed != "[]"
+}
+
+// inheritedVerdict reports whether a stored verdict was copied from a fork source
+// (marked inherited:true by ForkFlowRun). Such a verdict belongs to the parent
+// run's audit chain and is excluded from the fork's own acceptance summary.
+func inheritedVerdict(raw string) bool {
+	if strings.TrimSpace(raw) == "" {
+		return false
+	}
+	var doc struct {
+		Inherited bool `json:"inherited"`
+	}
+	return json.Unmarshal([]byte(raw), &doc) == nil && doc.Inherited
 }

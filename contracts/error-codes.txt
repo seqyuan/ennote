@@ -4,7 +4,7 @@
 # ErrorCode constants, and literal envelope codes. Do not edit by hand: run
 # `npm run generate:error-codes` and commit the diff, which makes a vocabulary
 # change visible in review instead of at runtime.
-# 276 codes.
+# 279 codes.
 active_runs_unavailable
 approval_checkpoint_invalid
 approval_conflict
@@ -72,6 +72,9 @@ fan_out_over_value_not_list
 file_too_large
 flow_validation_failed
 flow_validation_unavailable
+fork_revision_unreadable
+fork_run_not_terminal
+fork_task_unknown
 global_sources_unavailable
 graph_binding_disabled
 graph_binding_invalid

@@ -347,6 +347,17 @@ const (
 	// bounded by hold_count and a wall-clock cap, and exceeding either fails the
 	// task with this code instead of holding forever.
 	ErrorInfraHoldExhausted ErrorCode = "infra_hold_exhausted"
+	// ErrorForkRunNotTerminal is a fork requested from a run that has not reached
+	// a terminal verdict: only a completed or failed run has a stable checkpoint
+	// to fork from.
+	ErrorForkRunNotTerminal ErrorCode = "fork_run_not_terminal"
+	// ErrorForkTaskUnknown is a fork whose fromTask is not a task of the source
+	// run's frozen revision.
+	ErrorForkTaskUnknown ErrorCode = "fork_task_unknown"
+	// ErrorForkRevisionUnreadable is a fork whose source run has no readable
+	// frozen definition/revision (legacy or corrupt): the fork never seeds from
+	// an empty plan.
+	ErrorForkRevisionUnreadable ErrorCode = "fork_revision_unreadable"
 )
 
 type CodedError struct {

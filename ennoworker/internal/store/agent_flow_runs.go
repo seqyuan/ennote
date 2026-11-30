@@ -92,66 +92,13 @@ func (r *AgentFlowRunRepo) CreateFlowRun(ctx context.Context, input CreateFlowRu
 	now := time.Now().UTC()
 	timestamp := heroTime(now)
 	runID := uuid.NewString()
-	messageID := uuid.NewString()
-	turnID := uuid.NewString()
 	tx, err := r.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
-	// Anchor transcript: one private system message + one host turn so the
-	// anchor satisfies the agent_runs invariants (agent runs need a turn) and
-	// the session busy constraint applies while the flow is running. The
-	// message is private: the public transcript stays clean; the flow timeline
-	// is event-driven, not transcript-driven.
-	messageSeq, err := nextMessageSeq(ctx, tx, input.SessionID)
-	if err != nil {
+	if err := createFlowAnchor(ctx, tx, input.SessionID, runID, &def, timestamp); err != nil {
 		return nil, err
-	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO messages
-		(id,session_id,parent_message_id,role,status,speaker_kind,speaker_snapshot_json,visibility,created_at,seq)
-		VALUES(?,?,NULL,'user','complete','system','{"kind":"system","displayName":"System"}','private',?,?)`,
-		messageID, input.SessionID, timestamp, messageSeq); err != nil {
-		return nil, fmt.Errorf("create flow anchor message: %w", err)
-	}
-	if err := insertMessageParts(ctx, tx, messageID, []domain.ContentBlock{{
-		Kind: domain.ContentText,
-		Text: fmt.Sprintf("Agent Flow %s v%d started.", def.ID, def.Version),
-	}}); err != nil {
-		return nil, fmt.Errorf("create flow anchor message parts: %w", err)
-	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO turns
-		(id,session_id,client_request_id,user_message_id,base_message_id,status,
-		 input_message_id,input_kind,target_kind,context_mode,reply_to_json,created_at,updated_at)
-		VALUES(?,?,?,?,NULL,'pending',?,'user_message','host','task_only','[]',?,?)`,
-		turnID, input.SessionID, "agent-flow:"+runID, messageID, messageID, timestamp, timestamp); err != nil {
-		return nil, fmt.Errorf("create flow anchor turn: %w", err)
-	}
-	// Anchor: a top-level Host agent run owned entirely by the orchestrator.
-	// It never goes through the agent loop; it is the durable parent identity
-	// for delegation children, events, and SSE. The anchor freezes a model
-	// profile id so child Runs with mode=inherit resolve their model from the
-	// parent (the delegation substrate contract), matching the production
-	// parent effective-config semantics. The anchor is born running, so it records
-	// its start here instead of taking a claim: a row with an end and no beginning
-	// is not a self-consistent Run.
-	var modelProfileID string
-	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(default_model_profile_id, '') FROM sessions WHERE id=?`,
-		input.SessionID).Scan(&modelProfileID); err != nil {
-		return nil, err
-	}
-	anchorConfig := map[string]any{}
-	if modelProfileID != "" {
-		anchorConfig["modelProfileId"] = modelProfileID
-	}
-	anchorConfigJSON, _ := json.Marshal(anchorConfig)
-	if _, err := tx.ExecContext(ctx, `INSERT INTO agent_runs
-		(id, turn_id, session_id, run_kind, base_message_id, attempt, status, requested_config_json,
-		 effective_config_json, speaker_snapshot_json, root_run_id, execution_depth, publish_mode,
-		 commit_format_version, context_snapshot_json, created_at, started_at)
-		VALUES (?, ?, ?, 'agent', ?, 1, 'running', '{}', ?, '{"kind":"host","displayName":"Host"}', ?, 0, 'private_to_parent', 2, '{}', ?, ?)`,
-		runID, turnID, input.SessionID, messageID, string(anchorConfigJSON), runID, timestamp, timestamp); err != nil {
-		return nil, fmt.Errorf("create flow anchor run: %w", err)
 	}
 	inputsJSON := input.InputsJSON
 	if len(inputsJSON) == 0 {
