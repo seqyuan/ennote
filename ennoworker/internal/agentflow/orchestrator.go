@@ -93,45 +93,6 @@ type NodeUpdate struct {
 	IncrementAttempts bool
 }
 
-// ChildSpec is one task's child Run request.
-type ChildSpec struct {
-	Handle        string
-	HeroVersionID string
-	// Skills are the task-level additive preload Skills frozen on the flow
-	// node, including the content digest pinned at freeze time. They
-	// supplement, but never replace or widen, the Hero policy.
-	Skills domain.FrozenSkillRefs
-	// HeroDefinitionJSON is the full resolved HeroDefinition frozen at Run
-	// start. It is passed to child Run materialization so delegation never
-	// re-reads mutable Hero files or the removed global hero SQL.
-	HeroDefinitionJSON json.RawMessage
-	Assignment         string
-	Budget             domain.BudgetCeilingJSON
-}
-
-// ChildInfo identifies the materialized child Run.
-type ChildInfo struct {
-	RunID   string
-	ItemID  string
-	GroupID string
-}
-
-// ChildProvider wraps the delegation substrate.
-//
-// CancelChildRun is one fact, not two: it must both record the cancellation
-// durably AND stop the in-process execution of the child. A DB-only cancel
-// leaves an executing Run looping to completion, so a retry would start a second
-// child for the same node in the same workspace. After it returns, the child's
-// status must be observably terminal (or becoming so); the flow re-reads the
-// status instead of assuming it.
-type ChildProvider interface {
-	CreateTaskChild(ctx context.Context, parentRunID, sessionID string, spec ChildSpec) (ChildInfo, error)
-	ChildRunStatus(ctx context.Context, runID string) (domain.RunStatus, error)
-	ChildTerminalResult(ctx context.Context, runID string) (*domain.SubmitResult, error)
-	ChildUsage(ctx context.Context, runID string) (domain.RunBudgetUsage, error)
-	CancelChildRun(ctx context.Context, runID string) error
-}
-
 // EventSink publishes flow events after the durable commit (commit-before-publish).
 type EventSink interface {
 	PublishFlow(ctx context.Context, runID string, eventType string, payload map[string]any) error
@@ -478,7 +439,11 @@ func (o *Orchestrator) dispatchHeroChild(ctx context.Context, runID string, flow
 		HeroDefinitionJSON: node.HeroDefinitionJSON,
 	})
 	if err != nil {
-		o.failTask(ctx, runID, node, err.Error())
+		code := "hero_child_create_failed"
+		if errors.Is(err, ErrChildAdmissionRejected) {
+			code = "hero_admission_rejected"
+		}
+		o.failTask(ctx, runID, node, code)
 		o.fail(ctx, runID, fmt.Sprintf("task %q could not start: %v", node.Handle, err))
 		return ChildInfo{}, nil
 	}

@@ -159,6 +159,10 @@ func (c *OrchestratorChildren) CreateTaskChild(ctx context.Context, parentRunID,
 		Items:            []CreateDelegationItemInput{item},
 	})
 	if err != nil {
+		if errors.Is(err, ErrDelegationNotAuthorized) {
+			return agentflow.ChildInfo{}, fmt.Errorf("%w: %w: create task delegation group",
+				agentflow.ErrChildAdmissionRejected, err)
+		}
 		return agentflow.ChildInfo{}, fmt.Errorf("create task delegation group: %w", err)
 	}
 	child, err := createChildRunTx(ctx, tx, CreateChildRunInput{

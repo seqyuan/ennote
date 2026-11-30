@@ -532,9 +532,15 @@ func validateFrozenDelegationHeroTx(ctx context.Context, tx *sql.Tx, input Creat
 		input.ParentRunID, input.ParentToolCallID, meta.ObjectID).Scan(&priorInvocations); err != nil {
 		return err
 	}
-	if limit := definition.DelegationPolicy.MaxInvocationsPerParentRun; limit < 1 ||
-		priorInvocations+proposedByHero[meta.ObjectID] > limit {
-		return fmt.Errorf("%w: Hero invocation limit exceeded", ErrDelegationNotAuthorized)
+	// The counts include prior dispatches of the same parent Run (a retry or a
+	// convergence round consumes another share), so the refusal reports what was
+	// observed rather than only that a limit exists.
+	if limit := definition.DelegationPolicy.MaxInvocationsPerParentRun; limit < 1 {
+		return fmt.Errorf("%w: Hero invocation limit exceeded (no per-parent-run limit configured)",
+			ErrDelegationNotAuthorized)
+	} else if used := priorInvocations + proposedByHero[meta.ObjectID]; used > limit {
+		return fmt.Errorf("%w: Hero invocation limit exceeded (%d of %d used in this parent run, counting prior dispatches)",
+			ErrDelegationNotAuthorized, used, limit)
 	}
 	var activeInstances int
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM agent_runs ar
@@ -544,9 +550,12 @@ func validateFrozenDelegationHeroTx(ctx context.Context, tx *sql.Tx, input Creat
 		meta.ObjectID).Scan(&activeInstances); err != nil {
 		return err
 	}
-	if limit := definition.DelegationPolicy.MaxConcurrentInstances; limit < 1 ||
-		activeInstances+proposedByHero[meta.ObjectID] > limit {
-		return fmt.Errorf("%w: Hero concurrent instance limit exceeded", ErrDelegationNotAuthorized)
+	if limit := definition.DelegationPolicy.MaxConcurrentInstances; limit < 1 {
+		return fmt.Errorf("%w: Hero concurrent instance limit exceeded (no concurrency limit configured)",
+			ErrDelegationNotAuthorized)
+	} else if used := activeInstances + proposedByHero[meta.ObjectID]; used > limit {
+		return fmt.Errorf("%w: Hero concurrent instance limit exceeded (%d of %d active)",
+			ErrDelegationNotAuthorized, used, limit)
 	}
 	return nil
 }

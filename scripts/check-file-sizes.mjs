@@ -63,7 +63,7 @@ export const RECORDED_CEILINGS = {
   "ennoworker/internal/skillsmgmt/exec.go": 561, // npx scratch-home tracking + CleanupNpxScratchHome for shutdown
   "ennoworker/internal/skillsmgmt/service.go": 560,
   "ennoworker/internal/api/server.go": 1649, // createProject runtime-home overlap guard + the workspace/trust route registration
-  "ennoworker/internal/agentflow/orchestrator.go": 1570,
+  "ennoworker/internal/agentflow/orchestrator.go": 1517, // substrate contract -> child_provider.go
   "ennoworker/internal/packinstall/plan.go": 1300,
   "ennoworker/internal/agent/loop.go": 1210, // settlement recording phases moved to loop_phases.go
 };

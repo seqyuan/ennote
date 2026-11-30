@@ -291,6 +291,10 @@ type fakeChildren struct {
 	usage       map[string]domain.RunBudgetUsage
 	runIDSeq    int
 	failHandles map[string]bool
+	// createErr makes CreateTaskChild refuse a handle outright: no child Run is
+	// materialized. Per the ChildProvider contract an admission refusal must
+	// carry ErrChildAdmissionRejected, so a test sets the wrapped form.
+	createErr map[string]error
 	// blockedHandles: children for these handles stay running until cancelled
 	// or explicitly settled by the test.
 	blockedHandles map[string]bool
@@ -337,7 +341,7 @@ type fakeChildren struct {
 }
 
 func newFakeChildren() *fakeChildren {
-	return &fakeChildren{results: map[string]*domain.SubmitResult{}, status: map[string]domain.RunStatus{}, usage: map[string]domain.RunBudgetUsage{}, failHandles: map[string]bool{}, blockedHandles: map[string]bool{}, failTimes: map[string]int{}, blockTimes: map[string]int{}, interruptTimes: map[string]int{}, dispatchCount: map[string]int{}, handles: map[string]string{}, settledAtDispatch: map[string][]string{}, raceOnCancel: map[string]bool{}, ignoreCancel: map[string]bool{}, cancelBlocker: map[string]domain.RunStatus{}, settleAt: map[string]time.Time{}, raceReads: map[string]int{}, clock: time.Now}
+	return &fakeChildren{results: map[string]*domain.SubmitResult{}, status: map[string]domain.RunStatus{}, usage: map[string]domain.RunBudgetUsage{}, failHandles: map[string]bool{}, createErr: map[string]error{}, blockedHandles: map[string]bool{}, failTimes: map[string]int{}, blockTimes: map[string]int{}, interruptTimes: map[string]int{}, dispatchCount: map[string]int{}, handles: map[string]string{}, settledAtDispatch: map[string][]string{}, raceOnCancel: map[string]bool{}, ignoreCancel: map[string]bool{}, cancelBlocker: map[string]domain.RunStatus{}, settleAt: map[string]time.Time{}, raceReads: map[string]int{}, clock: time.Now}
 }
 
 // dispatched is the number of times a handle was handed to the substrate.
@@ -378,6 +382,9 @@ func (c *fakeChildren) setStatus(runID string, status domain.RunStatus) {
 func (c *fakeChildren) CreateTaskChild(ctx context.Context, parentRunID, sessionID string, spec ChildSpec) (ChildInfo, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if err := c.createErr[spec.Handle]; err != nil {
+		return ChildInfo{}, err
+	}
 	c.created = append(c.created, spec)
 	c.runIDSeq++
 	c.dispatchCount[spec.Handle]++
