@@ -7,6 +7,7 @@ package agentflow
 import (
 	"fmt"
 	"math"
+	"sort"
 
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
 )
@@ -34,10 +35,32 @@ func PortValueMismatch(port domain.FlowPort, value any) string {
 		if !ok {
 			break
 		}
-		element := domain.FlowPort{Type: port.Items}
+		element := domain.FlowPort{Type: port.Items, ItemFields: port.ItemFields}
 		for i, item := range items {
 			if reason := PortValueMismatch(element, item); reason != "" {
 				return fmt.Sprintf("element %d: %s", i, reason)
+			}
+		}
+		return ""
+	case domain.PortTypeObject:
+		object, ok := value.(map[string]any)
+		if !ok {
+			break
+		}
+		// A floor, like task outputs: every declared field must exist and match,
+		// while extra fields the element carries are allowed.
+		names := make([]string, 0, len(port.ItemFields))
+		for name := range port.ItemFields {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		for _, name := range names {
+			fieldValue, present := object[name]
+			if !present {
+				return fmt.Sprintf("missing field %q", name)
+			}
+			if reason := PortValueMismatch(port.ItemFields[name], fieldValue); reason != "" {
+				return fmt.Sprintf("field %q: %s", name, reason)
 			}
 		}
 		return ""

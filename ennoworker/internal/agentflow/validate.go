@@ -255,9 +255,9 @@ func (v *Validator) Validate(ctx context.Context, def *domain.FlowDefinition) *V
 						add(v.fail("fan_out_over_not_list",
 							fmt.Sprintf("task %q fan_out.over %q is a %q input; fan_out expands a list input", name, over, port.Type),
 							field+".fanOut.over"))
-					} else if !scalarPortType(port.Items) {
+					} else if !listItemsValid(port) {
 						add(v.fail("fan_out_over_items_unsupported",
-							fmt.Sprintf("task %q fan_out.over %q declares items %q; v1 expands lists of scalars", name, over, port.Items),
+							fmt.Sprintf("task %q fan_out.over %q declares items %q; fan_out expands lists of scalars or objects with declared itemFields", name, over, port.Items),
 							field+".fanOut.over"))
 					}
 				}
@@ -494,8 +494,20 @@ func (v *Validator) validateGoalReferences(ctx context.Context, add func(Validat
 					fmt.Sprintf("task %q uses {item} but its fan_out declares no over; there is no list to bind", taskName), field))
 			}
 		case refItemField:
-			add(v.fail("fan_out_item_field_unsupported",
-				fmt.Sprintf("task %q uses {%s}; v1 list elements are scalars, so {item} has no fields", taskName, ref.Raw), field))
+			// {item.field} reads a field of an object element, so it needs the
+			// same list binding as {item}, and that list must declare objects.
+			if task.FanOut == nil || strings.TrimSpace(task.FanOut.Over) == "" {
+				add(v.fail("item_ref_without_fan_out",
+					fmt.Sprintf("task %q uses {%s} but declares no fan_out over a list; there is no element to read", taskName, ref.Raw), field))
+			} else if port, ok := def.Inputs[strings.TrimSpace(task.FanOut.Over)]; !ok || port.Items != domain.PortTypeObject {
+				add(v.fail("fan_out_item_field_unsupported",
+					fmt.Sprintf("task %q uses {%s}; the over list's elements are scalars, so {item} has no fields", taskName, ref.Raw), field))
+			} else if first, check := itemRefFirstField(ref.Path); check {
+				if _, declared := port.ItemFields[first]; !declared {
+					add(v.fail("fan_out_item_field_unknown",
+						fmt.Sprintf("task %q reads {%s} but the over list's object elements declare no field %q", taskName, ref.Raw, first), field))
+				}
+			}
 		case refForbidden:
 			add(v.fail("goal_reference_forbidden", fmt.Sprintf("task %q uses forbidden goal reference {%s}", taskName, ref.Raw), field))
 		case refMalformed:
@@ -1005,6 +1017,7 @@ func parseGoalReferences(goal string) []goalRef {
 			ref.Kind = refItem
 		case strings.HasPrefix(raw, "item."):
 			ref.Kind = refItemField
+			ref.Path = strings.TrimPrefix(raw, "item.")
 		case strings.HasPrefix(raw, "prev."):
 			ref.Kind = refForbidden
 		default:

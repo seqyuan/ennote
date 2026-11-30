@@ -61,10 +61,11 @@ func resolveRef(raw string, inputs, vars map[string]any, taskOutputs map[string]
 			return "", fmt.Errorf("task %q output has no field %q", task, field)
 		}
 		return stringifyValue(value), nil
-	case raw == "item":
-		// Left intact: a fan_out task binds it per instance after this resolution,
-		// and the node's recorded goal is the template, not one instance's goal.
-		return "{item}", nil
+	case raw == "item", strings.HasPrefix(raw, "item."):
+		// Left intact: a fan_out task binds {item} and {item.field} per instance
+		// after this resolution, and the node's recorded goal is the template,
+		// not one instance's goal.
+		return "{" + raw + "}", nil
 	case strings.HasPrefix(raw, "flow.vars."):
 		name := strings.TrimPrefix(raw, "flow.vars.")
 		value, ok := lookupPath(vars, name)

@@ -86,14 +86,24 @@ const (
 	PortTypeFile     = "file"
 	PortTypeArtifact = "artifact"
 	PortTypeList     = "list"
+	// PortTypeObject is a list element type only: a list port may declare
+	// items: object with ItemFields, but object is not a top-level port type
+	// (knownPortType excludes it). It exists so PortValueMismatch can match an
+	// object element against its declared fields.
+	PortTypeObject = "object"
 )
 
 // FlowPort declares a typed input/output port. Items names the element type of
-// a list port and is meaningless for every other type; v1 elements are scalars.
+// a list port and is meaningless for every other type. Elements are scalars, or
+// objects when Items is "object": ItemFields then declares the element's fields
+// (field name -> scalar port), checked at publish and freeze so {item.field}
+// reads a field the contract guarantees. ItemFields is meaningless unless
+// Type is list and Items is object.
 type FlowPort struct {
-	Type     string `json:"type" yaml:"type"`
-	Required bool   `json:"required,omitempty" yaml:"required,omitempty"`
-	Items    string `json:"items,omitempty" yaml:"items,omitempty"`
+	Type       string              `json:"type" yaml:"type"`
+	Required   bool                `json:"required,omitempty" yaml:"required,omitempty"`
+	Items      string              `json:"items,omitempty" yaml:"items,omitempty"`
+	ItemFields map[string]FlowPort `json:"itemFields,omitempty" yaml:"item_fields,omitempty"`
 }
 
 // FlowBudget is the flow-level total budget. max_total_tokens is mandatory

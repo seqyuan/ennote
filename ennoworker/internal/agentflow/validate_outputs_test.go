@@ -48,8 +48,8 @@ tasks:
 `},
 		{"unknown task output type", outputsGraphYAML("      summary: {type: nonsense}\n")},
 		{"items on a non-list port", outputsGraphYAML("      summary: {type: string, items: int}\n")},
-		{"object elements are not v1", outputsGraphYAML("      samples: {type: list, items: object}\n")},
 		{"recursive lists are not v1", outputsGraphYAML("      samples: {type: list, items: list}\n")},
+		{"itemFields on a non-object list", outputsGraphYAML("      samples: {type: list, items: string, item_fields: {path: {type: string}}}\n")},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -65,8 +65,29 @@ tasks:
       report: {type: file}
       result: {type: artifact}
       samples: {type: list, items: string}
+      objects: {type: list, items: object, item_fields: {path: {type: string}, size: {type: int}}}
 `)
 	result := validateDef(t, valid)
+	assert.True(t, result.Valid, "%v", result.Diagnostics)
+}
+
+// Object list elements are the extension point: they must declare their fields,
+// every field must be a scalar, and a well-formed object list publishes. The
+// field schema is what lets {item.field} be checked at publish rather than
+// surprising the reader at run time.
+func TestValidationObjectElementFields(t *testing.T) {
+	noFields := outputsGraphYAML("      samples: {type: list, items: object}\n")
+	result := validateDef(t, noFields)
+	assert.False(t, result.Valid)
+	assert.True(t, hasCode(result, "item_fields_required"), "%v", result.Diagnostics)
+
+	nestedField := outputsGraphYAML("      samples: {type: list, items: object, item_fields: {path: {type: list}}}\n")
+	result = validateDef(t, nestedField)
+	assert.False(t, result.Valid)
+	assert.True(t, hasCode(result, "item_field_type_invalid"), "%v", result.Diagnostics)
+
+	ok := outputsGraphYAML("      samples: {type: list, items: object, item_fields: {path: {type: string}}}\n")
+	result = validateDef(t, ok)
 	assert.True(t, result.Valid, "%v", result.Diagnostics)
 }
 

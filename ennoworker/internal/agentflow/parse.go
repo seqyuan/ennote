@@ -272,6 +272,15 @@ func normalizePort(port domain.FlowPort) domain.FlowPort {
 	if port.Type == domain.PortTypeList && port.Items == "" {
 		port.Items = domain.PortTypeString
 	}
+	if port.Items == domain.PortTypeObject {
+		for name, field := range port.ItemFields {
+			field.Type = strings.TrimSpace(field.Type)
+			if field.Type == "" {
+				field.Type = domain.PortTypeString
+			}
+			port.ItemFields[name] = field
+		}
+	}
 	return port
 }
 

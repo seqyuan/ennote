@@ -104,7 +104,7 @@ func (s *Service) freezeDefinition(ctx context.Context, graphID string, definiti
 		// enforces at dispatch.
 		fanOutInstances, fanOutSource := 0, ""
 		if task.FanOut != nil {
-			count, err := agentflow.FanOutInstanceCount(task, inputs)
+			count, err := agentflow.FanOutInstanceCount(task, inputs, definition.Inputs[strings.TrimSpace(task.FanOut.Over)])
 			if err != nil {
 				return nil, fmt.Errorf("Task %q: %w", name, err)
 			}

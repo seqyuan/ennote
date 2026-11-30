@@ -28,6 +28,10 @@ func TestValidationFanOutOver(t *testing.T) {
 	result := validateDef(t, overGraphYAML(listInput, `{min: 0, max: 8, over: samples}`))
 	assert.True(t, result.Valid, "%v", result.Diagnostics)
 
+	objectInput := "  samples: {type: list, items: object, item_fields: {path: {type: string}}}\n"
+	result = validateDef(t, overGraphYAML(objectInput, `{min: 0, max: 8, over: samples}`))
+	assert.True(t, result.Valid, "an object list with declared fields expands: %v", result.Diagnostics)
+
 	cases := []struct {
 		name   string
 		inputs string
@@ -37,7 +41,7 @@ func TestValidationFanOutOver(t *testing.T) {
 		{"unknown input", listInput, `{min: 0, max: 8, over: nope}`, "fan_out_over_unknown_input"},
 		{"not a list", "  samples: {type: string}\n", `{min: 0, max: 8, over: samples}`, "fan_out_over_not_list"},
 		{"max 0 would fail every non-empty list", listInput, `{min: 0, max: 0, over: samples}`, "fan_out_over_max_required"},
-		{"object elements are not v1", "  samples: {type: list, items: object}\n", `{min: 0, max: 8, over: samples}`, "fan_out_over_items_unsupported"},
+		{"object elements without itemFields", "  samples: {type: list, items: object}\n", `{min: 0, max: 8, over: samples}`, "fan_out_over_items_unsupported"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -99,6 +103,41 @@ tasks:
 			assert.True(t, hasCode(result, tc.code), "%v", result.Diagnostics)
 		})
 	}
+}
+
+// {item.field} reads a declared field of an object element. The first segment is
+// checked against itemFields (additive: deeper paths and numeric indices keep
+// runtime resolution); an undeclared field is a publish error, not a run-time
+// surprise.
+func TestValidationItemFieldReference(t *testing.T) {
+	withGoal := func(goal string) string {
+		return `schemaVersion: 1
+id: x
+inputs:
+  samples: {type: list, items: object, item_fields: {path: {type: string}, size: {type: int}}}
+budget: {max_total_tokens: 10000}
+tasks:
+  fan:
+    hero: reader@1
+    goal: "` + goal + `"
+    fan_out: {min: 0, max: 8, over: samples}
+`
+	}
+
+	for _, goal := range []string{
+		"read {item.path}",
+		"read {item.path} ({item.size} bytes)",
+		"read {item.path.detail}",
+		"read {item.0}",
+		"read {item}",
+	} {
+		result := validateDef(t, withGoal(goal))
+		assert.True(t, result.Valid, "goal %q: %v", goal, result.Diagnostics)
+	}
+
+	result := validateDef(t, withGoal("read {item.missing}"))
+	assert.False(t, result.Valid)
+	assert.True(t, hasCode(result, "fan_out_item_field_unknown"), "%v", result.Diagnostics)
 }
 
 // The admission gate has to count the upper bound when the count comes from a

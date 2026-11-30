@@ -27,6 +27,60 @@ func knownPortType(portType string) bool {
 	return false
 }
 
+// listItemsValid reports whether a list port's element declaration is one v1
+// accepts: a scalar element, or an object element with a non-empty field schema
+// whose fields are all scalars (no nested list/object). It is the gate the
+// fan_out.over check shares with the generic port vocabulary check, so the two
+// cannot disagree about what a list may expand over.
+func listItemsValid(port domain.FlowPort) bool {
+	if scalarPortType(port.Items) {
+		return true
+	}
+	if port.Items != domain.PortTypeObject || len(port.ItemFields) == 0 {
+		return false
+	}
+	for _, field := range port.ItemFields {
+		if !scalarPortType(field.Type) {
+			return false
+		}
+	}
+	return true
+}
+
+// validateListItems emits the publish diagnostics for a list port's element
+// declaration. Object elements are the extension point: they must declare their
+// fields (item_fields_required) and every field must be a scalar
+// (item_field_type_invalid), so {item.field} reads a field the contract pins.
+func validateListItems(add func(ValidationDiagnostic), portField, name string, port domain.FlowPort) {
+	if scalarPortType(port.Items) {
+		return
+	}
+	if port.Items != domain.PortTypeObject {
+		add(ValidationDiagnostic{Code: "output_type_invalid",
+			Message: fmt.Sprintf("port %q is a list with items %q; elements are scalars (string, int, path, file, artifact) or object", name, port.Items),
+			Field:   portField + ".items"})
+		return
+	}
+	if len(port.ItemFields) == 0 {
+		add(ValidationDiagnostic{Code: "item_fields_required",
+			Message: fmt.Sprintf("port %q is a list of objects but declares no itemFields; an object element must declare its fields", name),
+			Field:   portField + ".itemFields"})
+		return
+	}
+	fields := make([]string, 0, len(port.ItemFields))
+	for field := range port.ItemFields {
+		fields = append(fields, field)
+	}
+	sort.Strings(fields)
+	for _, field := range fields {
+		if !scalarPortType(port.ItemFields[field].Type) {
+			add(ValidationDiagnostic{Code: "item_field_type_invalid",
+				Message: fmt.Sprintf("port %q itemFields %q is %q; object element fields must be scalars (string, int, path, file, artifact)", name, field, port.ItemFields[field].Type),
+				Field:   portField + ".itemFields." + field})
+		}
+	}
+}
+
 // validateOutputDeclarations validates the outputs data contract at publish:
 // every declared port uses a known type, and outputs only hang on tasks whose
 // payload the fold can actually check.
@@ -50,10 +104,13 @@ func validateOutputDeclarations(add func(ValidationDiagnostic), def *domain.Flow
 					Message: fmt.Sprintf("port %q declares items %q but is %q; items is only valid on a list port", name, port.Items, port.Type),
 					Field:   portField + ".items"})
 			}
-			if port.Type == domain.PortTypeList && !scalarPortType(port.Items) {
+			if len(port.ItemFields) > 0 && !(port.Type == domain.PortTypeList && port.Items == domain.PortTypeObject) {
 				add(ValidationDiagnostic{Code: "output_type_invalid",
-					Message: fmt.Sprintf("port %q is a list with items %q; v1 list elements are scalars (string, int, path, file, artifact)", name, port.Items),
-					Field:   portField + ".items"})
+					Message: fmt.Sprintf("port %q declares itemFields but is not a list of objects; itemFields is only valid when items is object", name),
+					Field:   portField + ".itemFields"})
+			}
+			if port.Type == domain.PortTypeList {
+				validateListItems(add, portField, name, port)
 			}
 		}
 	}
@@ -102,6 +159,22 @@ func outputRefFirstField(path string) (string, bool) {
 	}
 	rest := strings.TrimPrefix(path, "output.")
 	first, _, _ := strings.Cut(rest, ".")
+	if first == "" {
+		return "", false
+	}
+	if _, err := strconv.Atoi(first); err == nil {
+		return "", false
+	}
+	return first, true
+}
+
+// itemRefFirstField extracts the first field segment of an {item.field} goal
+// reference path ("field.sub" -> "field"). Like outputRefFirstField it checks
+// only the first segment and skips a numeric index, leaving deeper paths to
+// runtime resolution. The path has no "output." prefix: {item.field} reads the
+// element directly.
+func itemRefFirstField(path string) (string, bool) {
+	first, _, _ := strings.Cut(path, ".")
 	if first == "" {
 		return "", false
 	}

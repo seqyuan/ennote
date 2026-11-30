@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
 )
@@ -32,7 +33,7 @@ func (o *Orchestrator) runFanOutTask(ctx context.Context, runID string, flow *do
 	}); err != nil {
 		return err
 	}
-	items, count, err := FanOutExpansion(task, inputs)
+	items, count, err := FanOutExpansion(task, inputs, def.Inputs[strings.TrimSpace(task.FanOut.Over)])
 	if err != nil {
 		o.failTask(ctx, runID, node, string(domain.ErrorCodeOf(err)))
 		o.fail(ctx, runID, fmt.Sprintf("fan_out task %q could not plan its instances: %v", node.Handle, err))

@@ -3499,9 +3499,15 @@ export interface components {
              *     schema is a floor: every declared field must exist and match its
              *     type, while extra fields the producer added are allowed. An omitted
              *     port type defaults to `string`; `items` is the element type of a
-             *     `list` port. Refused on check and terminal tasks
-             *     (`outputs_not_supported`). A task without outputs keeps the
-             *     historical behavior: no schema, no fold check.
+             *     `list` port. A list element may be `object`, in which case
+             *     `itemFields` declares the element's scalar fields (field name ->
+             *     port); publish requires the fields (`item_fields_required`) and that
+             *     each is a scalar (`item_field_type_invalid`), and a fan_out goal may
+             *     read `{item.field}` against them (`fan_out_item_field_unknown`).
+             *     Object is a list element type only, not a top-level port type.
+             *     Refused on check and terminal tasks (`outputs_not_supported`). A task
+             *     without outputs keeps the historical behavior: no schema, no fold
+             *     check.
              */
             outputs?: {
                 [key: string]: {
@@ -3509,7 +3515,14 @@ export interface components {
                     type?: "string" | "int" | "path" | "file" | "artifact" | "list";
                     required?: boolean;
                     /** @enum {string} */
-                    items?: "string" | "int" | "path" | "file" | "artifact";
+                    items?: "string" | "int" | "path" | "file" | "artifact" | "object";
+                    itemFields?: {
+                        [key: string]: {
+                            /** @enum {string} */
+                            type?: "string" | "int" | "path" | "file" | "artifact";
+                            required?: boolean;
+                        };
+                    };
                 };
             };
             /**
