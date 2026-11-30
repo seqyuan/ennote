@@ -872,7 +872,7 @@ func inactiveBranch(handle string, def *domain.FlowDefinition, nodes map[string]
 		return false
 	}
 	seen[handle] = true
-	if mismatchedTarget(handle, def, nodes) {
+	if mismatchedTarget(handle, def, nodes) || routeMismatchedTarget(handle, def, nodes) {
 		return true
 	}
 	if task, ok := def.Tasks[handle]; ok {
