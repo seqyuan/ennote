@@ -16,12 +16,26 @@ jobs:
       matrix:
         include:
           - flags: "-race -count=1"
+            cover: ""
           - flags: "-count=1"
+            cover: "-coverprofile=coverage.out"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with: { go-version: "1.25" }
-      - run: cd ennoworker && go test ./... ${{ matrix.flags }}
+      - run: cd ennoworker && go test ./... ${{ matrix.flags }} ${{ matrix.cover }}
+      # Coverage rides the plain (non-race) leg's existing test run — measured,
+      # never gated (R8). Uploaded only on success: a failed run's partial
+      # profile would pollute the trend baseline the artifact exists to show.
+      - name: Summarize Go coverage
+        if: matrix.cover != ''
+        run: cd ennoworker && go tool cover -func=coverage.out > go-coverage-summary.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: matrix.cover != ''
+        with:
+          name: go-coverage-summary
+          path: ennoworker/go-coverage-summary.txt
+          retention-days: 30
 
   go-bwrap:
     runs-on: ubuntu-latest
@@ -112,7 +126,15 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with: { node-version: "22" }
       - run: npm ci
-      - run: npm test
+      # The same vitest suite, instrumented: coverage is retained as a trend
+      # artifact, never a gate (R8). Uploaded only on success — a failed run's
+      # partial summary would pollute the trend baseline.
+      - run: npm run test:coverage
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: js-coverage-summary
+          path: .coverage/coverage-summary.json
+          retention-days: 30
 
   js-e2e:
     runs-on: ubuntu-latest
