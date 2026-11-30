@@ -2954,6 +2954,22 @@ export const retryRun202: WorkerOperationResponse<"retryRun", 202> = {
   }
 };
 
+/** runGraph answering 201. */
+export const runGraph201: WorkerOperationResponse<"runGraph", 201> = {
+  "data": {
+    "createdAt": "2026-01-01T00:01:11Z",
+    "flowVersionId": "qc@v000001",
+    "inputs": {},
+    "manifestDigest": "0000000000000000000000000000000000000000000000000000000000000019",
+    "projectId": "00000000-0000-0000-0000-000000000002",
+    "runId": "00000000-0000-0000-0000-000000000076",
+    "sessionId": "00000000-0000-0000-0000-000000000059",
+    "state": "pending",
+    "totalTokensUsed": 0,
+    "updatedAt": "2026-01-01T00:01:11Z"
+  }
+};
+
 /** sendGraphBuilderMessage answering 201. */
 export const sendGraphBuilderMessage201: WorkerOperationResponse<"sendGraphBuilderMessage", 201> = {
   "data": {

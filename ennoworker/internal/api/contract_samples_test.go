@@ -25,6 +25,7 @@ import (
 	"github.com/seqyuan/ennote/ennoworker/internal/fileconfig"
 	"github.com/seqyuan/ennote/ennoworker/internal/globalsource"
 	"github.com/seqyuan/ennote/ennoworker/internal/graphbuilder"
+	"github.com/seqyuan/ennote/ennoworker/internal/graphrun"
 	"github.com/seqyuan/ennote/ennoworker/internal/heroesource"
 	"github.com/seqyuan/ennote/ennoworker/internal/packinstall"
 	"github.com/seqyuan/ennote/ennoworker/internal/projectstore"
@@ -2068,6 +2069,23 @@ func TestContractSamples(t *testing.T) {
 	samples.record(contractSampleRequest{
 		method: http.MethodPost, route: "/v1/projects/{projectID}/mcp/bindings/{bindingID}/catalog/refresh", auth: true,
 		values: bindingRoute, status: http.StatusBadGateway,
+	})
+
+	// Graph Run start: the freeze path runs offline with OnRunStarted=nil (no
+	// orchestrator, no Provider call). The qc-check Hero's model ref
+	// "anthropic/claude-sonnet-4" is the profile the Hero fixture created above.
+	server.GraphRuns = &graphrun.Service{
+		Sources: server.GlobalSources, Models: server.Models,
+		Sessions: server.SessionStores, Projects: server.Projects.Files,
+	}
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/graphs/{graphID}/runs", auth: true,
+		values: graphRoute,
+		body: map[string]any{
+			"sessionId": inspectionSessionBody.ID,
+			"inputs":    map[string]any{}, "vars": map[string]any{},
+		},
+		status: http.StatusCreated,
 	})
 
 	if os.Getenv(contractSampleUpdateEnv) != "1" {

@@ -108,6 +108,7 @@
   "resumeSessionGraphRun",
   "retryDelegation",
   "retryRun",
+  "runGraph",
   "sendGraphBuilderMessage",
   "setDefaultModelProfile",
   "setDefaultPolicyProfile",
