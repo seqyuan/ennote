@@ -1148,6 +1148,138 @@ func TestContractSamples(t *testing.T) {
 		values: runRoute, status: http.StatusOK,
 	})
 
+	// Review R1 batch 2: the approval/freeze-policy decisions, the Run/AgentFlow
+	// lifecycle verbs, the attention dismiss and the Project binding writes.
+	// Recorded after every earlier sample for the same encounter-order reason as
+	// batch 1; the normaliser's stand-in maps are shared, so ids and timestamps
+	// seeded above keep their numbers.
+
+	// Check approvals need the runner template; setupServer leaves CheckRunner nil
+	// (the routes answer 503). The request-scoped DB is bound per request. The run
+	// is a third row in the graph Session: the two seeded above are terminal, and
+	// a decision on a terminal run answers 409.
+	server.CheckRunner = &store.CheckTaskRunner{}
+	const sampleCheckRunID = "7d3b9e2a-4c1f-4e8b-a2d6-8f0c3b5e7a12"
+	_, err = graphSessionDB.Exec(`INSERT INTO run_agent_flow
+		(run_id,session_id,project_id,flow_version_id,manifest_digest,inputs_json,state,
+		 total_tokens_used,created_at,updated_at,definition_json,config_digest)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+		sampleCheckRunID, graphSession.ID, project.Project.ID, "qc-sample@v000001",
+		"4b1d0a7c9e2f3568", `{"inputs":{},"vars":{}}`, "running", 0,
+		sampleGraphTime, sampleGraphTime, "{}", "sha256:"+strings.Repeat("0", 64))
+	require.NoError(t, err)
+	_, err = graphSessionDB.Exec(`INSERT INTO run_agent_flow_nodes (run_id,task_index,handle,terminal_state,created_at)
+		VALUES (?,0,'gate','running',?)`, sampleCheckRunID, sampleGraphTime)
+	require.NoError(t, err)
+	require.NoError(t, (&store.CheckTaskRunner{DB: graphSessionDB}).CreateCheckApproval(
+		context.Background(), sampleCheckRunID, 0, "go test ./..."))
+	checkRunRoute := map[string]string{"sessionID": graphSession.ID, "runID": sampleCheckRunID}
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/sessions/{sessionID}/graph-runs/{runID}/check-approvals", auth: true,
+		values: checkRunRoute, status: http.StatusOK,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/sessions/{sessionID}/graph-runs/{runID}/check-approvals/{taskIndex}/decision", auth: true,
+		values: map[string]string{"sessionID": graphSession.ID, "runID": sampleCheckRunID, "taskIndex": "0"},
+		body:   map[string]any{"decision": "approved", "clientRequestId": "contract-sample-check"},
+		status: http.StatusOK,
+	})
+
+	// The freeze-policy surface: a tool policy version and the list that shows it.
+	// The Policies file store is already wired by setupServer.
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/policy-profiles", auth: true,
+		body:   map[string]any{"name": "contract tool policy", "kind": "tool", "config": map[string]any{"mode": "ask"}},
+		status: http.StatusCreated,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/policy-profiles", auth: true, status: http.StatusOK,
+	})
+
+	// retryRun only accepts a failed/interrupted agent Run whose turn is still the
+	// Session leaf and whose output was never projected: the fixture's own Runs are
+	// cancelled (cancelRun above) or succeeded with messages. A fresh Session gets
+	// its turn claimed and failed through the same scoped repos the middleware
+	// builds, leaving the leaf on the user message with nothing projected.
+	retrySession := request(t, handler, http.MethodPost,
+		"/v1/projects/"+project.Project.ID+"/sessions",
+		map[string]any{"title": "contract retry"}, true)
+	require.Equal(t, http.StatusCreated, retrySession.Code, retrySession.Body.String())
+	var retrySessionBody domain.Session
+	decodeData(t, retrySession, &retrySessionBody)
+	retryTurn := request(t, handler, http.MethodPost,
+		"/v1/sessions/"+retrySessionBody.ID+"/turns",
+		map[string]any{"text": "retry me"}, true)
+	require.Equal(t, http.StatusAccepted, retryTurn.Code, retryTurn.Body.String())
+	var retrySubmission domain.TurnSubmission
+	decodeData(t, retryTurn, &retrySubmission)
+	retryDB, err := server.SessionStores.OpenSession(context.Background(), retrySessionBody.ID)
+	require.NoError(t, err)
+	retryRuns := server.withSessionDB(retryDB, retrySessionBody.ID).Runs
+	_, err = retryRuns.Claim(context.Background(), retrySubmission.Run.ID)
+	require.NoError(t, err)
+	require.NoError(t, retryRuns.Fail(context.Background(), retrySubmission.Run.ID, "provider_error", "contract failure"))
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/runs/{runID}/retry", auth: true,
+		values: map[string]string{"runID": retrySubmission.Run.ID},
+		body:   map[string]any{"clientRequestId": "contract-sample-retry"},
+		status: http.StatusAccepted,
+	})
+
+	// The Graph Run lifecycle verbs on the check run: cancel requests the flag,
+	// resume reopens a terminal run. The cancel answer is the run as loaded before
+	// the flag was written — the sample pins what the handler actually answers.
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/sessions/{sessionID}/graph-runs/{runID}/cancel", auth: true,
+		values: checkRunRoute, status: http.StatusOK,
+	})
+	// The orchestrator's poll is what settles a cancel-requested run as cancelled;
+	// the fixture plays that part so resume has a terminal run to reopen.
+	_, err = graphSessionDB.Exec(`UPDATE run_agent_flow SET state='cancelled',
+		terminal_reason='cancelled', finished_at=? WHERE run_id=?`, sampleGraphTime, sampleCheckRunID)
+	require.NoError(t, err)
+	_, err = graphSessionDB.Exec(`UPDATE run_agent_flow_nodes SET terminal_state='cancelled', finished_at=?
+		WHERE run_id=? AND task_index=0`, sampleGraphTime, sampleCheckRunID)
+	require.NoError(t, err)
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/sessions/{sessionID}/graph-runs/{runID}/resume", auth: true,
+		values: checkRunRoute, status: http.StatusOK,
+	})
+
+	// A notification-only attention item: approval/needs_input items are not
+	// dismissible. Seeded after the empty attention lists above so their samples
+	// are unchanged; the dismiss route resolves the owning Session by resource id.
+	// The DB is re-opened: the 503 sample closed the manager's handles, so the
+	// sessionDB captured for the artifact samples is no longer usable.
+	attentionDB, err := server.SessionStores.OpenSession(context.Background(), session.ID)
+	require.NoError(t, err)
+	require.NoError(t, (&store.AttentionRepo{DB: attentionDB}).ProjectAttention(context.Background(),
+		project.Project.ID, session.ID, domain.AttentionSourceDelegationCompletion, "contract-delegation", 1,
+		domain.AttentionDelegationCompleted, false, map[string]any{"title": "contract delegation completed"}, nil))
+	var attentionID string
+	require.NoError(t, attentionDB.QueryRow(`SELECT id FROM attention_items WHERE source_id='contract-delegation'`).Scan(&attentionID))
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/attention/{attentionID}/dismiss", auth: true,
+		values: map[string]string{"attentionID": attentionID},
+		body:   map[string]any{"clientRequestId": "contract-sample-dismiss"},
+		status: http.StatusOK,
+	})
+
+	// The Project-side binding writes: enabling without a revision pins the latest
+	// published revision (v000001 from the publish sample above), and the read
+	// answers the pinned element rather than an empty array. The graph-scoped
+	// bindings sample was recorded before this write, so it is unchanged.
+	samples.record(contractSampleRequest{
+		method: http.MethodPut, route: "/v1/projects/{projectID}/graph-bindings/{graphID}", auth: true,
+		values: map[string]string{"projectID": project.Project.ID, "graphID": "qc"},
+		body:   map[string]any{"enabled": true},
+		status: http.StatusOK,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/projects/{projectID}/graph-bindings", auth: true,
+		values: projectRoute, status: http.StatusOK,
+	})
+
 	if os.Getenv(contractSampleUpdateEnv) != "1" {
 		samples.assertNoOrphans()
 	}

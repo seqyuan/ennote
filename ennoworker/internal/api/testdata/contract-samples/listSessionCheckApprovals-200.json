@@ -1,0 +1,14 @@
+{
+  "data": [
+    {
+      "command": "go test ./...",
+      "flowVersionId": "qc-sample@v000001",
+      "requestedAt": "2026-01-01T00:00:13Z",
+      "runId": "00000000-0000-0000-0000-000000000021",
+      "sessionId": "00000000-0000-0000-0000-000000000016",
+      "status": "pending",
+      "taskHandle": "gate",
+      "taskIndex": 0
+    }
+  ]
+}

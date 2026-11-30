@@ -1,0 +1,200 @@
+{
+  "data": [
+    {
+      "config": {
+        "allowHistoryLookup": true,
+        "allowOverflowRecovery": true,
+        "compactionModelProfileId": null,
+        "failureCooldownSeconds": 600,
+        "includeReasoning": false,
+        "ineffectiveLimit": 3,
+        "ineffectiveReclaimRatio": 0.1,
+        "keepRecentTurns": 2,
+        "maxOverflowRecoveries": 1,
+        "mode": "manual_only",
+        "promptVersion": "v1",
+        "summaryInputRatio": 0.7,
+        "summaryMaxOutputTokens": 4096,
+        "tailMaxTokens": 32000,
+        "tailMinTokens": 8000,
+        "tailTokenRatio": 0.2,
+        "triggerRatio": 0.75
+      },
+      "createdAt": "2026-01-01T00:00:16Z",
+      "id": "builtin-compaction-manual-only-v1",
+      "kind": "compaction",
+      "name": "manual_only",
+      "status": "active",
+      "updatedAt": "2026-01-01T00:00:16Z",
+      "version": 1
+    },
+    {
+      "config": {
+        "budget": {
+          "maxCostUsdMicros": 400000000,
+          "maxModelCalls": 256,
+          "maxOutputTokens": 524288,
+          "maxToolCalls": 1024,
+          "maxTotalTokens": 8000000,
+          "maxWallTimeMs": 0
+        },
+        "maxConcurrentChildren": 8
+      },
+      "createdAt": "2026-01-01T00:00:16Z",
+      "id": "builtin-hosted-delegation-v1",
+      "kind": "delegation",
+      "name": "hosted_delegation",
+      "status": "active",
+      "updatedAt": "2026-01-01T00:00:16Z",
+      "version": 1
+    },
+    {
+      "config": {
+        "allowCommandSubstitution": false,
+        "allowPipes": true,
+        "allowedExecutables": [
+          "git",
+          "rg",
+          "ls",
+          "cat",
+          "sed",
+          "find",
+          "head",
+          "tail",
+          "wc",
+          "pwd",
+          "mkdir",
+          "cp",
+          "mv",
+          "touch",
+          "npm",
+          "npx",
+          "node",
+          "go",
+          "gofmt",
+          "make"
+        ],
+        "allowedTools": [],
+        "allowedWriteRoots": [
+          "/workspace"
+        ],
+        "deniedSubcommands": {
+          "git": [
+            "push"
+          ],
+          "npm": [
+            "publish"
+          ]
+        },
+        "maxTimeoutSeconds": 300,
+        "mode": "ask",
+        "redactPatterns": [
+          "(?i)(api[_-]?key|token|secret|password)\\s*[:=]\\s*[^\\s]+"
+        ]
+      },
+      "createdAt": "2026-01-01T00:00:16Z",
+      "id": "builtin-tool-ask-v1",
+      "kind": "tool",
+      "name": "Ask",
+      "status": "active",
+      "updatedAt": "2026-01-01T00:00:16Z",
+      "version": 1
+    },
+    {
+      "config": {
+        "allowPipes": true,
+        "allowedWriteRoots": [
+          "/workspace"
+        ],
+        "deniedSubcommands": {
+          "git": [
+            "push",
+            "clean"
+          ]
+        },
+        "maxTimeoutSeconds": 300,
+        "mode": "auto"
+      },
+      "createdAt": "2026-01-01T00:00:16Z",
+      "id": "builtin-tool-auto-v1",
+      "kind": "tool",
+      "name": "Auto",
+      "status": "active",
+      "updatedAt": "2026-01-01T00:00:16Z",
+      "version": 1
+    },
+    {
+      "config": {
+        "allowedTools": [
+          "read",
+          "ls",
+          "grep",
+          "find",
+          "search_compacted_history",
+          "todo",
+          "git_readonly"
+        ],
+        "maxTimeoutSeconds": 300,
+        "mode": "discuss"
+      },
+      "createdAt": "2026-01-01T00:00:16Z",
+      "id": "builtin-tool-discuss-v3",
+      "kind": "tool",
+      "name": "Discuss",
+      "status": "active",
+      "updatedAt": "2026-01-01T00:00:16Z",
+      "version": 3
+    },
+    {
+      "config": {
+        "mode": "allow_existing_behavior"
+      },
+      "createdAt": "2026-01-01T00:00:16Z",
+      "id": "builtin-tool-allow-existing-v1",
+      "kind": "tool",
+      "name": "allow_existing_behavior",
+      "status": "active",
+      "updatedAt": "2026-01-01T00:00:16Z",
+      "version": 1
+    },
+    {
+      "config": {
+        "mode": "ask"
+      },
+      "createdAt": "2026-01-01T00:00:15Z",
+      "id": "custom-tool-contract-tool-policy-v001",
+      "kind": "tool",
+      "name": "contract tool policy",
+      "status": "active",
+      "updatedAt": "2026-01-01T00:00:15Z",
+      "version": 1
+    },
+    {
+      "config": {
+        "mode": "fixed_model",
+        "threshold": 0.7
+      },
+      "createdAt": "2026-01-01T00:00:16Z",
+      "id": "builtin-turn-fixed-model-v1",
+      "kind": "turn",
+      "name": "fixed_model",
+      "status": "active",
+      "updatedAt": "2026-01-01T00:00:16Z",
+      "version": 1
+    },
+    {
+      "config": {
+        "maxImageBytes": 10485760,
+        "maxPixels": 40000000,
+        "mode": "reject"
+      },
+      "createdAt": "2026-01-01T00:00:16Z",
+      "id": "builtin-vision-reject-v1",
+      "kind": "vision",
+      "name": "reject",
+      "status": "active",
+      "updatedAt": "2026-01-01T00:00:16Z",
+      "version": 1
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "data": {
+    "applied": true,
+    "command": "go test ./...",
+    "flowVersionId": "qc-sample@v000001",
+    "requestedAt": "2026-01-01T00:00:13Z",
+    "resolvedAt": "2026-01-01T00:00:14Z",
+    "runId": "00000000-0000-0000-0000-000000000021",
+    "sessionId": "00000000-0000-0000-0000-000000000016",
+    "status": "approved",
+    "taskHandle": "gate",
+    "taskIndex": 0
+  }
+}

@@ -36,6 +36,25 @@ export const cancelRun200: WorkerOperationResponse<"cancelRun", 200> = {
   }
 };
 
+/** cancelSessionGraphRun answering 200. */
+export const cancelSessionGraphRun200: WorkerOperationResponse<"cancelSessionGraphRun", 200> = {
+  "data": {
+    "createdAt": "2026-01-01T00:00:11Z",
+    "flowVersionId": "qc-sample@v000001",
+    "inputs": {
+      "inputs": {},
+      "vars": {}
+    },
+    "manifestDigest": "0000000000000007",
+    "projectId": "00000000-0000-0000-0000-000000000002",
+    "runId": "00000000-0000-0000-0000-000000000021",
+    "sessionId": "00000000-0000-0000-0000-000000000016",
+    "state": "running",
+    "totalTokensUsed": 0,
+    "updatedAt": "2026-01-01T00:00:11Z"
+  }
+};
+
 /** createGlobalHero answering 201. */
 export const createGlobalHero201: WorkerOperationResponse<"createGlobalHero", 201> = {
   "data": {
@@ -114,6 +133,22 @@ export const createGraph201: WorkerOperationResponse<"createGraph", 201> = {
   }
 };
 
+/** createPolicyProfileVersion answering 201. */
+export const createPolicyProfileVersion201: WorkerOperationResponse<"createPolicyProfileVersion", 201> = {
+  "data": {
+    "config": {
+      "mode": "ask"
+    },
+    "createdAt": "2026-01-01T00:00:15Z",
+    "id": "custom-tool-contract-tool-policy-v001",
+    "kind": "tool",
+    "name": "contract tool policy",
+    "status": "active",
+    "updatedAt": "2026-01-01T00:00:15Z",
+    "version": 1
+  }
+};
+
 /** createProject answering 201. */
 export const createProject201: WorkerOperationResponse<"createProject", 201> = {
   "data": {
@@ -163,6 +198,22 @@ export const createSession201: WorkerOperationResponse<"createSession", 201> = {
   }
 };
 
+/** decideSessionCheckApproval answering 200. */
+export const decideSessionCheckApproval200: WorkerOperationResponse<"decideSessionCheckApproval", 200> = {
+  "data": {
+    "applied": true,
+    "command": "go test ./...",
+    "flowVersionId": "qc-sample@v000001",
+    "requestedAt": "2026-01-01T00:00:13Z",
+    "resolvedAt": "2026-01-01T00:00:14Z",
+    "runId": "00000000-0000-0000-0000-000000000021",
+    "sessionId": "00000000-0000-0000-0000-000000000016",
+    "status": "approved",
+    "taskHandle": "gate",
+    "taskIndex": 0
+  }
+};
+
 /** decideToolApproval answering 404. */
 export const decideToolApproval404: WorkerOperationResponse<"decideToolApproval", 404> = {
   "error": {
@@ -170,6 +221,13 @@ export const decideToolApproval404: WorkerOperationResponse<"decideToolApproval"
     "message": "Session resource not found",
     "requestId": "00000000000000000000000000000009",
     "retryable": false
+  }
+};
+
+/** dismissAttention answering 200. */
+export const dismissAttention200: WorkerOperationResponse<"dismissAttention", 200> = {
+  "data": {
+    "status": "dismissed"
   }
 };
 
@@ -830,6 +888,208 @@ export const listPinnedArtifacts503: WorkerOperationResponse<"listPinnedArtifact
   }
 };
 
+/** listPolicyProfiles answering 200. */
+export const listPolicyProfiles200: WorkerOperationResponse<"listPolicyProfiles", 200> = {
+  "data": [
+    {
+      "config": {
+        "allowHistoryLookup": true,
+        "allowOverflowRecovery": true,
+        "compactionModelProfileId": null,
+        "failureCooldownSeconds": 600,
+        "includeReasoning": false,
+        "ineffectiveLimit": 3,
+        "ineffectiveReclaimRatio": 0.1,
+        "keepRecentTurns": 2,
+        "maxOverflowRecoveries": 1,
+        "mode": "manual_only",
+        "promptVersion": "v1",
+        "summaryInputRatio": 0.7,
+        "summaryMaxOutputTokens": 4096,
+        "tailMaxTokens": 32000,
+        "tailMinTokens": 8000,
+        "tailTokenRatio": 0.2,
+        "triggerRatio": 0.75
+      },
+      "createdAt": "2026-01-01T00:00:16Z",
+      "id": "builtin-compaction-manual-only-v1",
+      "kind": "compaction",
+      "name": "manual_only",
+      "status": "active",
+      "updatedAt": "2026-01-01T00:00:16Z",
+      "version": 1
+    },
+    {
+      "config": {
+        "budget": {
+          "maxCostUsdMicros": 400000000,
+          "maxModelCalls": 256,
+          "maxOutputTokens": 524288,
+          "maxToolCalls": 1024,
+          "maxTotalTokens": 8000000,
+          "maxWallTimeMs": 0
+        },
+        "maxConcurrentChildren": 8
+      },
+      "createdAt": "2026-01-01T00:00:16Z",
+      "id": "builtin-hosted-delegation-v1",
+      "kind": "delegation",
+      "name": "hosted_delegation",
+      "status": "active",
+      "updatedAt": "2026-01-01T00:00:16Z",
+      "version": 1
+    },
+    {
+      "config": {
+        "allowCommandSubstitution": false,
+        "allowPipes": true,
+        "allowedExecutables": [
+          "git",
+          "rg",
+          "ls",
+          "cat",
+          "sed",
+          "find",
+          "head",
+          "tail",
+          "wc",
+          "pwd",
+          "mkdir",
+          "cp",
+          "mv",
+          "touch",
+          "npm",
+          "npx",
+          "node",
+          "go",
+          "gofmt",
+          "make"
+        ],
+        "allowedTools": [],
+        "allowedWriteRoots": [
+          "/workspace"
+        ],
+        "deniedSubcommands": {
+          "git": [
+            "push"
+          ],
+          "npm": [
+            "publish"
+          ]
+        },
+        "maxTimeoutSeconds": 300,
+        "mode": "ask",
+        "redactPatterns": [
+          "(?i)(api[_-]?key|token|secret|password)\\s*[:=]\\s*[^\\s]+"
+        ]
+      },
+      "createdAt": "2026-01-01T00:00:16Z",
+      "id": "builtin-tool-ask-v1",
+      "kind": "tool",
+      "name": "Ask",
+      "status": "active",
+      "updatedAt": "2026-01-01T00:00:16Z",
+      "version": 1
+    },
+    {
+      "config": {
+        "allowPipes": true,
+        "allowedWriteRoots": [
+          "/workspace"
+        ],
+        "deniedSubcommands": {
+          "git": [
+            "push",
+            "clean"
+          ]
+        },
+        "maxTimeoutSeconds": 300,
+        "mode": "auto"
+      },
+      "createdAt": "2026-01-01T00:00:16Z",
+      "id": "builtin-tool-auto-v1",
+      "kind": "tool",
+      "name": "Auto",
+      "status": "active",
+      "updatedAt": "2026-01-01T00:00:16Z",
+      "version": 1
+    },
+    {
+      "config": {
+        "allowedTools": [
+          "read",
+          "ls",
+          "grep",
+          "find",
+          "search_compacted_history",
+          "todo",
+          "git_readonly"
+        ],
+        "maxTimeoutSeconds": 300,
+        "mode": "discuss"
+      },
+      "createdAt": "2026-01-01T00:00:16Z",
+      "id": "builtin-tool-discuss-v3",
+      "kind": "tool",
+      "name": "Discuss",
+      "status": "active",
+      "updatedAt": "2026-01-01T00:00:16Z",
+      "version": 3
+    },
+    {
+      "config": {
+        "mode": "allow_existing_behavior"
+      },
+      "createdAt": "2026-01-01T00:00:16Z",
+      "id": "builtin-tool-allow-existing-v1",
+      "kind": "tool",
+      "name": "allow_existing_behavior",
+      "status": "active",
+      "updatedAt": "2026-01-01T00:00:16Z",
+      "version": 1
+    },
+    {
+      "config": {
+        "mode": "ask"
+      },
+      "createdAt": "2026-01-01T00:00:15Z",
+      "id": "custom-tool-contract-tool-policy-v001",
+      "kind": "tool",
+      "name": "contract tool policy",
+      "status": "active",
+      "updatedAt": "2026-01-01T00:00:15Z",
+      "version": 1
+    },
+    {
+      "config": {
+        "mode": "fixed_model",
+        "threshold": 0.7
+      },
+      "createdAt": "2026-01-01T00:00:16Z",
+      "id": "builtin-turn-fixed-model-v1",
+      "kind": "turn",
+      "name": "fixed_model",
+      "status": "active",
+      "updatedAt": "2026-01-01T00:00:16Z",
+      "version": 1
+    },
+    {
+      "config": {
+        "maxImageBytes": 10485760,
+        "maxPixels": 40000000,
+        "mode": "reject"
+      },
+      "createdAt": "2026-01-01T00:00:16Z",
+      "id": "builtin-vision-reject-v1",
+      "kind": "vision",
+      "name": "reject",
+      "status": "active",
+      "updatedAt": "2026-01-01T00:00:16Z",
+      "version": 1
+    }
+  ]
+};
+
 /** listProjectActiveRuns answering 200. */
 export const listProjectActiveRuns200: WorkerOperationResponse<"listProjectActiveRuns", 200> = {
   "data": {
@@ -837,6 +1097,18 @@ export const listProjectActiveRuns200: WorkerOperationResponse<"listProjectActiv
       "00000000-0000-0000-0000-000000000005"
     ]
   }
+};
+
+/** listProjectGraphBindings answering 200. */
+export const listProjectGraphBindings200: WorkerOperationResponse<"listProjectGraphBindings", 200> = {
+  "data": [
+    {
+      "enabled": true,
+      "graphId": "qc",
+      "revision": "v000001",
+      "sourceKind": "graph"
+    }
+  ]
 };
 
 /** listProjects answering 200. */
@@ -900,6 +1172,22 @@ export const listSessionBranches200: WorkerOperationResponse<"listSessionBranche
       "messageCount": 1,
       "sessionId": "00000000-0000-0000-0000-000000000005",
       "updatedAt": "2026-01-01T00:00:05Z"
+    }
+  ]
+};
+
+/** listSessionCheckApprovals answering 200. */
+export const listSessionCheckApprovals200: WorkerOperationResponse<"listSessionCheckApprovals", 200> = {
+  "data": [
+    {
+      "command": "go test ./...",
+      "flowVersionId": "qc-sample@v000001",
+      "requestedAt": "2026-01-01T00:00:13Z",
+      "runId": "00000000-0000-0000-0000-000000000021",
+      "sessionId": "00000000-0000-0000-0000-000000000016",
+      "status": "pending",
+      "taskHandle": "gate",
+      "taskIndex": 0
     }
   ]
 };
@@ -1118,6 +1406,65 @@ export const publishGraph201: WorkerOperationResponse<"publishGraph", 201> = {
     "schemaVersion": 1,
     "sourceKind": "graph",
     "version": 1
+  }
+};
+
+/** putProjectGraphBinding answering 200. */
+export const putProjectGraphBinding200: WorkerOperationResponse<"putProjectGraphBinding", 200> = {
+  "data": {
+    "enabled": true,
+    "graphId": "qc",
+    "revision": "v000001",
+    "sourceKind": "graph"
+  }
+};
+
+/** resumeSessionGraphRun answering 200. */
+export const resumeSessionGraphRun200: WorkerOperationResponse<"resumeSessionGraphRun", 200> = {
+  "data": {
+    "createdAt": "2026-01-01T00:00:11Z",
+    "flowVersionId": "qc-sample@v000001",
+    "inputs": {
+      "inputs": {},
+      "vars": {}
+    },
+    "manifestDigest": "0000000000000007",
+    "projectId": "00000000-0000-0000-0000-000000000002",
+    "runId": "00000000-0000-0000-0000-000000000021",
+    "sessionId": "00000000-0000-0000-0000-000000000016",
+    "state": "pending",
+    "totalTokensUsed": 0,
+    "updatedAt": "2026-01-01T00:00:18Z"
+  }
+};
+
+/** retryRun answering 202. */
+export const retryRun202: WorkerOperationResponse<"retryRun", 202> = {
+  "data": {
+    "existing": false,
+    "run": {
+      "attempt": 2,
+      "baseMessageId": "00000000-0000-0000-0000-000000000022",
+      "commitFormatVersion": 1,
+      "contextSnapshot": {},
+      "createdAt": "2026-01-01T00:00:17Z",
+      "effectiveConfig": {},
+      "executionDepth": 0,
+      "id": "00000000-0000-0000-0000-000000000023",
+      "publishMode": "public_final",
+      "requestedConfig": {},
+      "retryOfRunId": "00000000-0000-0000-0000-000000000024",
+      "rootRunId": "00000000-0000-0000-0000-000000000024",
+      "runKind": "agent",
+      "sessionId": "00000000-0000-0000-0000-000000000025",
+      "speakerSnapshot": {
+        "displayName": "Host",
+        "kind": "host"
+      },
+      "status": "queued",
+      "turnId": "00000000-0000-0000-0000-000000000026"
+    },
+    "sourceRunId": "00000000-0000-0000-0000-000000000024"
   }
 };
 
