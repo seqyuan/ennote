@@ -2464,7 +2464,7 @@ func TestCrashedAttemptIsSpentByTheRecoveryReset(t *testing.T) {
 	children.status["child-producer"] = domain.RunRunning
 	fake.run.State = domain.FlowStateRunning
 
-	require.NoError(t, orch.reconcileCrashedNodes(context.Background(), "flow-run-1"))
+	require.NoError(t, orch.reconcileCrashedNodes(context.Background(), "flow-run-1", def))
 	crashed := nodesByHandle(t, fake)["producer"]
 	assert.Equal(t, domain.FlowNodeInterrupted, crashed.TerminalState)
 	assert.Equal(t, 1, crashed.Attempts, "a crash consumed one attempt")

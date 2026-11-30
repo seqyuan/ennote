@@ -494,7 +494,7 @@ func TestReconcileSwallowsCheckpointConflict(t *testing.T) {
 	fake.mu.Unlock()
 
 	orch := acceptanceOrchestrator(t, fake, children, events, newFakeEvidence())
-	require.NoError(t, orch.reconcileCrashedNodes(context.Background(), "flow-run-1"),
+	require.NoError(t, orch.reconcileCrashedNodes(context.Background(), "flow-run-1", def),
 		"losing the checkpoint CAS to another orchestrator is a settled node, not an error")
 	assert.NotContains(t, events.types(), "flow_failed")
 }

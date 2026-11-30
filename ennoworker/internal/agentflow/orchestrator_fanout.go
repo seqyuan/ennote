@@ -18,7 +18,7 @@ import (
 // The instance count comes from the same frozen inputs the freeze gate checked,
 // so the count that was admitted is the count that runs.
 func (o *Orchestrator) runFanOutTask(ctx context.Context, runID string, flow *domain.RunAgentFlow,
-	node *domain.RunAgentFlowNode, task domain.FlowTask, goal string, inputs map[string]any) error {
+	node *domain.RunAgentFlowNode, def *domain.FlowDefinition, task domain.FlowTask, goal string, inputs map[string]any) error {
 	budget := taskBudgetCeiling(node)
 	// Claim the node before dispatching (CAS pending/interrupted -> running).
 	// The claim precedes the expansion check because failTask's CAS expects
@@ -118,13 +118,7 @@ func (o *Orchestrator) runFanOutTask(ctx context.Context, runID string, flow *do
 	// Accumulate every instance's usage into the flow ledger FIRST so a
 	// budget-exceeded record reflects the actual total consumption across all
 	// parallel children (not just the children accounted before the limit).
-	var budgetLimit int64
-	if v, err := o.Store.GetVersion(ctx, flow.FlowVersionID); err == nil {
-		var def domain.FlowDefinition
-		if json.Unmarshal(v.DefinitionJSON, &def) == nil {
-			budgetLimit = def.Budget.MaxTotalTokens
-		}
-	}
+	budgetLimit := def.Budget.MaxTotalTokens
 	total := int64(0)
 	for _, childID := range childIDs {
 		usage, _ := o.Children.ChildUsage(ctx, childID)
@@ -159,6 +153,12 @@ func (o *Orchestrator) runFanOutTask(ctx context.Context, runID string, flow *do
 		// output_ref: the aggregate would hide which instance broke the promise.
 		if violation := domain.ValidateReportAgainstContract(result, contract); violation != nil {
 			return o.foldReportContractViolation(ctx, runID, node, childID, payload, violation)
+		}
+		// The schema describes each instance, not the aggregate: every instance's
+		// own payload must satisfy the declared outputs. The violating instance's
+		// payload is the output_ref, so the checkpoint names which instance broke it.
+		if violation := outputSchemaViolation(task.Outputs, payload); violation != nil {
+			return o.foldOutputSchemaViolation(ctx, runID, node, childID, payload, violation)
 		}
 		aggregate = append(aggregate, payload)
 	}

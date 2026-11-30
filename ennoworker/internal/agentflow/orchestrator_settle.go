@@ -24,9 +24,9 @@ const taskTimeoutCode = "task_timeout"
 // retryableFailureCode reports whether a task failure may be re-dispatched.
 // Only the two outcomes that say "this attempt went wrong" are retryable: a
 // child Run that ended failed or interrupted, and a timeout. A verdict about the
-// product (acceptance_failed, report_contract_violation), a cancelled task and
-// therefore a cancelled flow are not: re-running them without changing the
-// input hides the real problem instead of fixing it.
+// product (acceptance_failed, report_contract_violation, output_schema_violation),
+// a cancelled task and therefore a cancelled flow are not: re-running them
+// without changing the input hides the real problem instead of fixing it.
 func retryableFailureCode(code string) bool {
 	switch code {
 	case "task_failed", "task_interrupted", taskTimeoutCode:
@@ -644,6 +644,13 @@ func (o *Orchestrator) cancelNodes(ctx context.Context, runID string, targets []
 // `completed` with the child's payload in output_ref and the code
 // cancel_child_completed_unfolded - the result survives and the code says it was
 // not folded, so "completed" never reads as "verified".
+//
+// Output-schema verification is deliberately EXEMPT here (unlike the report
+// contract and acceptance): the user already stopped the flow, so a payload that
+// breaks the declared outputs is recorded as the completed result it is, not
+// turned into a failure verdict the stop never asked for. The schema gate exists
+// to stop a bad product from flowing downstream; a cancelled flow has no
+// downstream. This is intentional and pinned by test.
 func (o *Orchestrator) foldCompletedCancelTarget(ctx context.Context, runID string, target cancelTarget) {
 	node := target.node
 	payloads := make([]json.RawMessage, 0, len(target.childIDs))
@@ -795,7 +802,7 @@ func (o *Orchestrator) awaitCancelCleanup(ctx context.Context, ids []string) map
 // The flow budget check is applied after folding so a recovered run that
 // already exceeded its ceiling terminalizes as budget_exceeded instead of
 // dispatching more tasks.
-func (o *Orchestrator) reconcileCrashedNodes(ctx context.Context, runID string) error {
+func (o *Orchestrator) reconcileCrashedNodes(ctx context.Context, runID string, def *domain.FlowDefinition) error {
 	nodes, err := o.Store.ListNodes(ctx, runID)
 	if err != nil {
 		return err
@@ -804,7 +811,7 @@ func (o *Orchestrator) reconcileCrashedNodes(ctx context.Context, runID string) 
 	if err != nil {
 		return err
 	}
-	budgetLimit := o.flowBudgetLimit(ctx, flow.FlowVersionID)
+	budgetLimit := def.Budget.MaxTotalTokens
 	for i := range nodes {
 		node := nodes[i]
 		if node.TerminalState != domain.FlowNodeRunning {
@@ -892,6 +899,24 @@ func (o *Orchestrator) reconcileCrashedNodes(ctx context.Context, runID string) 
 				if err := o.foldReportContractViolation(ctx, runID, node, childIDs[index], output, violation); err != nil {
 					// A concurrent orchestrator may have settled this node already;
 					// that is a settled node, not a flow failure.
+					if !errors.Is(err, ErrCheckpointConflict) {
+						return err
+					}
+				}
+				return nil
+			}
+		}
+		// The declared outputs are re-checked here too, per instance, from the same
+		// frozen definition: a crash between the child's success and the fold must
+		// not record a schema-breaking payload as a completed checkpoint. The
+		// violating instance's own payload is the output_ref (not the aggregate).
+		if outputs := def.Tasks[node.Handle].Outputs; len(outputs) > 0 {
+			for index, instancePayload := range aggregate {
+				violation := outputSchemaViolation(outputs, instancePayload)
+				if violation == nil {
+					continue
+				}
+				if err := o.foldOutputSchemaViolation(ctx, runID, node, childIDs[index], instancePayload, violation); err != nil {
 					if !errors.Is(err, ErrCheckpointConflict) {
 						return err
 					}

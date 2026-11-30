@@ -203,7 +203,7 @@ func (o *Orchestrator) run(ctx context.Context, runID string) {
 	// completed child's output is never lost and an interrupted child is
 	// re-dispatched exactly once. Idempotent: the loop re-runs it each
 	// iteration as a safety net for double-start races.
-	if err := o.reconcileCrashedNodes(ctx, runID); err != nil {
+	if err := o.reconcileCrashedNodes(ctx, runID, &def); err != nil {
 		o.fail(ctx, runID, "reconcile crashed nodes: "+err.Error())
 		return
 	}
@@ -296,7 +296,7 @@ func (o *Orchestrator) run(ctx context.Context, runID string) {
 				if !ok {
 					return
 				}
-				if err := o.runFanOutTask(ctx, runID, state, f, def.Tasks[f.Handle], goal, inputs); err != nil {
+				if err := o.runFanOutTask(ctx, runID, state, f, &def, def.Tasks[f.Handle], goal, inputs); err != nil {
 					return
 				}
 				continue
@@ -481,24 +481,16 @@ func (o *Orchestrator) foldHeroChild(ctx context.Context, runID string, flow *do
 	// Budget accounting: fold the child's actual usage into the flow ledger.
 	usage, _ := o.Children.ChildUsage(ctx, childID)
 	total, _ := o.Store.AddTokenUsage(ctx, runID, usage.Tokens)
-	var version *domain.AgentFlowVersion
-	if v, err := o.Store.GetVersion(ctx, flow.FlowVersionID); err == nil {
-		version = v
-	}
-	if version != nil {
-		var def domain.FlowDefinition
-		if json.Unmarshal(version.DefinitionJSON, &def) == nil &&
-			def.Budget.MaxTotalTokens > 0 && total > def.Budget.MaxTotalTokens {
-			outcome := o.cancelInflight(ctx, runID, remaining)
-			reason := fmt.Sprintf("flow budget exceeded: %d > %d", total, def.Budget.MaxTotalTokens) + outcome.reasonSuffix()
-			_ = o.updateFlowStateKeepingUsage(ctx, runID, domain.FlowStateBudgetExceeded, total, reason)
-			_ = o.Events.PublishFlow(ctx, runID, "flow_budget_exceeded", map[string]any{
-				"flowRunId": runID, "used": total, "limit": def.Budget.MaxTotalTokens,
-			})
-			_ = o.Store.TerminateAnchor(ctx, runID, domain.RunFailed, "budget_exceeded",
-				"flow budget exceeded"+outcome.reasonSuffix())
-			return nil
-		}
+	if def.Budget.MaxTotalTokens > 0 && total > def.Budget.MaxTotalTokens {
+		outcome := o.cancelInflight(ctx, runID, remaining)
+		reason := fmt.Sprintf("flow budget exceeded: %d > %d", total, def.Budget.MaxTotalTokens) + outcome.reasonSuffix()
+		_ = o.updateFlowStateKeepingUsage(ctx, runID, domain.FlowStateBudgetExceeded, total, reason)
+		_ = o.Events.PublishFlow(ctx, runID, "flow_budget_exceeded", map[string]any{
+			"flowRunId": runID, "used": total, "limit": def.Budget.MaxTotalTokens,
+		})
+		_ = o.Store.TerminateAnchor(ctx, runID, domain.RunFailed, "budget_exceeded",
+			"flow budget exceeded"+outcome.reasonSuffix())
+		return nil
 	}
 	if status != domain.RunSucceeded {
 		code := "task_failed"
@@ -531,6 +523,12 @@ func (o *Orchestrator) foldHeroChild(ctx context.Context, runID string, flow *do
 		if violation := domain.ValidateReportAgainstContract(result, contract); violation != nil {
 			return o.foldReportContractViolation(ctx, runID, node, childID, payload, violation)
 		}
+	}
+	// The task's declared outputs are verified before acceptance: a payload that
+	// does not keep the promised data contract is not evidence for an acceptance
+	// clause, so the schema check comes first (a task may declare both).
+	if violation := outputSchemaViolation(def.Tasks[node.Handle].Outputs, payload); violation != nil {
+		return o.foldOutputSchemaViolation(ctx, runID, node, childID, payload, violation)
 	}
 	// A declared acceptance clause is verified here, before the checkpoint
 	// write: the child's own prose is never evidence. File leaves read the
@@ -1102,19 +1100,6 @@ func loopPathNodes(from, to string, def *domain.FlowDefinition) []string {
 	}
 	sort.Strings(path)
 	return path
-}
-
-// flowBudgetLimit decodes the frozen flow definition's budget ceiling.
-func (o *Orchestrator) flowBudgetLimit(ctx context.Context, flowVersionID string) int64 {
-	version, err := o.Store.GetVersion(ctx, flowVersionID)
-	if err != nil {
-		return 0
-	}
-	var def domain.FlowDefinition
-	if err := json.Unmarshal(version.DefinitionJSON, &def); err != nil {
-		return 0
-	}
-	return def.Budget.MaxTotalTokens
 }
 
 // entryTaskHandle returns the unique entry task (the only task with no

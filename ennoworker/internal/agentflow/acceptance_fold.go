@@ -177,9 +177,10 @@ func (o *Orchestrator) foldReportContractViolation(ctx context.Context, runID st
 }
 
 // settlementFailureNode returns the first checkpoint whose recorded verdict must
-// fail the flow once the in-flight siblings drain. Acceptance verification and
-// report contract enforcement both record their verdict as a failed checkpoint
-// with a code, so they share one settlement path in the dispatch loop.
+// fail the flow once the in-flight siblings drain. Acceptance verification,
+// report contract enforcement and output-schema verification all record their
+// verdict as a failed checkpoint with a code, so they share one settlement path
+// in the dispatch loop.
 //
 // A failed-but-optional node is skipped: `optional` means "this task's failure
 // does not fail the flow", and a verdict against the product is exactly a
@@ -191,7 +192,8 @@ func settlementFailureNode(nodes []*domain.RunAgentFlowNode) *domain.RunAgentFlo
 		if node.TerminalState != domain.FlowNodeFailed || node.Optional {
 			continue
 		}
-		if node.ErrorCode == acceptanceFailedCode || node.ErrorCode == reportContractViolationCode {
+		switch node.ErrorCode {
+		case acceptanceFailedCode, reportContractViolationCode, outputSchemaViolationCode:
 			return node
 		}
 	}
