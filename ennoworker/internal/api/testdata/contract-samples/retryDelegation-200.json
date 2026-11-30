@@ -1,0 +1,69 @@
+{
+  "data": {
+    "approval": {
+      "generation": 1,
+      "groupId": "00000000-0000-0000-0000-000000000033",
+      "id": "00000000-0000-0000-0000-000000000044",
+      "items": [
+        {
+          "budget": {
+            "maxCostUsdMicros": 100000,
+            "maxModelCalls": 4,
+            "maxOutputTokens": 4000,
+            "maxToolCalls": 8,
+            "maxTotalTokens": 20000,
+            "maxWallTimeMs": 120000
+          },
+          "itemId": "00000000-0000-0000-0000-000000000032",
+          "name": "fail",
+          "retryOfAttemptId": "00000000-0000-0000-0000-000000000038"
+        }
+      ],
+      "kind": "retry_budget",
+      "parentRunId": "00000000-0000-0000-0000-000000000035",
+      "requestedAt": "2026-01-01T00:00:27Z",
+      "sessionId": "00000000-0000-0000-0000-000000000041",
+      "status": "pending"
+    },
+    "childRunIds": [],
+    "generation": {
+      "authorizationSnapshot": [
+        {
+          "heroVersionId": "builtin-workspace-explorer-v3",
+          "itemId": "00000000-0000-0000-0000-000000000032"
+        },
+        {
+          "heroVersionId": "builtin-workspace-explorer-v3",
+          "itemId": "00000000-0000-0000-0000-000000000031"
+        }
+      ],
+      "budgetSnapshot": {
+        "maxCostUsdMicros": 100000,
+        "maxModelCalls": 4,
+        "maxOutputTokens": 4000,
+        "maxToolCalls": 8,
+        "maxTotalTokens": 20000,
+        "maxWallTimeMs": 0
+      },
+      "clientRequestId": "contract-sample-delegation-retry",
+      "createdAt": "2026-01-01T00:00:28Z",
+      "generation": 1,
+      "groupId": "00000000-0000-0000-0000-000000000033",
+      "id": "00000000-0000-0000-0000-000000000045",
+      "kind": "retry",
+      "retrySelection": [
+        "00000000-0000-0000-0000-000000000032"
+      ],
+      "reusedAttempts": [
+        {
+          "attemptId": "00000000-0000-0000-0000-000000000036",
+          "childRunId": "00000000-0000-0000-0000-000000000037",
+          "generation": 0,
+          "itemId": "00000000-0000-0000-0000-000000000031",
+          "resultDigest": "sha256:c1866d3008508cc0d5030c543b170c5697b07c84e7f904b3fd64ef4a12f3ffa7"
+        }
+      ],
+      "status": "awaiting_authorization"
+    }
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "data": {
+    "answers": [
+      {
+        "questionId": "scope",
+        "values": [
+          "Tumor only"
+        ]
+      }
+    ],
+    "attribution": {
+      "displayName": "Host",
+      "speakerKind": "host"
+    },
+    "batchDigest": "0000000000000000000000000000000000000000000000000000000000000010",
+    "id": "00000000-0000-0000-0000-000000000027",
+    "items": [],
+    "iteration": 1,
+    "kind": "question",
+    "questions": [
+      {
+        "allowOther": true,
+        "id": "scope",
+        "options": [
+          {
+            "id": "All",
+            "label": "All"
+          },
+          {
+            "id": "Tumor only",
+            "label": "Tumor only"
+          }
+        ],
+        "prompt": "Which samples?"
+      }
+    ],
+    "requestedAt": "2026-01-01T00:00:19Z",
+    "resolvedAt": "2026-01-01T00:00:20Z",
+    "runId": "00000000-0000-0000-0000-000000000028",
+    "sessionId": "00000000-0000-0000-0000-000000000029",
+    "status": "approved"
+  }
+}

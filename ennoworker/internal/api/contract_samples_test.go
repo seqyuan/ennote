@@ -1219,12 +1219,14 @@ func TestContractSamples(t *testing.T) {
 	_, err = retryRuns.Claim(context.Background(), retrySubmission.Run.ID)
 	require.NoError(t, err)
 	require.NoError(t, retryRuns.Fail(context.Background(), retrySubmission.Run.ID, "provider_error", "contract failure"))
-	samples.record(contractSampleRequest{
+	retryResponse := samples.record(contractSampleRequest{
 		method: http.MethodPost, route: "/v1/runs/{runID}/retry", auth: true,
 		values: map[string]string{"runID": retrySubmission.Run.ID},
 		body:   map[string]any{"clientRequestId": "contract-sample-retry"},
 		status: http.StatusAccepted,
 	})
+	var retried domain.RunRetrySubmission
+	decodeData(t, retryResponse, &retried)
 
 	// The Graph Run lifecycle verbs on the check run: cancel requests the flag,
 	// resume reopens a terminal run. The cancel answer is the run as loaded before
@@ -1278,6 +1280,157 @@ func TestContractSamples(t *testing.T) {
 	samples.record(contractSampleRequest{
 		method: http.MethodGet, route: "/v1/projects/{projectID}/graph-bindings", auth: true,
 		values: projectRoute, status: http.StatusOK,
+	})
+
+	// Review R1 batch 3: the structured-question answer, queued steering inputs,
+	// and the delegation cluster (inspect/handles/retry/authorize/cancel).
+	// Recorded after every earlier sample for the same encounter-order reason.
+
+	// A pending question approval: the Run suspends on a structured question and
+	// the answer stores the selection and requeues the Run. question_api_test.go
+	// pins the behaviour; this sample pins the response shape.
+	questionSession := request(t, handler, http.MethodPost,
+		"/v1/projects/"+project.Project.ID+"/sessions",
+		map[string]any{"title": "contract question"}, true)
+	require.Equal(t, http.StatusCreated, questionSession.Code, questionSession.Body.String())
+	var questionSessionBody domain.Session
+	decodeData(t, questionSession, &questionSessionBody)
+	questionDB, err := server.SessionStores.OpenSession(context.Background(), questionSessionBody.ID)
+	require.NoError(t, err)
+	questionScope := server.withSessionDB(questionDB, questionSessionBody.ID)
+	questionTurn, err := questionScope.Runs.SubmitTurn(context.Background(), domain.SubmitTurnInput{
+		SessionID: questionSessionBody.ID, ClientRequestID: "contract-question-turn", Text: "ask",
+	})
+	require.NoError(t, err)
+	_, err = questionScope.Runs.Claim(context.Background(), questionTurn.Run.ID)
+	require.NoError(t, err)
+	questions, err := domain.NormalizeQuestions([]domain.QuestionSpec{{
+		ID: "scope", Prompt: "Which samples?", AllowOther: true,
+		Options: []domain.QuestionOption{{Label: "All"}, {Label: "Tumor only"}},
+	}})
+	require.NoError(t, err)
+	questionDigest, err := domain.QuestionDigest(questionTurn.Run.ID, "question-call", questions)
+	require.NoError(t, err)
+	questionApproval, err := questionScope.Approvals.SuspendQuestion(context.Background(), questionTurn.Run.ID, 1, 1,
+		questionDigest, json.RawMessage(`{"version":5}`), questions)
+	require.NoError(t, err)
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/approval-requests/{approvalID}/answer", auth: true,
+		values: map[string]string{"approvalID": questionApproval.ID},
+		body: map[string]any{
+			"clientRequestId": "contract-sample-answer",
+			"answers":         []map[string]any{{"questionId": "scope", "values": []string{"Tumor only"}}},
+		},
+		status: http.StatusOK,
+	})
+
+	// Queued steering inputs against the retry batch's queued Run: enqueue pins
+	// the pending element, cancel pins the cancelled one. Only the input is
+	// cancelled; the Run stays queued.
+	queuedInput := samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/runs/{runID}/inputs", auth: true,
+		values: map[string]string{"runID": retried.Run.ID},
+		body:   map[string]any{"kind": "steer", "text": "narrow the scope", "clientRequestId": "contract-sample-input"},
+		status: http.StatusAccepted,
+	})
+	var inputItem domain.QueuedInput
+	decodeData(t, queuedInput, &inputItem)
+	samples.record(contractSampleRequest{
+		method: http.MethodDelete, route: "/v1/runs/{runID}/inputs/{inputID}", auth: true,
+		values: map[string]string{"runID": retried.Run.ID, "inputID": inputItem.ID},
+		status: http.StatusOK,
+	})
+
+	// The delegation cluster on one settled mixed group (one success, one
+	// failure) — the fixture delegations_inspect_test.go pins behaviour for.
+	// The parent Run stays running; the generation settles when both children
+	// finalize, which is also what writes the completion the handle read returns.
+	delegationSession := request(t, handler, http.MethodPost,
+		"/v1/projects/"+project.Project.ID+"/sessions",
+		map[string]any{"title": "contract delegation group"}, true)
+	require.Equal(t, http.StatusCreated, delegationSession.Code, delegationSession.Body.String())
+	var delegationSessionBody domain.Session
+	decodeData(t, delegationSession, &delegationSessionBody)
+	delegationDB, err := server.SessionStores.OpenSession(context.Background(), delegationSessionBody.ID)
+	require.NoError(t, err)
+	delegationScope := server.withSessionDB(delegationDB, delegationSessionBody.ID)
+	delegationTurn, err := delegationScope.Runs.SubmitTurn(context.Background(), domain.SubmitTurnInput{
+		SessionID: delegationSessionBody.ID, ClientRequestID: "contract-delegation-parent", Text: "run",
+	})
+	require.NoError(t, err)
+	_, err = delegationScope.Runs.Claim(context.Background(), delegationTurn.Run.ID)
+	require.NoError(t, err)
+	delegations := &store.DelegationRepo{DB: delegationDB, Policies: server.Delegations.Policies}
+	failItem := apiExplorerItem(t, delegationDB)
+	failItem.Name = "fail"
+	group, items, children, err := delegations.CreateGroupWithChildren(context.Background(), store.CreateDelegationGroupInput{
+		ParentRunID: delegationTurn.Run.ID, ParentToolCallID: "call-1", Strategy: domain.DelegationStrategyParallel,
+		Items: []store.CreateDelegationItemInput{apiExplorerItem(t, delegationDB), failItem},
+	}, delegationSessionBody.ID)
+	require.NoError(t, err)
+	require.Len(t, children, 2)
+	_, err = delegationDB.Exec(`INSERT INTO tool_calls
+		(id,run_id,seq,tool_call_id,tool_name,arguments_json,status,started_at)
+		VALUES('tc-contract-delegation',?,1,'call-1','delegate_tasks','{}','completed',CURRENT_TIMESTAMP)`,
+		delegationTurn.Run.ID)
+	require.NoError(t, err)
+	for index, child := range children {
+		_, err = delegationScope.Runs.Claim(context.Background(), child.ID)
+		require.NoError(t, err)
+		if index == 0 {
+			require.NoError(t, delegationScope.Runs.FinalizeChildSuccess(context.Background(), child.ID, domain.RunOutput{
+				Messages: []domain.ChatMessage{{Role: domain.RoleAssistant,
+					Content: []domain.ContentBlock{{Kind: domain.ContentText, Text: "ok"}}}},
+				Terminal: &domain.SubmitResult{Status: domain.SubmitCompleted, Summary: "found README"},
+			}))
+		} else {
+			_, _, failErr := delegationScope.Runs.FinalizeChildFailure(context.Background(), child.ID, "provider_unavailable", "boom")
+			require.NoError(t, failErr)
+		}
+	}
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/delegations/{groupID}", auth: true,
+		values: map[string]string{"groupID": group.ID}, status: http.StatusOK,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/sessions/{sessionID}/delegation-handles", auth: true,
+		values: map[string]string{"sessionID": delegationSessionBody.ID}, status: http.StatusOK,
+	})
+	var handleID string
+	require.NoError(t, delegationDB.QueryRow(`SELECT id FROM delegation_handles WHERE group_id=?`, group.ID).Scan(&handleID))
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/delegation-handles/{handleID}", auth: true,
+		values: map[string]string{"handleID": handleID}, status: http.StatusOK,
+	})
+	// A budget increase returns a pending authorization instead of child Runs;
+	// the approved decision materializes them, and cancel settles the generation.
+	delegationRetry := samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/delegations/{groupID}/retry", auth: true,
+		values: map[string]string{"groupID": group.ID},
+		body: map[string]any{
+			"expectedGeneration": 0, "itemIds": []string{items[1].ID},
+			"clientRequestId": "contract-sample-delegation-retry",
+			"budgetOverrides": map[string]any{items[1].ID: map[string]any{
+				"maxModelCalls": 4, "maxToolCalls": 8, "maxTotalTokens": 20000,
+				"maxOutputTokens": 4000, "maxCostUsdMicros": 100000, "maxWallTimeMs": 120000,
+			}},
+		},
+		status: http.StatusOK,
+	})
+	var retryPayload struct {
+		Approval *domain.DelegationApprovalRequest `json:"approval"`
+	}
+	decodeData(t, delegationRetry, &retryPayload)
+	require.NotNil(t, retryPayload.Approval)
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/delegation-approvals/{approvalID}/decision", auth: true,
+		values: map[string]string{"approvalID": retryPayload.Approval.ID},
+		body:   map[string]any{"decision": "approved", "clientRequestId": "contract-sample-delegation-decision"},
+		status: http.StatusOK,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/delegations/{groupID}/cancel", auth: true,
+		values: map[string]string{"groupID": group.ID}, status: http.StatusOK,
 	})
 
 	if os.Getenv(contractSampleUpdateEnv) != "1" {

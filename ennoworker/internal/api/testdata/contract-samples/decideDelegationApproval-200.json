@@ -1,0 +1,33 @@
+{
+  "data": {
+    "approval": {
+      "generation": 1,
+      "groupId": "00000000-0000-0000-0000-000000000033",
+      "id": "00000000-0000-0000-0000-000000000044",
+      "items": [
+        {
+          "budget": {
+            "maxCostUsdMicros": 100000,
+            "maxModelCalls": 4,
+            "maxOutputTokens": 4000,
+            "maxToolCalls": 8,
+            "maxTotalTokens": 20000,
+            "maxWallTimeMs": 120000
+          },
+          "itemId": "00000000-0000-0000-0000-000000000032",
+          "name": "fail",
+          "retryOfAttemptId": "00000000-0000-0000-0000-000000000038"
+        }
+      ],
+      "kind": "retry_budget",
+      "parentRunId": "00000000-0000-0000-0000-000000000035",
+      "requestedAt": "2026-01-01T00:00:29Z",
+      "resolvedAt": "2026-01-01T00:00:30Z",
+      "sessionId": "00000000-0000-0000-0000-000000000041",
+      "status": "approved"
+    },
+    "childRunIds": [
+      "00000000-0000-0000-0000-000000000046"
+    ]
+  }
+}

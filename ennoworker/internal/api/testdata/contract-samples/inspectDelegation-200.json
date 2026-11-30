@@ -1,0 +1,104 @@
+{
+  "data": {
+    "currentGeneration": 0,
+    "generations": [
+      {
+        "authorizationSnapshot": [
+          {
+            "heroVersionId": "builtin-workspace-explorer-v3",
+            "itemId": "00000000-0000-0000-0000-000000000031"
+          },
+          {
+            "heroVersionId": "builtin-workspace-explorer-v3",
+            "itemId": "00000000-0000-0000-0000-000000000032"
+          }
+        ],
+        "budgetSnapshot": {
+          "maxCostUsdMicros": 100000,
+          "maxModelCalls": 4,
+          "maxOutputTokens": 4000,
+          "maxToolCalls": 8,
+          "maxTotalTokens": 20000,
+          "maxWallTimeMs": 0
+        },
+        "clientRequestId": "call-1",
+        "completedAt": "2026-01-01T00:00:22Z",
+        "createdAt": "2026-01-01T00:00:23Z",
+        "generation": 0,
+        "groupId": "00000000-0000-0000-0000-000000000033",
+        "id": "00000000-0000-0000-0000-000000000034",
+        "kind": "initial",
+        "retrySelection": [],
+        "reusedAttempts": [],
+        "status": "settled"
+      }
+    ],
+    "group": {
+      "createdAt": "2026-01-01T00:00:24Z",
+      "id": "00000000-0000-0000-0000-000000000033",
+      "parentRunId": "00000000-0000-0000-0000-000000000035",
+      "parentToolCallId": "call-1",
+      "status": "settled",
+      "strategy": "parallel"
+    },
+    "items": [
+      {
+        "attempts": [
+          {
+            "attemptId": "00000000-0000-0000-0000-000000000036",
+            "childRunId": "00000000-0000-0000-0000-000000000037",
+            "generation": 0,
+            "result": {
+              "status": "completed",
+              "summary": "found README"
+            },
+            "resultDigest": "sha256:c1866d3008508cc0d5030c543b170c5697b07c84e7f904b3fd64ef4a12f3ffa7",
+            "status": "succeeded",
+            "usage": {
+              "costMicros": 0,
+              "modelCalls": 0,
+              "outputTokens": 0,
+              "tokens": 0,
+              "toolCalls": 0
+            }
+          }
+        ],
+        "itemId": "00000000-0000-0000-0000-000000000031",
+        "name": "explore",
+        "status": "succeeded"
+      },
+      {
+        "attempts": [
+          {
+            "attemptId": "00000000-0000-0000-0000-000000000038",
+            "childRunId": "00000000-0000-0000-0000-000000000039",
+            "errorCode": "provider_unavailable",
+            "generation": 0,
+            "result": {
+              "payload": {
+                "errorCode": "provider_unavailable"
+              },
+              "status": "blocked",
+              "summary": "Delegated child failed: boom"
+            },
+            "resultDigest": "sha256:df4c0298ae42905741ece585dc098b42cfd6fffa80419993ff7d1e9b851c2d3b",
+            "status": "failed",
+            "usage": {
+              "costMicros": 0,
+              "modelCalls": 0,
+              "outputTokens": 0,
+              "tokens": 0,
+              "toolCalls": 0
+            }
+          }
+        ],
+        "itemId": "00000000-0000-0000-0000-000000000032",
+        "name": "fail",
+        "status": "failed"
+      }
+    ],
+    "validActions": [
+      "retry"
+    ]
+  }
+}

@@ -11,6 +11,58 @@
 
 import type { WorkerOperationResponse } from "@/lib/contract-samples";
 
+/** answerApprovalQuestion answering 200. */
+export const answerApprovalQuestion200: WorkerOperationResponse<"answerApprovalQuestion", 200> = {
+  "data": {
+    "answers": [
+      {
+        "questionId": "scope",
+        "values": [
+          "Tumor only"
+        ]
+      }
+    ],
+    "attribution": {
+      "displayName": "Host",
+      "speakerKind": "host"
+    },
+    "batchDigest": "0000000000000000000000000000000000000000000000000000000000000010",
+    "id": "00000000-0000-0000-0000-000000000027",
+    "items": [],
+    "iteration": 1,
+    "kind": "question",
+    "questions": [
+      {
+        "allowOther": true,
+        "id": "scope",
+        "options": [
+          {
+            "id": "All",
+            "label": "All"
+          },
+          {
+            "id": "Tumor only",
+            "label": "Tumor only"
+          }
+        ],
+        "prompt": "Which samples?"
+      }
+    ],
+    "requestedAt": "2026-01-01T00:00:19Z",
+    "resolvedAt": "2026-01-01T00:00:20Z",
+    "runId": "00000000-0000-0000-0000-000000000028",
+    "sessionId": "00000000-0000-0000-0000-000000000029",
+    "status": "approved"
+  }
+};
+
+/** cancelDelegation answering 200. */
+export const cancelDelegation200: WorkerOperationResponse<"cancelDelegation", 200> = {
+  "data": {
+    "status": "cancelled"
+  }
+};
+
 /** cancelRun answering 200. */
 export const cancelRun200: WorkerOperationResponse<"cancelRun", 200> = {
   "data": {
@@ -33,6 +85,21 @@ export const cancelRun200: WorkerOperationResponse<"cancelRun", 200> = {
     },
     "status": "queued",
     "turnId": "00000000-0000-0000-0000-000000000008"
+  }
+};
+
+/** cancelRunInput answering 200. */
+export const cancelRunInput200: WorkerOperationResponse<"cancelRunInput", 200> = {
+  "data": {
+    "clientRequestId": "contract-sample-input",
+    "createdAt": "2026-01-01T00:00:21Z",
+    "id": "00000000-0000-0000-0000-000000000030",
+    "kind": "steer",
+    "runId": "00000000-0000-0000-0000-000000000023",
+    "seq": 1,
+    "sessionId": "00000000-0000-0000-0000-000000000025",
+    "status": "cancelled",
+    "text": "narrow the scope"
   }
 };
 
@@ -198,6 +265,41 @@ export const createSession201: WorkerOperationResponse<"createSession", 201> = {
   }
 };
 
+/** decideDelegationApproval answering 200. */
+export const decideDelegationApproval200: WorkerOperationResponse<"decideDelegationApproval", 200> = {
+  "data": {
+    "approval": {
+      "generation": 1,
+      "groupId": "00000000-0000-0000-0000-000000000033",
+      "id": "00000000-0000-0000-0000-000000000044",
+      "items": [
+        {
+          "budget": {
+            "maxCostUsdMicros": 100000,
+            "maxModelCalls": 4,
+            "maxOutputTokens": 4000,
+            "maxToolCalls": 8,
+            "maxTotalTokens": 20000,
+            "maxWallTimeMs": 120000
+          },
+          "itemId": "00000000-0000-0000-0000-000000000032",
+          "name": "fail",
+          "retryOfAttemptId": "00000000-0000-0000-0000-000000000038"
+        }
+      ],
+      "kind": "retry_budget",
+      "parentRunId": "00000000-0000-0000-0000-000000000035",
+      "requestedAt": "2026-01-01T00:00:29Z",
+      "resolvedAt": "2026-01-01T00:00:30Z",
+      "sessionId": "00000000-0000-0000-0000-000000000041",
+      "status": "approved"
+    },
+    "childRunIds": [
+      "00000000-0000-0000-0000-000000000046"
+    ]
+  }
+};
+
 /** decideSessionCheckApproval answering 200. */
 export const decideSessionCheckApproval200: WorkerOperationResponse<"decideSessionCheckApproval", 200> = {
   "data": {
@@ -267,6 +369,36 @@ export const getArtifact200: WorkerOperationResponse<"getArtifact", 200> = {
     "sha256": "0000000000000000000000000000000000000000000000000000000000000005",
     "sizeBytes": 75,
     "sourceKind": "workspace_publish"
+  }
+};
+
+/** getDelegationHandle answering 200. */
+export const getDelegationHandle200: WorkerOperationResponse<"getDelegationHandle", 200> = {
+  "data": {
+    "completion": {
+      "createdAt": "2026-01-01T00:00:26Z",
+      "deliveryStatus": "consumed_by_parent",
+      "generation": 0,
+      "handleId": "00000000-0000-0000-0000-000000000040",
+      "id": "00000000-0000-0000-0000-000000000043",
+      "kind": "failed",
+      "result": "{\"children\":[{\"name\":\"explore\",\"status\":\"succeeded\",\"result\":{\"status\":\"completed\",\"summary\":\"found README\"}},{\"name\":\"fail\",\"status\":\"failed\",\"result\":{\"status\":\"blocked\",\"summary\":\"Delegated child failed: boom\",\"payload\":{\"errorCode\":\"provider_unavailable\"}}}],\"status\":\"settled\"}",
+      "resultDigest": "sha256:fe048a551f08de3aa09bc3cf22e6ff5241e7cfdf780b90f77bcce8b93a9a7a29",
+      "sequence": 1,
+      "sessionId": "00000000-0000-0000-0000-000000000041"
+    },
+    "handle": {
+      "autoResume": false,
+      "createdAt": "2026-01-01T00:00:25Z",
+      "executionMode": "blocking",
+      "groupId": "00000000-0000-0000-0000-000000000033",
+      "id": "00000000-0000-0000-0000-000000000040",
+      "sessionId": "00000000-0000-0000-0000-000000000041",
+      "sourceBranchId": "00000000-0000-0000-0000-000000000042",
+      "sourceParentRunId": "00000000-0000-0000-0000-000000000035",
+      "status": "active",
+      "updatedAt": "2026-01-01T00:00:25Z"
+    }
   }
 };
 
@@ -772,6 +904,112 @@ export const getSessionStats200: WorkerOperationResponse<"getSessionStats", 200>
   }
 };
 
+/** inspectDelegation answering 200. */
+export const inspectDelegation200: WorkerOperationResponse<"inspectDelegation", 200> = {
+  "data": {
+    "currentGeneration": 0,
+    "generations": [
+      {
+        "authorizationSnapshot": [
+          {
+            "heroVersionId": "builtin-workspace-explorer-v3",
+            "itemId": "00000000-0000-0000-0000-000000000031"
+          },
+          {
+            "heroVersionId": "builtin-workspace-explorer-v3",
+            "itemId": "00000000-0000-0000-0000-000000000032"
+          }
+        ],
+        "budgetSnapshot": {
+          "maxCostUsdMicros": 100000,
+          "maxModelCalls": 4,
+          "maxOutputTokens": 4000,
+          "maxToolCalls": 8,
+          "maxTotalTokens": 20000,
+          "maxWallTimeMs": 0
+        },
+        "clientRequestId": "call-1",
+        "completedAt": "2026-01-01T00:00:22Z",
+        "createdAt": "2026-01-01T00:00:23Z",
+        "generation": 0,
+        "groupId": "00000000-0000-0000-0000-000000000033",
+        "id": "00000000-0000-0000-0000-000000000034",
+        "kind": "initial",
+        "retrySelection": [],
+        "reusedAttempts": [],
+        "status": "settled"
+      }
+    ],
+    "group": {
+      "createdAt": "2026-01-01T00:00:24Z",
+      "id": "00000000-0000-0000-0000-000000000033",
+      "parentRunId": "00000000-0000-0000-0000-000000000035",
+      "parentToolCallId": "call-1",
+      "status": "settled",
+      "strategy": "parallel"
+    },
+    "items": [
+      {
+        "attempts": [
+          {
+            "attemptId": "00000000-0000-0000-0000-000000000036",
+            "childRunId": "00000000-0000-0000-0000-000000000037",
+            "generation": 0,
+            "result": {
+              "status": "completed",
+              "summary": "found README"
+            },
+            "resultDigest": "sha256:c1866d3008508cc0d5030c543b170c5697b07c84e7f904b3fd64ef4a12f3ffa7",
+            "status": "succeeded",
+            "usage": {
+              "costMicros": 0,
+              "modelCalls": 0,
+              "outputTokens": 0,
+              "tokens": 0,
+              "toolCalls": 0
+            }
+          }
+        ],
+        "itemId": "00000000-0000-0000-0000-000000000031",
+        "name": "explore",
+        "status": "succeeded"
+      },
+      {
+        "attempts": [
+          {
+            "attemptId": "00000000-0000-0000-0000-000000000038",
+            "childRunId": "00000000-0000-0000-0000-000000000039",
+            "errorCode": "provider_unavailable",
+            "generation": 0,
+            "result": {
+              "payload": {
+                "errorCode": "provider_unavailable"
+              },
+              "status": "blocked",
+              "summary": "Delegated child failed: boom"
+            },
+            "resultDigest": "sha256:df4c0298ae42905741ece585dc098b42cfd6fffa80419993ff7d1e9b851c2d3b",
+            "status": "failed",
+            "usage": {
+              "costMicros": 0,
+              "modelCalls": 0,
+              "outputTokens": 0,
+              "tokens": 0,
+              "toolCalls": 0
+            }
+          }
+        ],
+        "itemId": "00000000-0000-0000-0000-000000000032",
+        "name": "fail",
+        "status": "failed"
+      }
+    ],
+    "validActions": [
+      "retry"
+    ]
+  }
+};
+
 /** listAttention answering 200. */
 export const listAttention200: WorkerOperationResponse<"listAttention", 200> = {
   "data": {
@@ -1192,6 +1430,26 @@ export const listSessionCheckApprovals200: WorkerOperationResponse<"listSessionC
   ]
 };
 
+/** listSessionDelegationHandles answering 200. */
+export const listSessionDelegationHandles200: WorkerOperationResponse<"listSessionDelegationHandles", 200> = {
+  "data": {
+    "items": [
+      {
+        "autoResume": false,
+        "createdAt": "2026-01-01T00:00:25Z",
+        "executionMode": "blocking",
+        "groupId": "00000000-0000-0000-0000-000000000033",
+        "id": "00000000-0000-0000-0000-000000000040",
+        "sessionId": "00000000-0000-0000-0000-000000000041",
+        "sourceBranchId": "00000000-0000-0000-0000-000000000042",
+        "sourceParentRunId": "00000000-0000-0000-0000-000000000035",
+        "status": "active",
+        "updatedAt": "2026-01-01T00:00:25Z"
+      }
+    ]
+  }
+};
+
 /** listSessionGraphRuns answering 200. */
 export const listSessionGraphRuns200: WorkerOperationResponse<"listSessionGraphRuns", 200> = {
   "data": [
@@ -1419,6 +1677,21 @@ export const putProjectGraphBinding200: WorkerOperationResponse<"putProjectGraph
   }
 };
 
+/** queueRunInput answering 202. */
+export const queueRunInput202: WorkerOperationResponse<"queueRunInput", 202> = {
+  "data": {
+    "clientRequestId": "contract-sample-input",
+    "createdAt": "2026-01-01T00:00:21Z",
+    "id": "00000000-0000-0000-0000-000000000030",
+    "kind": "steer",
+    "runId": "00000000-0000-0000-0000-000000000023",
+    "seq": 1,
+    "sessionId": "00000000-0000-0000-0000-000000000025",
+    "status": "queued",
+    "text": "narrow the scope"
+  }
+};
+
 /** resumeSessionGraphRun answering 200. */
 export const resumeSessionGraphRun200: WorkerOperationResponse<"resumeSessionGraphRun", 200> = {
   "data": {
@@ -1435,6 +1708,77 @@ export const resumeSessionGraphRun200: WorkerOperationResponse<"resumeSessionGra
     "state": "pending",
     "totalTokensUsed": 0,
     "updatedAt": "2026-01-01T00:00:18Z"
+  }
+};
+
+/** retryDelegation answering 200. */
+export const retryDelegation200: WorkerOperationResponse<"retryDelegation", 200> = {
+  "data": {
+    "approval": {
+      "generation": 1,
+      "groupId": "00000000-0000-0000-0000-000000000033",
+      "id": "00000000-0000-0000-0000-000000000044",
+      "items": [
+        {
+          "budget": {
+            "maxCostUsdMicros": 100000,
+            "maxModelCalls": 4,
+            "maxOutputTokens": 4000,
+            "maxToolCalls": 8,
+            "maxTotalTokens": 20000,
+            "maxWallTimeMs": 120000
+          },
+          "itemId": "00000000-0000-0000-0000-000000000032",
+          "name": "fail",
+          "retryOfAttemptId": "00000000-0000-0000-0000-000000000038"
+        }
+      ],
+      "kind": "retry_budget",
+      "parentRunId": "00000000-0000-0000-0000-000000000035",
+      "requestedAt": "2026-01-01T00:00:27Z",
+      "sessionId": "00000000-0000-0000-0000-000000000041",
+      "status": "pending"
+    },
+    "childRunIds": [],
+    "generation": {
+      "authorizationSnapshot": [
+        {
+          "heroVersionId": "builtin-workspace-explorer-v3",
+          "itemId": "00000000-0000-0000-0000-000000000032"
+        },
+        {
+          "heroVersionId": "builtin-workspace-explorer-v3",
+          "itemId": "00000000-0000-0000-0000-000000000031"
+        }
+      ],
+      "budgetSnapshot": {
+        "maxCostUsdMicros": 100000,
+        "maxModelCalls": 4,
+        "maxOutputTokens": 4000,
+        "maxToolCalls": 8,
+        "maxTotalTokens": 20000,
+        "maxWallTimeMs": 0
+      },
+      "clientRequestId": "contract-sample-delegation-retry",
+      "createdAt": "2026-01-01T00:00:28Z",
+      "generation": 1,
+      "groupId": "00000000-0000-0000-0000-000000000033",
+      "id": "00000000-0000-0000-0000-000000000045",
+      "kind": "retry",
+      "retrySelection": [
+        "00000000-0000-0000-0000-000000000032"
+      ],
+      "reusedAttempts": [
+        {
+          "attemptId": "00000000-0000-0000-0000-000000000036",
+          "childRunId": "00000000-0000-0000-0000-000000000037",
+          "generation": 0,
+          "itemId": "00000000-0000-0000-0000-000000000031",
+          "resultDigest": "sha256:c1866d3008508cc0d5030c543b170c5697b07c84e7f904b3fd64ef4a12f3ffa7"
+        }
+      ],
+      "status": "awaiting_authorization"
+    }
   }
 };
 

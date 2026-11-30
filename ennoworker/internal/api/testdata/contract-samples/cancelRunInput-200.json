@@ -1,0 +1,13 @@
+{
+  "data": {
+    "clientRequestId": "contract-sample-input",
+    "createdAt": "2026-01-01T00:00:21Z",
+    "id": "00000000-0000-0000-0000-000000000030",
+    "kind": "steer",
+    "runId": "00000000-0000-0000-0000-000000000023",
+    "seq": 1,
+    "sessionId": "00000000-0000-0000-0000-000000000025",
+    "status": "cancelled",
+    "text": "narrow the scope"
+  }
+}

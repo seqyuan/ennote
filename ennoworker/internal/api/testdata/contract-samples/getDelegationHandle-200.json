@@ -1,0 +1,28 @@
+{
+  "data": {
+    "completion": {
+      "createdAt": "2026-01-01T00:00:26Z",
+      "deliveryStatus": "consumed_by_parent",
+      "generation": 0,
+      "handleId": "00000000-0000-0000-0000-000000000040",
+      "id": "00000000-0000-0000-0000-000000000043",
+      "kind": "failed",
+      "result": "{\"children\":[{\"name\":\"explore\",\"status\":\"succeeded\",\"result\":{\"status\":\"completed\",\"summary\":\"found README\"}},{\"name\":\"fail\",\"status\":\"failed\",\"result\":{\"status\":\"blocked\",\"summary\":\"Delegated child failed: boom\",\"payload\":{\"errorCode\":\"provider_unavailable\"}}}],\"status\":\"settled\"}",
+      "resultDigest": "sha256:fe048a551f08de3aa09bc3cf22e6ff5241e7cfdf780b90f77bcce8b93a9a7a29",
+      "sequence": 1,
+      "sessionId": "00000000-0000-0000-0000-000000000041"
+    },
+    "handle": {
+      "autoResume": false,
+      "createdAt": "2026-01-01T00:00:25Z",
+      "executionMode": "blocking",
+      "groupId": "00000000-0000-0000-0000-000000000033",
+      "id": "00000000-0000-0000-0000-000000000040",
+      "sessionId": "00000000-0000-0000-0000-000000000041",
+      "sourceBranchId": "00000000-0000-0000-0000-000000000042",
+      "sourceParentRunId": "00000000-0000-0000-0000-000000000035",
+      "status": "active",
+      "updatedAt": "2026-01-01T00:00:25Z"
+    }
+  }
+}
