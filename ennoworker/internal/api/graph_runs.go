@@ -168,3 +168,45 @@ func (s *Server) resumeSessionGraphRun(w http.ResponseWriter, r *http.Request) {
 	}
 	writeData(w, http.StatusOK, resumed)
 }
+
+// forkSessionGraphRun creates a NEW run forked from a terminal run's checkpoint,
+// replaying from fromTask (inclusive). The source run stays read-only; the fork
+// lands in the same Session. The body carries only fromTask — a fork is
+// replay/what-if, not a parameter override (vars/inputs are deliberately frozen).
+func (s *Server) forkSessionGraphRun(w http.ResponseWriter, r *http.Request) {
+	_, repo, ok := s.sessionGraphRunRepo(w, r)
+	if !ok {
+		return
+	}
+	run, ok := s.loadSessionGraphRun(w, r, repo)
+	if !ok {
+		return
+	}
+	var body struct {
+		FromTask string `json:"fromTask"`
+	}
+	if !decodeJSON(w, r, &body) {
+		return
+	}
+	if body.FromTask == "" {
+		writeError(w, r, http.StatusUnprocessableEntity, "fork_task_unknown", "fromTask is required", false)
+		return
+	}
+	if s.GraphRunFork == nil {
+		writeError(w, r, http.StatusServiceUnavailable, "graph_runner_unavailable", "Graph runner is unavailable", true)
+		return
+	}
+	forked, err := s.GraphRunFork(r.Context(), run.ProjectID, run.SessionID, run.RunID, body.FromTask)
+	if err != nil {
+		switch code := domain.ErrorCodeOf(err); code {
+		case domain.ErrorForkRunNotTerminal, domain.ErrorForkRevisionUnreadable:
+			writeError(w, r, http.StatusConflict, string(code), err.Error(), false)
+		case domain.ErrorForkTaskUnknown:
+			writeError(w, r, http.StatusUnprocessableEntity, string(code), err.Error(), false)
+		default:
+			writeError(w, r, http.StatusConflict, "graph_run_fork_failed", err.Error(), false)
+		}
+		return
+	}
+	writeData(w, http.StatusCreated, forked)
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"path/filepath"
 	"testing"
@@ -187,4 +188,69 @@ func TestSessionGraphRunWithoutAcceptanceOmitsSummary(t *testing.T) {
 	assert.Nil(t, listed[0].Acceptance)
 	assert.NotContains(t, rec.Body.String(), `"acceptance"`,
 		"the field must be absent from the payload, not null")
+}
+
+// The fork handler is a thin seam over graphrun.Service.Fork: it guards the
+// source run's existence and session ownership, requires fromTask, and maps the
+// starter's coded errors to their HTTP status. The fork itself is stubbed so the
+// test pins routing and the response shape, not the copy semantics (those live
+// in the store/graphrun tests).
+func TestSessionGraphRunFork(t *testing.T) {
+	server, handler, project, session, sessionDB := setupGraphRunsServer(t)
+	repo := &store.AgentFlowRunRepo{DB: sessionDB}
+	runID := seedGraphRun(t, repo, project.ID, session.ID, json.RawMessage(`[]`))
+	forkPath := "/v1/sessions/" + session.ID + "/graph-runs/" + runID + "/fork"
+	body := map[string]any{"fromTask": "review"}
+
+	// fromTask is required before the seam is reached.
+	rec := request(t, handler, http.MethodPost, forkPath, map[string]any{}, true)
+	require.Equal(t, http.StatusUnprocessableEntity, rec.Code, rec.Body.String())
+
+	// No runner wired -> 503.
+	rec = request(t, handler, http.MethodPost, forkPath, body, true)
+	require.Equal(t, http.StatusServiceUnavailable, rec.Code, rec.Body.String())
+
+	// Success returns the new run with its lineage back to the source.
+	server.GraphRunFork = func(_ context.Context, projectID, sessionID, sourceRunID, fromTask string) (*domain.RunAgentFlow, error) {
+		assert.Equal(t, project.ID, projectID)
+		assert.Equal(t, session.ID, sessionID)
+		assert.Equal(t, runID, sourceRunID)
+		assert.Equal(t, "review", fromTask)
+		return &domain.RunAgentFlow{
+			RunID: "forked-run", SessionID: sessionID, ProjectID: projectID,
+			State: domain.FlowStatePending, ForkedFromRunID: sourceRunID,
+			ForkedFromTask: fromTask, ForkReplayed: true,
+		}, nil
+	}
+	rec = request(t, handler, http.MethodPost, forkPath, body, true)
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+	var forked domain.RunAgentFlow
+	decodeData(t, rec, &forked)
+	assert.Equal(t, "forked-run", forked.RunID)
+	assert.Equal(t, runID, forked.ForkedFromRunID)
+	assert.Equal(t, "review", forked.ForkedFromTask)
+	assert.True(t, forked.ForkReplayed)
+
+	// The starter's coded errors keep their own status; an uncoded failure is a
+	// 409 graph_run_fork_failed rather than a flattened 422.
+	for _, tc := range []struct {
+		err    error
+		status int
+	}{
+		{domain.NewCodedError(domain.ErrorForkRunNotTerminal, errors.New("running")), http.StatusConflict},
+		{domain.NewCodedError(domain.ErrorForkRevisionUnreadable, errors.New("no revision")), http.StatusConflict},
+		{domain.NewCodedError(domain.ErrorForkTaskUnknown, errors.New("unknown")), http.StatusUnprocessableEntity},
+		{errors.New("boom"), http.StatusConflict},
+	} {
+		server.GraphRunFork = func(context.Context, string, string, string, string) (*domain.RunAgentFlow, error) {
+			return nil, tc.err
+		}
+		rec = request(t, handler, http.MethodPost, forkPath, body, true)
+		require.Equal(t, tc.status, rec.Code, rec.Body.String())
+	}
+
+	// Cross-session access is fail-closed before the seam.
+	rec = request(t, handler, http.MethodPost,
+		"/v1/sessions/other-session/graph-runs/"+runID+"/fork", body, true)
+	require.Equal(t, http.StatusNotFound, rec.Code, rec.Body.String())
 }

@@ -338,6 +338,7 @@ func run() error {
 				sessionManager, projectFiles, cfg.HomeDir, cfg.SandboxMode)
 			return nil
 		},
+		GraphRunFork: graphRuns.Fork,
 	}
 
 	listener, err := net.Listen("tcp", cfg.ListenAddr)

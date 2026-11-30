@@ -938,6 +938,27 @@ func TestContractSamples(t *testing.T) {
 		values: map[string]string{"sessionID": graphSession.ID, "runID": sampleGraphRunID},
 		status: http.StatusOK,
 	})
+	// The fork answer is a new RunAgentFlow carrying lineage back to the source
+	// run. The seam is stubbed rather than driven through graphrun.Service.Fork:
+	// the sample pins the response shape (the three lineage fields and a fresh
+	// pending run), and a real fork needs a frozen revision plus a free Session
+	// that have nothing to do with the shape. The source row seeded above is what
+	// loadSessionGraphRun reads before the seam is reached.
+	forkTime := time.Date(2026, 11, 15, 0, 0, 0, 0, time.UTC)
+	server.GraphRunFork = func(_ context.Context, projectID, sessionID, runID, fromTask string) (*domain.RunAgentFlow, error) {
+		return &domain.RunAgentFlow{
+			RunID: "9a4f2c1e-6b8d-4e3a-b1c7-2d5f0a9e8b34", SessionID: sessionID, ProjectID: projectID,
+			FlowVersionID: "qc-sample@v000001", ManifestDigest: "4b1d0a7c9e2f3568",
+			State: domain.FlowStatePending, InputsJSON: json.RawMessage(`{"inputs":{},"vars":{}}`),
+			ForkedFromRunID: runID, ForkedFromTask: fromTask, ForkReplayed: true,
+			CreatedAt: forkTime, UpdatedAt: forkTime,
+		}, nil
+	}
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/sessions/{sessionID}/graph-runs/{runID}/fork", auth: true,
+		values: map[string]string{"sessionID": graphSession.ID, "runID": sampleGraphRunID},
+		body:   map[string]any{"fromTask": "report"}, status: http.StatusCreated,
+	})
 	// Which Projects would run this Graph. The bindings are written straight to the
 	// store: a sampled PUT would collide with the createProject sample above
 	// (one sample per operation and status), and only the read shape matters here.

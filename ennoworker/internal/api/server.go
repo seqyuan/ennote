@@ -142,12 +142,11 @@ type Server struct {
 	// CheckRunner is the policy/workspace template used for check approval
 	// reads and decisions. The request's Session DB is bound per call.
 	CheckRunner *store.CheckTaskRunner
-	// GraphRuns starts file-native Graph Runs (immutable revision + frozen
-	// execution plan in the owning Session database).
+	// GraphRuns starts file-native Graph Runs (frozen revision + plan in the Session DB).
 	GraphRuns GraphRunStarter
-	// GraphRunResume restarts the orchestrator for a resumed Graph Run on the
-	// Worker lifetime context.
+	// GraphRunResume restarts the orchestrator for a resumed run on the Worker context.
 	GraphRunResume func(ctx context.Context, db *sql.DB, sessionID, runID string) error
+	GraphRunFork   func(ctx context.Context, projectID, sessionID, runID, fromTask string) (*domain.RunAgentFlow, error) // nil disables fork only
 	// SkillCatalog is the live global Skill id -> digest catalog used by flow
 	// publish validation. Nil falls back to no global Skills.
 	SkillCatalog func() map[string]string
@@ -299,13 +298,14 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /v1/graphs/{graphID}/heroes/{heroID}", s.getGraphLocalHero)
 	mux.HandleFunc("PATCH /v1/graphs/{graphID}/heroes/{heroID}", s.updateGraphLocalHero)
 	mux.HandleFunc("POST /v1/graphs/{graphID}/runs", s.runGlobalGraph)
-	// V2 session-scoped Graph Run activity surface (list/detail/cancel/resume).
+	// V2 session-scoped Graph Run activity surface (list/detail/cancel/resume/fork).
 	mux.HandleFunc("GET /v1/sessions/{sessionID}/graph-runs", s.listSessionGraphRuns)
 	mux.HandleFunc("GET /v1/sessions/{sessionID}/graph-runs/{runID}", s.getSessionGraphRun)
 	mux.HandleFunc("GET /v1/sessions/{sessionID}/graph-runs/{runID}/check-approvals", s.listSessionCheckApprovals)
 	mux.HandleFunc("POST /v1/sessions/{sessionID}/graph-runs/{runID}/check-approvals/{taskIndex}/decision", s.decideSessionCheckApproval)
 	mux.HandleFunc("POST /v1/sessions/{sessionID}/graph-runs/{runID}/cancel", s.cancelSessionGraphRun)
 	mux.HandleFunc("POST /v1/sessions/{sessionID}/graph-runs/{runID}/resume", s.resumeSessionGraphRun)
+	mux.HandleFunc("POST /v1/sessions/{sessionID}/graph-runs/{runID}/fork", s.forkSessionGraphRun)
 	if s.GraphBuilder != nil {
 		mux.HandleFunc("GET /v1/graphs/{graphID}/builder", s.getGraphBuilderThread)
 		mux.HandleFunc("POST /v1/graphs/{graphID}/builder/messages", s.sendGraphBuilderMessage)

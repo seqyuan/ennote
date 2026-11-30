@@ -54,7 +54,7 @@ var serverSurface = map[string][]string{
 	"events.go":                 {"Events", "Hub", "Runs"},
 	"graph_builder.go":          {"GlobalSources", "GraphBuilder"},
 	"graph_check_approvals.go":  {"CheckRunner"},
-	"graph_runs.go":             {"Control", "GraphRunResume", "SessionStores"},
+	"graph_runs.go":             {"Control", "GraphRunFork", "GraphRunResume", "SessionStores"},
 	"graph_sources.go":          {"CheckAllowlist", "CheckAllowlistAllowsAll", "GlobalSources", "GraphRuns", "Models", "Projects", "Sessions", "SkillCatalog"},
 	"host_directories.go":       {"HostHome", "HostRoots"},
 	"local_heroes.go":           {"Models"},

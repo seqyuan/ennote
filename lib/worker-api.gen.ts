@@ -500,6 +500,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sessions/{sessionID}/graph-runs/{runID}/fork": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionID: string;
+                runID: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fork a new Graph Run from a terminal run's checkpoint
+         * @description Creates a NEW run that replays from fromTask (inclusive), copying the completed transitive ancestors of fromTask as checkpoints (never re-run) and reusing the source's frozen revision and inputs verbatim. The source run stays read-only; the fork lands in the same Session and counts only its own token usage. vars/inputs overrides are not offered: a fork is replay/what-if, not a parameter change.
+         */
+        post: operations["forkSessionGraphRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/graphs/{graphID}/builder": {
         parameters: {
             query?: never;
@@ -2534,6 +2557,12 @@ export interface components {
                 [key: string]: unknown;
             };
             acceptance?: components["schemas"]["AcceptanceSummary"];
+            /** @description Source run this run was forked from; absent when not forked */
+            forkedFromRunId?: string | null;
+            /** @description Task handle the fork replayed from (inclusive); absent when not forked */
+            forkedFromTask?: string | null;
+            /** @description True when the run was forked (the fork point is inclusive and re-runs) */
+            forkReplayed?: boolean;
             createdAt?: string;
             updatedAt?: string;
             finishedAt?: string;
@@ -5643,6 +5672,41 @@ export interface operations {
             };
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    forkSessionGraphRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionID: string;
+                runID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Task handle to replay from (inclusive) */
+                    fromTask: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The forked Graph Run (pending) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["RunAgentFlow"];
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
         };
     };
     getGraphBuilderThread: {

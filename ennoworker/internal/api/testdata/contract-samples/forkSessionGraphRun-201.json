@@ -1,0 +1,20 @@
+{
+  "data": {
+    "createdAt": "2026-01-01T00:00:11Z",
+    "flowVersionId": "qc-sample@v000001",
+    "forkReplayed": true,
+    "forkedFromRunId": "00000000-0000-0000-0000-000000000014",
+    "forkedFromTask": "report",
+    "inputs": {
+      "inputs": {},
+      "vars": {}
+    },
+    "manifestDigest": "0000000000000007",
+    "projectId": "00000000-0000-0000-0000-000000000002",
+    "runId": "00000000-0000-0000-0000-000000000016",
+    "sessionId": "00000000-0000-0000-0000-000000000015",
+    "state": "pending",
+    "totalTokensUsed": 0,
+    "updatedAt": "2026-01-01T00:00:11Z"
+  }
+}

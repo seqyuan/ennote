@@ -6,6 +6,7 @@
   "createProjectFileEntry",
   "createSession",
   "decideToolApproval",
+  "forkSessionGraphRun",
   "getArtifact",
   "getGlobalHero",
   "getGraph",

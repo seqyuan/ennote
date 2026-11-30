@@ -651,6 +651,42 @@ paths:
                     properties: { data: { $ref: "#/components/schemas/RunAgentFlow" } }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /v1/sessions/{sessionID}/graph-runs/{runID}/fork:
+    parameters:
+      - { name: sessionID, in: path, required: true, schema: { type: string } }
+      - { name: runID, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: forkSessionGraphRun
+      summary: Fork a new Graph Run from a terminal run's checkpoint
+      description: >
+        Creates a NEW run that replays from fromTask (inclusive), copying the
+        completed transitive ancestors of fromTask as checkpoints (never re-run)
+        and reusing the source's frozen revision and inputs verbatim. The source
+        run stays read-only; the fork lands in the same Session and counts only its
+        own token usage. vars/inputs overrides are not offered: a fork is
+        replay/what-if, not a parameter change.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fromTask]
+              properties:
+                fromTask: { type: string, description: Task handle to replay from (inclusive) }
+      responses:
+        "201":
+          description: The forked Graph Run (pending)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties: { data: { $ref: "#/components/schemas/RunAgentFlow" } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
   /v1/graphs/{graphID}/builder:
     parameters:
       - { name: graphID, in: path, required: true, schema: { type: string } }
@@ -3920,6 +3956,9 @@ components:
         terminalReason: { type: string }
         inputs: { type: object, additionalProperties: true }
         acceptance: { $ref: "#/components/schemas/AcceptanceSummary" }
+        forkedFromRunId: { type: string, nullable: true, description: Source run this run was forked from; absent when not forked }
+        forkedFromTask: { type: string, nullable: true, description: Task handle the fork replayed from (inclusive); absent when not forked }
+        forkReplayed: { type: boolean, description: True when the run was forked (the fork point is inclusive and re-runs) }
         createdAt: { type: string }
         updatedAt: { type: string }
         finishedAt: { type: string }

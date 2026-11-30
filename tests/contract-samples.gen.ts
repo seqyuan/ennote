@@ -173,6 +173,28 @@ export const decideToolApproval404: WorkerOperationResponse<"decideToolApproval"
   }
 };
 
+/** forkSessionGraphRun answering 201. */
+export const forkSessionGraphRun201: WorkerOperationResponse<"forkSessionGraphRun", 201> = {
+  "data": {
+    "createdAt": "2026-01-01T00:00:11Z",
+    "flowVersionId": "qc-sample@v000001",
+    "forkReplayed": true,
+    "forkedFromRunId": "00000000-0000-0000-0000-000000000014",
+    "forkedFromTask": "report",
+    "inputs": {
+      "inputs": {},
+      "vars": {}
+    },
+    "manifestDigest": "0000000000000007",
+    "projectId": "00000000-0000-0000-0000-000000000002",
+    "runId": "00000000-0000-0000-0000-000000000016",
+    "sessionId": "00000000-0000-0000-0000-000000000015",
+    "state": "pending",
+    "totalTokensUsed": 0,
+    "updatedAt": "2026-01-01T00:00:11Z"
+  }
+};
+
 /** getArtifact answering 200. */
 export const getArtifact200: WorkerOperationResponse<"getArtifact", 200> = {
   "data": {
@@ -729,7 +751,7 @@ export const listGraphBindings200: WorkerOperationResponse<"listGraphBindings", 
     },
     {
       "enabled": false,
-      "projectId": "00000000-0000-0000-0000-000000000016",
+      "projectId": "00000000-0000-0000-0000-000000000017",
       "revision": ""
     }
   ]
@@ -835,14 +857,14 @@ export const listRunMessages200: WorkerOperationResponse<"listRunMessages", 200>
           }
         ],
         "createdAt": "2026-01-01T00:00:12Z",
-        "id": "00000000-0000-0000-0000-000000000017",
+        "id": "00000000-0000-0000-0000-000000000018",
         "ordinal": 0,
         "role": "assistant",
-        "runId": "00000000-0000-0000-0000-000000000018",
+        "runId": "00000000-0000-0000-0000-000000000019",
         "visibility": "private"
       }
     ],
-    "runId": "00000000-0000-0000-0000-000000000018",
+    "runId": "00000000-0000-0000-0000-000000000019",
     "source": "shadow"
   }
 };
