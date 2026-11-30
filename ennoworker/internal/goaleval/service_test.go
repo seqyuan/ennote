@@ -37,7 +37,7 @@ func textCompletion(text string, outputTokens int64) domain.Completion {
 
 type fakeAssembler struct{ ev Evidence }
 
-func (a fakeAssembler) Assemble(context.Context, domain.Commitment, domain.Assignment) (Evidence, error) {
+func (a fakeAssembler) Assemble(context.Context, *domain.AgentRun, domain.Commitment, domain.Assignment) (Evidence, error) {
 	return a.ev, nil
 }
 

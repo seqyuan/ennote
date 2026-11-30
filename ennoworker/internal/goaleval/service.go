@@ -81,7 +81,7 @@ func (s *Service) EvaluateSettled(ctx context.Context, run *domain.AgentRun) err
 			continue
 		}
 		a := assignments[len(assignments)-1]
-		ev, err := s.Assembler.Assemble(ctx, c, a)
+		ev, err := s.Assembler.Assemble(ctx, run, c, a)
 		if err != nil {
 			slog.Warn("goal eval: assemble evidence", "commitmentId", c.ID, "error", err)
 			continue

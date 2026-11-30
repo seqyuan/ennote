@@ -34,10 +34,11 @@ type Evidence struct {
 }
 
 // Assembler reads the bounded evidence for a Commitment's Assignment from its
-// Session database (SELECT only) and the workspace (read only). The real adapter
-// is wired at startup; tests inject a fake.
+// Session database (SELECT only) and the workspace (read only). The settled Run
+// supplies the frozen tool policy used to redact content excerpts. The real
+// adapter is wired at startup; tests inject a fake.
 type Assembler interface {
-	Assemble(ctx context.Context, c domain.Commitment, a domain.Assignment) (Evidence, error)
+	Assemble(ctx context.Context, run *domain.AgentRun, c domain.Commitment, a domain.Assignment) (Evidence, error)
 }
 
 // RuntimeResolver resolves the management-plane model runtime for an evaluation,

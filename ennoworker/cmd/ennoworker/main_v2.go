@@ -24,6 +24,7 @@ import (
 	"github.com/seqyuan/ennote/ennoworker/internal/events"
 	"github.com/seqyuan/ennote/ennoworker/internal/fileconfig"
 	"github.com/seqyuan/ennote/ennoworker/internal/globalsource"
+	"github.com/seqyuan/ennote/ennoworker/internal/goaleval"
 	"github.com/seqyuan/ennote/ennoworker/internal/graphbuilder"
 	"github.com/seqyuan/ennote/ennoworker/internal/graphrun"
 	"github.com/seqyuan/ennote/ennoworker/internal/hooks"
@@ -205,6 +206,20 @@ func run() error {
 			}
 		}
 	}
+	goalEval := &goaleval.Service{
+		Coordination: store.NewCoordinationRepo(coordinationDB),
+		Assembler:    &goaleval.SessionAssembler{Sessions: sessionManager},
+		Runtime:      goaleval.ConfigRuntimeResolver{},
+		Providers: func(runtime domain.ModelRuntimeSnapshot) (llm.Provider, error) {
+			if strings.TrimSpace(runtime.APIKey) == "" {
+				return nil, fmt.Errorf("management-plane provider %s has no API key configured", runtime.ProviderProfileID)
+			}
+			return llm.NewProviderForAPI(runtime.Protocol(), llm.ProviderConfig{
+				BaseURL: runtime.BaseURL, APIKey: llm.NewSecret(runtime.APIKey),
+				Model: runtime.APIModel, MaxTokens: runtime.MaxOutputTokens,
+			})
+		},
+	}
 	coordinator.SetRunSettledHook(func(ctx context.Context, run *domain.AgentRun) error {
 		db, err := sessionManager.OpenSession(ctx, run.SessionID)
 		if err != nil {
@@ -212,6 +227,12 @@ func run() error {
 		}
 		if _, err := projector.DrainSession(ctx, run.SessionID, 100); err != nil {
 			slog.Warn("project Session changes", "sessionID", run.SessionID, "error", err)
+		}
+		// The goal evaluator shadow slice is best-effort: a judgment failure is
+		// logged and recorded as a fail-closed last_eval, never propagated to fail
+		// the Run settle or the auto-resume tick that shares this hook.
+		if evalErr := goalEval.EvaluateSettled(ctx, run); evalErr != nil {
+			slog.Warn("goal evaluator shadow slice", "sessionID", run.SessionID, "error", evalErr)
 		}
 		return tickSessionAutoResume(ctx, db, coordinator, run.SessionID)
 	})
