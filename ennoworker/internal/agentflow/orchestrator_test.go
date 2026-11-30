@@ -29,6 +29,12 @@ type fakeStore struct {
 	// conflictOnUpdate forces UpdateNode to lose the CAS for a task index, which
 	// is how a second orchestrator observing an already-settled node looks.
 	conflictOnUpdate map[int]bool
+	// recordFailAt fails the Nth child-recording write of a task index (the ones
+	// carrying ChildRunIDs), leaving the claim and every earlier record intact.
+	// It is how a fan_out loop loses the record of its SECOND instance while the
+	// first is already durable.
+	recordFailAt map[int]int
+	recordWrites map[int]int
 	// completeOnCancelWrite simulates a node that reaches its own terminal fact
 	// between the cleanup poll and the cancel write: the first cancel write for
 	// that task index finds the node already completed, so the CAS must lose and
@@ -95,6 +101,8 @@ func newFakeStore(def *domain.FlowDefinition) (*fakeStore, error) {
 		version:               &domain.AgentFlowVersion{ID: "version-1", ConfigDigest: digest, DefinitionJSON: encoded},
 		completeOnCancelWrite: map[int]bool{},
 		cancelWrites:          map[int]int{},
+		recordFailAt:          map[int]int{},
+		recordWrites:          map[int]int{},
 	}, nil
 }
 
@@ -138,6 +146,12 @@ func (f *fakeStore) UpdateNode(ctx context.Context, runID string, upd NodeUpdate
 		}
 		if f.conflictOnUpdate[upd.TaskIndex] {
 			return ErrCheckpointConflict
+		}
+		if len(upd.ChildRunIDs) > 0 {
+			f.recordWrites[upd.TaskIndex]++
+			if f.recordFailAt[upd.TaskIndex] == f.recordWrites[upd.TaskIndex] {
+				return errFakeConflict
+			}
 		}
 		// Simulate the node reaching its terminal fact after the cleanup poll and
 		// before this write: the CAS below must lose against it.

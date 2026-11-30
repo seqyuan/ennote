@@ -359,6 +359,22 @@ type cancelTarget struct {
 	stopOnly bool
 }
 
+// stopFanOutInstances stops the instances a dispatch loop already created, then
+// leaves the node alone so the caller's failTask can record why the loop aborted.
+//
+// stopOnly is required, not an optimization: an ordinary cancel target CASes the
+// node to cancelled and clears its error code, while failTask's CAS expects
+// running. Cancelling normally first would therefore turn the node cancelled and
+// drop the creation-failure code; failing first would leave the stop depending on
+// a CAS that is designed to lose.
+func (o *Orchestrator) stopFanOutInstances(ctx context.Context, runID string,
+	node *domain.RunAgentFlowNode, childIDs []string) {
+	if len(childIDs) == 0 {
+		return
+	}
+	o.cancelNodes(ctx, runID, []cancelTarget{{node: node, childIDs: childIDs, stopOnly: true}})
+}
+
 // cancelOutcome is what a cancellation actually observed. It is the only input
 // of the publish phase and of the terminal reason, so the words a cancelled flow
 // reports are the words this process saw.
