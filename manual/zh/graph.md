@@ -85,7 +85,8 @@ tasks:
 | `command` | 仅 `check`：要执行的命令，走与工具调用相同的策略闸门与审批 |
 | `fanOut` | 只读并行展开，`min`/`max` 控制实例数，输出按序聚合 |
 | `budget` | 覆盖该 Task 的 token 上限 |
-| `next` | 条件跳转（`pass`/`fail` → 任务名） |
+| `next` | 仅 `check`：按 verdict 跳转（`pass`/`fail` → 任务名）；与 `route` 共享同一分支基底 |
+| `route` | 仅 hero：对结构化输出的声明式谓词边（首匹配胜出 + fallback），见下文 |
 | `terminal` | 终点任务，不生成子 Run，直接以 `success` 收尾 |
 | `writes` | 声明本 Task 会写哪些工作区路径（glob）。**只影响调度**，见下文 |
 
@@ -129,6 +130,20 @@ tasks:
 声明的字段是下限不是上限：每个元素必须带上这些字段且类型匹配，多余字段允许存在。`{item.field}`
 在发布时校验——首段未声明会失败（`fan_out_item_field_unknown`）；更深的路径和数字下标仍走运行时解析。
 标量列表依旧绑定裸 `{item}`；对象元素不写 `item_fields` 会拒绝发布（`item_fields_required`）。
+
+### 分支：check 门与条件边
+
+Graph 有两种分支方式，二者跑在**同一分支基底**上：
+
+- **check 门**（`type: check` + `command` + `next`）：确定性命令走与工具调用相同的策略闸门与审批。
+  其 verdict 选中 `next.pass` 或 `next.fail`；被拒绝或执行失败的门以 `failed` 结算，**不选**任何分支。
+- **条件边**（hero 任务上的 `route`）：对 producer 结构化输出的纯数据求值——
+  `op ∈ {eq, neq, contains, regex, gt, lt}`，首匹配条目胜出，无 `when` 的条目是 fallback（恰好一个）。
+  不执行任何代码；regex 走 RE2，模式上限 512 字节。没有 `status` 操作数：按完成状态分支是 check 门的职责。
+
+共享基底意味着两者在关键处行为一致：gate/router 未完成时所有目标 inactive；选中的目标运行，其余目标
+**及其下游**被级联 skip；被分支分开的两个终端在发布期互斥。差别只在于分支如何选出——check 靠命令 verdict，
+route 靠谓词。`next` 只对 check 任务有意义，`route` 只对 hero 任务有意义（发布拒绝 check/terminal 上的 `route`）。
 
 ### 收敛与并行
 

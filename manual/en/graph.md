@@ -90,7 +90,8 @@ tasks:
 | `command` | `check` only: the command to run, through the same policy gate and approvals as a tool call |
 | `fanOut` | read-only parallel expansion, `min`/`max` instances, outputs aggregated in order |
 | `budget` | overrides this task's token ceiling |
-| `next` | conditional edges (`pass`/`fail` → task name) |
+| `next` | `check` only: verdict routing (`pass`/`fail` → task name); shares one branch substrate with `route` |
+| `route` | hero only: declarative predicate edges on structured output (first match wins, plus a fallback); see below |
 | `terminal` | endpoint task: no child Run, completes the flow as `success` |
 | `writes` | declares which workspace paths this task mutates (globs). **Scheduling only**, see below |
 
@@ -138,6 +139,24 @@ types, extra fields are allowed. `{item.field}` is checked at publish — an und
 segment fails (`fan_out_item_field_unknown`); deeper paths and numeric indices keep runtime
 resolution. A scalar list still binds bare `{item}`; an object element without `item_fields`
 fails publish (`item_fields_required`).
+
+### Branching: check gates and conditional edges
+
+A graph branches two ways, and both run on **one branch substrate**:
+
+- **Check gate** (`type: check` + `command` + `next`): a deterministic command runs through the
+  same policy gate and approvals as a tool call. Its verdict selects `next.pass` or `next.fail`;
+  a gate that is denied or fails execution settles `failed` and selects **no** branch.
+- **Conditional edge** (`route` on a hero task): pure data evaluation over a producer's structured
+  output — `op ∈ {eq, neq, contains, regex, gt, lt}`, first matching entry wins, an entry with no
+  `when` is the fallback (exactly one required). No code is executed; regex is RE2 with a 512-byte
+  pattern ceiling. There is no `status` operand: completion-status branching is the check gate's job.
+
+The shared substrate means the two behave alike where it matters: an unresolved gate/router keeps
+every target inactive; the selected target runs and every other target **and its dependents** are
+cascade-skipped; two terminals separated by a branch are mutually exclusive at publish. The difference
+is only how the branch is chosen — a check by its command verdict, a route by a predicate. `next` is
+meaningful on a check task only, `route` on a hero task only (publish refuses `route` on check/terminal).
 
 ### Convergence and parallelism
 

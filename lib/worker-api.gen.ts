@@ -3486,6 +3486,20 @@ export interface components {
             /** @enum {string} */
             type?: "hero" | "check";
             command?: string;
+            /**
+             * @description Check-gate routing: `pass`/`fail` -> downstream task name. After the
+             *     gate's command settles, its verdict selects one target and the other
+             *     (with its dependents) is skipped. Targets must exist and be strictly
+             *     downstream (`next_target_unknown`, `next_target_not_downstream`); the
+             *     two targets must differ (`next_target_same`) and one target may not be
+             *     claimed by two gates (`next_target_conflict`). Meaningful on a check
+             *     task only. Shares one branch substrate with `route`: a check selects
+             *     by its command verdict, a route by a structured predicate, and both
+             *     cascade-skip unselected targets the same way.
+             */
+            next?: {
+                [key: string]: string;
+            };
             budget?: {
                 tokens?: number;
             };
