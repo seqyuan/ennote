@@ -302,6 +302,24 @@ func (o *Orchestrator) retryAttempt(ctx context.Context, runID string, def *doma
 	return true
 }
 
+// nodeChildIDs returns every child Run id recorded on a node (single child
+// plus the fan_out set, deduplicated).
+func (o *Orchestrator) nodeChildIDs(node *domain.RunAgentFlowNode) []string {
+	seen := map[string]bool{}
+	var ids []string
+	add := func(id string) {
+		if id != "" && !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
+	add(node.ChildRunID)
+	for _, id := range node.ChildRunIDs {
+		add(id)
+	}
+	return ids
+}
+
 // nodeChildRunsSettled reports whether every child Run recorded on a node has
 // settled. An unreadable status is NOT settled: the gate exists to keep two
 // children of one node from running at once, so it fails closed.

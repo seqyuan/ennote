@@ -56,6 +56,8 @@ type Orchestrator struct {
 	// RaiseAttention projects a flow-node Attention item on a hold; nil disables
 	// the notification only (the hold is still durable). auth_required is actionable.
 	RaiseAttention func(ctx context.Context, projectID, sessionID, runID, taskHandle, kind, reason string, requiresAction bool) error
+	// ResolveAttention resolves a flow-node Attention item once the held node settles terminal.
+	ResolveAttention func(ctx context.Context, runID, taskHandle string) error
 }
 
 // FlowStore is the durable meta-Run substrate.
@@ -178,6 +180,7 @@ func (o *Orchestrator) run(ctx context.Context, runID string) {
 	// when every node is completed, so the post-loop completion still has the
 	// verdicts it needs for the run-level acceptance summary.
 	var nodes []*domain.RunAgentFlowNode
+	holds := newHoldAttention(o)
 
 	// Crash recovery: any node left in 'running' by a crashed orchestrator is
 	// reconciled against its child Run's terminal fact (folded when terminal,
@@ -198,6 +201,7 @@ func (o *Orchestrator) run(ctx context.Context, runID string) {
 		}
 		if o.isCancelled(ctx, runID) {
 			o.cancelRemaining(ctx, runID)
+			holds.atExit(ctx, runID)
 			return
 		}
 		state, err := o.Store.GetRun(ctx, runID)
@@ -205,6 +209,7 @@ func (o *Orchestrator) run(ctx context.Context, runID string) {
 			return
 		}
 		if state.State.Terminal() {
+			holds.atExit(ctx, runID)
 			return
 		}
 		nodes, err = o.Store.ListNodes(ctx, runID)
@@ -223,6 +228,7 @@ func (o *Orchestrator) run(ctx context.Context, runID string) {
 			}
 		}
 		settlementFailure := settlementFailureNode(nodes)
+		holds.reconcile(ctx, runID, nodes)
 		// Convergence: a completed 'from' node triggers one durable back-edge
 		// round (reset the loop path, count it, and stop at max_rounds).
 		converged, err := o.applyConvergence(ctx, runID, &def, nodes)
@@ -917,24 +923,6 @@ func checkNodePass(outputRef json.RawMessage) bool {
 		return false
 	}
 	return out.Pass
-}
-
-// nodeChildIDs returns every child Run id recorded on a node (single child
-// plus the fan_out set, deduplicated).
-func (o *Orchestrator) nodeChildIDs(node *domain.RunAgentFlowNode) []string {
-	seen := map[string]bool{}
-	var ids []string
-	add := func(id string) {
-		if id != "" && !seen[id] {
-			seen[id] = true
-			ids = append(ids, id)
-		}
-	}
-	add(node.ChildRunID)
-	for _, id := range node.ChildRunIDs {
-		add(id)
-	}
-	return ids
 }
 
 // depSatisfied reports whether a checkpoint satisfies the dependency it is

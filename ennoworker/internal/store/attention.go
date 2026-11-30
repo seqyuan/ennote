@@ -39,6 +39,23 @@ func (r *AttentionRepo) ProjectAttention(ctx context.Context, projectID, session
 	return tx.Commit()
 }
 
+// ResolveAttentionForSource resolves every pending attention item of a source in
+// its own transaction. Runtime paths use ResolveAttentionForSourceTx inside the
+// source decision transaction; this wrapper is for seams that resolve outside a
+// source transaction (a flow node settling terminal).
+func (r *AttentionRepo) ResolveAttentionForSource(ctx context.Context,
+	sourceKind domain.AttentionSourceKind, sourceID string, sourceGeneration int) error {
+	tx, err := r.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := ResolveAttentionForSourceTx(ctx, tx, sourceKind, sourceID, sourceGeneration); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 // ProjectAttentionTx inserts an attention item with a bounded display payload.
 // It is idempotent (unique source key) and safe to call from recovery replay.
 func ProjectAttentionTx(ctx context.Context, tx *sql.Tx, projectID, sessionID string,

@@ -218,6 +218,53 @@ func (o *Orchestrator) exhaustInfraHold(ctx context.Context, runID string,
 	o.failKeepingUsage(ctx, runID, total, fmt.Sprintf("task %q %s", node.Handle, code)+outcome.reasonSuffix())
 }
 
+// holdAttention resolves the Attention items of held nodes once they settle. The
+// hold marker (HoldReason) survives the terminal write, so "terminal + HoldReason"
+// is a stable "this node was held" signal covering every terminal path (fold, fail,
+// exhaust, cancel) without threading a seam through each writer. Interrupted is
+// excluded: such a node re-dispatches and may hold again, so its item stays pending.
+// resolved deduplicates across poll ticks; a nil seam disables resolution only.
+type holdAttention struct {
+	o        *Orchestrator
+	resolved map[string]bool
+}
+
+func newHoldAttention(o *Orchestrator) *holdAttention {
+	return &holdAttention{o: o, resolved: map[string]bool{}}
+}
+
+// reconcile resolves held nodes that have settled terminal in the latest checkpoint
+// read. It runs each poll tick so an optional held node that settles early resolves
+// once while the rest of the flow drains.
+func (h *holdAttention) reconcile(ctx context.Context, runID string, nodes []*domain.RunAgentFlowNode) {
+	if h.o.ResolveAttention == nil {
+		return
+	}
+	for _, node := range nodes {
+		if node.HoldReason == "" || h.resolved[node.Handle] {
+			continue
+		}
+		switch node.TerminalState {
+		case domain.FlowNodeCompleted, domain.FlowNodeFailed, domain.FlowNodeCancelled, domain.FlowNodeBlocked:
+		default:
+			continue
+		}
+		h.resolved[node.Handle] = true
+		_ = h.o.ResolveAttention(ctx, runID, node.Handle)
+	}
+}
+
+// atExit resolves from the final checkpoints when the loop exits (cancellation or a
+// flow that became terminal this tick), before the per-tick reconcile can run again.
+func (h *holdAttention) atExit(ctx context.Context, runID string) {
+	if h.o.ResolveAttention == nil {
+		return
+	}
+	if nodes, err := h.o.Store.ListNodes(ctx, runID); err == nil {
+		h.reconcile(ctx, runID, nodes)
+	}
+}
+
 // raiseInfraHoldAttention projects the hold into the Attention surface when the
 // runtime wired one. auth_required is actionable (the user must fix a credential);
 // rate_limited is informational. A nil seam disables the notification only — the

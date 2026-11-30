@@ -10,9 +10,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// waitForHold blocks until a node has taken at least one infrastructure hold, so
-// a test can advance the clock past the delay deterministically instead of
-// free-running the clock (which overshoots under scheduler load).
+// waitForHold blocks until a node has taken at least one infrastructure hold. The
+// cancellation test uses it to cancel while the node is still delayed.
 func waitForHold(t *testing.T, fake *fakeStore, handle string) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
@@ -23,6 +22,18 @@ func waitForHold(t *testing.T, fake *fakeStore, handle string) {
 		time.Sleep(time.Millisecond)
 	}
 	t.Fatalf("task %q was never held", handle)
+}
+
+// holdThenSucceedClock free-runs the clock in small steps until the flow settles.
+// A small step keeps the overshoot past terminal tiny, and the caller sets a wide
+// wall-clock cap so the overshoot can never exhaust the hold budget; together they
+// make a hold-then-succeed test independent of scheduler timing.
+func holdThenSucceedClock(fake *fakeStore, orch *Orchestrator) (*fakeClock, func()) {
+	orch.MaxInfraHoldCount = 100
+	orch.MaxInfraHoldWallClock = 24 * time.Hour
+	clock := &fakeClock{}
+	orch.Now = clock.now
+	return clock, advanceUntilTerminal(fake, clock, 50*time.Millisecond)
 }
 
 // B3: a provider rate-limit failure holds the node (pending + resume_at) and
@@ -40,11 +51,9 @@ func TestInfraHoldRateLimitDelaysWithoutSpendingRetry(t *testing.T) {
 	children.failureCodes["producer"] = string(domain.ErrorProviderRateLimited)
 	events := &fakeEvents{}
 	orch := newOrchestrator(fake, children, events)
-	clock := &fakeClock{}
-	orch.Now = clock.now
+	_, stop := holdThenSucceedClock(fake, orch)
+	defer stop()
 	orch.Start(context.Background(), "flow-run-1")
-	waitForHold(t, fake, "producer")
-	clock.advance(time.Minute) // past the rate-limit backoff
 	require.Equal(t, domain.FlowStateCompleted, waitTerminal(t, fake))
 
 	assert.Equal(t, 2, children.dispatched("producer"), "held then re-dispatched once")
@@ -152,11 +161,9 @@ func TestInfraHoldAttentionActionability(t *testing.T) {
 				gotKind, gotAction = kind, requiresAction
 				return nil
 			}
-			clock := &fakeClock{}
-			orch.Now = clock.now
+			_, stop := holdThenSucceedClock(fake, orch)
+			defer stop()
 			orch.Start(context.Background(), "flow-run-1")
-			waitForHold(t, fake, "producer")
-			clock.advance(5 * time.Minute) // past either kind's backoff
 			require.Equal(t, domain.FlowStateCompleted, waitTerminal(t, fake))
 			require.Equal(t, 1, calls)
 			assert.Equal(t, tc.kind, gotKind)
@@ -207,6 +214,7 @@ func TestInfraHoldRecoveryPreservesHoldState(t *testing.T) {
 	}))
 	children.setStatus("child-producer", domain.RunFailed)
 	orch := newOrchestrator(fake, children, &fakeEvents{})
+	orch.MaxInfraHoldWallClock = 24 * time.Hour
 	clock := &fakeClock{}
 	orch.Now = clock.now
 	orch.Start(context.Background(), "flow-run-1")
