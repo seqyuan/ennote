@@ -39,6 +39,19 @@ export interface FlowTerminal {
   output?: string;
 }
 
+export interface FlowRouteWhen {
+  task: string;
+  field: string;
+  op: string;
+  value?: unknown;
+}
+
+export interface FlowRouteEntry {
+  // An entry with no `when` is the fallback; a route declares exactly one.
+  when?: FlowRouteWhen;
+  to: string;
+}
+
 export interface FlowTask {
   hero?: string;
   skills?: string[];
@@ -54,6 +67,10 @@ export interface FlowTask {
   // delete the outputs contract the Graph declared.
   outputs?: Record<string, FlowPort>;
   next?: Record<string, string>;
+  // Declarative predicate branches on structured upstream output. The task form
+  // does not edit it yet, but a PATCH must round-trip it: saving a goal would
+  // otherwise delete the conditional edges the Graph declared.
+  route?: FlowRouteEntry[];
   writes?: string[];
   // The clause the Worker freezes at Run start and verifies against the
   // workspace afterwards. The task form does not edit it yet, but a Task that

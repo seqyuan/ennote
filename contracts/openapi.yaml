@@ -5107,6 +5107,39 @@ components:
             `list` port. Refused on check and terminal tasks
             (`outputs_not_supported`). A task without outputs keeps the
             historical behavior: no schema, no fold check.
+        route:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [to]
+            properties:
+              when:
+                type: object
+                additionalProperties: false
+                required: [task, field, op]
+                properties:
+                  task: { type: string }
+                  field: { type: string }
+                  op: { type: string, enum: [eq, neq, contains, regex, gt, lt] }
+                  value: {}
+              to: { type: string }
+          description: |
+            Declarative predicate branches on structured upstream output. After
+            this task completes, the first entry whose `when` matches selects its
+            `to` target; an entry with no `when` is the fallback and exactly one
+            is required (`route_no_fallback`). Every target must exist and be
+            strictly downstream (`route_target_unknown`,
+            `route_target_not_downstream`). `when.task` is this task or an
+            upstream ancestor; `when.field` is checked against the producer's
+            declared `outputs` only when it declares a schema
+            (`route_field_unknown`). `op` is one of eq, neq, contains, regex, gt,
+            lt (`route_op_invalid`); there is no `status` operand (completion
+            branching is the check gate's `next`). regex uses RE2 with a 512-byte
+            pattern ceiling. Pure data evaluation, no code execution; refused on
+            check and terminal tasks (`route_not_supported`). Unselected targets
+            and their dependents are skipped. A task without route keeps the
+            historical behavior: no conditional edge.
         fanOut:
           type: object
           additionalProperties: false

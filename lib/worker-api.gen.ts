@@ -3459,6 +3459,33 @@ export interface components {
                 };
             };
             /**
+             * @description Declarative predicate branches on structured upstream output. After
+             *     this task completes, the first entry whose `when` matches selects its
+             *     `to` target; an entry with no `when` is the fallback and exactly one
+             *     is required (`route_no_fallback`). Every target must exist and be
+             *     strictly downstream (`route_target_unknown`,
+             *     `route_target_not_downstream`). `when.task` is this task or an
+             *     upstream ancestor; `when.field` is checked against the producer's
+             *     declared `outputs` only when it declares a schema
+             *     (`route_field_unknown`). `op` is one of eq, neq, contains, regex, gt,
+             *     lt (`route_op_invalid`); there is no `status` operand (completion
+             *     branching is the check gate's `next`). regex uses RE2 with a 512-byte
+             *     pattern ceiling. Pure data evaluation, no code execution; refused on
+             *     check and terminal tasks (`route_not_supported`). Unselected targets
+             *     and their dependents are skipped. A task without route keeps the
+             *     historical behavior: no conditional edge.
+             */
+            route?: {
+                when?: {
+                    task: string;
+                    field: string;
+                    /** @enum {string} */
+                    op: "eq" | "neq" | "contains" | "regex" | "gt" | "lt";
+                    value?: unknown;
+                };
+                to: string;
+            }[];
+            /**
              * @description Read-only parallel expansion. Without `over` the task starts `min`
              *     instances. With `over` naming a declared `list` input, it starts one
              *     instance per element of that input as frozen at Run start, and
