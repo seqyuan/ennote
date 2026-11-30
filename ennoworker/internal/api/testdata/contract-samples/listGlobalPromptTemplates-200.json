@@ -1,0 +1,52 @@
+{
+  "data": {
+    "diagnostics": [],
+    "globalRecoveryMode": false,
+    "globalTemplates": [
+      {
+        "argumentHint": "<text>",
+        "description": "contract sample template updated",
+        "editable": true,
+        "name": "contract-template",
+        "valid": true
+      }
+    ],
+    "templates": [
+      {
+        "argumentHint": "<text>",
+        "description": "contract sample template updated",
+        "editable": true,
+        "name": "contract-template",
+        "source": "global"
+      },
+      {
+        "argumentHint": "<path or snippet>",
+        "description": "Explain how a piece of code works in simple terms",
+        "editable": false,
+        "name": "explain",
+        "source": "builtin"
+      },
+      {
+        "argumentHint": "<description of the bug>",
+        "description": "Fix a bug or issue described in the prompt",
+        "editable": false,
+        "name": "fix",
+        "source": "builtin"
+      },
+      {
+        "argumentHint": "<path> [focus]",
+        "description": "Code review for correctness, edge cases, and regression risk",
+        "editable": false,
+        "name": "review",
+        "source": "builtin"
+      },
+      {
+        "argumentHint": "[text or 'conversation']",
+        "description": "Summarize the preceding conversation or a given text",
+        "editable": false,
+        "name": "summarize",
+        "source": "builtin"
+      }
+    ]
+  }
+}

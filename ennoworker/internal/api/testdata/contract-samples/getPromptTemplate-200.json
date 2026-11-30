@@ -1,0 +1,9 @@
+{
+  "data": {
+    "argumentHint": "<text>",
+    "body": "Say $1\n",
+    "description": "contract sample template",
+    "name": "contract-template",
+    "source": "global"
+  }
+}

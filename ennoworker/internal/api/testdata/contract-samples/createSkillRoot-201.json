@@ -1,0 +1,12 @@
+{
+  "data": {
+    "agentKind": "generic",
+    "createdAt": "2026-01-01T00:00:49Z",
+    "enabled": true,
+    "id": "root-e1c8a0547c8bb269",
+    "name": "contract skills",
+    "path": "/contract/skills",
+    "priority": 10,
+    "updatedAt": "2026-01-01T00:00:49Z"
+  }
+}

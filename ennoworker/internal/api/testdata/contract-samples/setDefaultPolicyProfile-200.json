@@ -1,0 +1,14 @@
+{
+  "data": {
+    "config": {
+      "mode": "ask"
+    },
+    "createdAt": "2026-01-01T00:00:53Z",
+    "id": "custom-tool-contract-default-policy-v001",
+    "kind": "tool",
+    "name": "contract default policy",
+    "status": "active",
+    "updatedAt": "2026-01-01T00:00:53Z",
+    "version": 1
+  }
+}

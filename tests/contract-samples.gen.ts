@@ -311,6 +311,13 @@ export const createGraph201: WorkerOperationResponse<"createGraph", 201> = {
   }
 };
 
+/** createHostDirectory answering 201. */
+export const createHostDirectory201: WorkerOperationResponse<"createHostDirectory", 201> = {
+  "data": {
+    "path": "<temp-path>"
+  }
+};
+
 /** createModelProfile answering 201. */
 export const createModelProfile201: WorkerOperationResponse<"createModelProfile", 201> = {
   "data": {
@@ -457,6 +464,20 @@ export const createSessionBranch201: WorkerOperationResponse<"createSessionBranc
   }
 };
 
+/** createSkillRoot answering 201. */
+export const createSkillRoot201: WorkerOperationResponse<"createSkillRoot", 201> = {
+  "data": {
+    "agentKind": "generic",
+    "createdAt": "2026-01-01T00:00:49Z",
+    "enabled": true,
+    "id": "root-e1c8a0547c8bb269",
+    "name": "contract skills",
+    "path": "/contract/skills",
+    "priority": 10,
+    "updatedAt": "2026-01-01T00:00:49Z"
+  }
+};
+
 /** decideDelegationApproval answering 200. */
 export const decideDelegationApproval200: WorkerOperationResponse<"decideDelegationApproval", 200> = {
   "data": {
@@ -522,6 +543,16 @@ export const decideToolApproval404: WorkerOperationResponse<"decideToolApproval"
 export const dismissAttention200: WorkerOperationResponse<"dismissAttention", 200> = {
   "data": {
     "status": "dismissed"
+  }
+};
+
+/** expandPromptTemplate answering 200. */
+export const expandPromptTemplate200: WorkerOperationResponse<"expandPromptTemplate", 200> = {
+  "data": {
+    "case": "matched",
+    "diagnostics": [],
+    "name": "contract-template",
+    "text": "Say hello again\n"
   }
 };
 
@@ -771,6 +802,17 @@ export const getGraphLocalHero200: WorkerOperationResponse<"getGraphLocalHero", 
 export const getLiveness200: WorkerOperationResponse<"getLiveness", 200> = {
   "data": {
     "status": "live"
+  }
+};
+
+/** getPromptTemplate answering 200. */
+export const getPromptTemplate200: WorkerOperationResponse<"getPromptTemplate", 200> = {
+  "data": {
+    "argumentHint": "<text>",
+    "body": "Say $1\n",
+    "description": "contract sample template",
+    "name": "contract-template",
+    "source": "global"
   }
 };
 
@@ -1398,6 +1440,60 @@ export const listGlobalHeroes200: WorkerOperationResponse<"listGlobalHeroes", 20
   ]
 };
 
+/** listGlobalPromptTemplates answering 200. */
+export const listGlobalPromptTemplates200: WorkerOperationResponse<"listGlobalPromptTemplates", 200> = {
+  "data": {
+    "diagnostics": [],
+    "globalRecoveryMode": false,
+    "globalTemplates": [
+      {
+        "argumentHint": "<text>",
+        "description": "contract sample template updated",
+        "editable": true,
+        "name": "contract-template",
+        "valid": true
+      }
+    ],
+    "templates": [
+      {
+        "argumentHint": "<text>",
+        "description": "contract sample template updated",
+        "editable": true,
+        "name": "contract-template",
+        "source": "global"
+      },
+      {
+        "argumentHint": "<path or snippet>",
+        "description": "Explain how a piece of code works in simple terms",
+        "editable": false,
+        "name": "explain",
+        "source": "builtin"
+      },
+      {
+        "argumentHint": "<description of the bug>",
+        "description": "Fix a bug or issue described in the prompt",
+        "editable": false,
+        "name": "fix",
+        "source": "builtin"
+      },
+      {
+        "argumentHint": "<path> [focus]",
+        "description": "Code review for correctness, edge cases, and regression risk",
+        "editable": false,
+        "name": "review",
+        "source": "builtin"
+      },
+      {
+        "argumentHint": "[text or 'conversation']",
+        "description": "Summarize the preceding conversation or a given text",
+        "editable": false,
+        "name": "summarize",
+        "source": "builtin"
+      }
+    ]
+  }
+};
+
 /** listGraphBindings answering 200. */
 export const listGraphBindings200: WorkerOperationResponse<"listGraphBindings", 200> = {
   "data": [
@@ -1442,6 +1538,32 @@ export const listGraphs200: WorkerOperationResponse<"listGraphs", 200> = {
       "path": "<temp-path>"
     }
   ]
+};
+
+/** listHostDirectories answering 200. */
+export const listHostDirectories200: WorkerOperationResponse<"listHostDirectories", 200> = {
+  "data": {
+    "crumbs": [
+      {
+        "hidden": false,
+        "name": "<temp-path>",
+        "path": "<temp-path>"
+      }
+    ],
+    "entries": [
+      {
+        "hidden": false,
+        "name": "contract-workspace",
+        "path": "<temp-path>"
+      }
+    ],
+    "home": "<temp-path>",
+    "path": "<temp-path>",
+    "roots": [
+      "<temp-path>"
+    ],
+    "truncated": false
+  }
 };
 
 /** listModelProfiles answering 200. */
@@ -1759,6 +1881,50 @@ export const listProjects200: WorkerOperationResponse<"listProjects", 200> = {
   ]
 };
 
+/** listPromptTemplates answering 200. */
+export const listPromptTemplates200: WorkerOperationResponse<"listPromptTemplates", 200> = {
+  "data": {
+    "diagnostics": [],
+    "templates": [
+      {
+        "argumentHint": "<text>",
+        "description": "contract sample template updated",
+        "editable": true,
+        "name": "contract-template",
+        "source": "global"
+      },
+      {
+        "argumentHint": "<path or snippet>",
+        "description": "Explain how a piece of code works in simple terms",
+        "editable": false,
+        "name": "explain",
+        "source": "builtin"
+      },
+      {
+        "argumentHint": "<description of the bug>",
+        "description": "Fix a bug or issue described in the prompt",
+        "editable": false,
+        "name": "fix",
+        "source": "builtin"
+      },
+      {
+        "argumentHint": "<path> [focus]",
+        "description": "Code review for correctness, edge cases, and regression risk",
+        "editable": false,
+        "name": "review",
+        "source": "builtin"
+      },
+      {
+        "argumentHint": "[text or 'conversation']",
+        "description": "Summarize the preceding conversation or a given text",
+        "editable": false,
+        "name": "summarize",
+        "source": "builtin"
+      }
+    ]
+  }
+};
+
 /** listProviderProfiles answering 200. */
 export const listProviderProfiles200: WorkerOperationResponse<"listProviderProfiles", 200> = {
   "data": [
@@ -2040,6 +2206,24 @@ export const listSessionMessages200: WorkerOperationResponse<"listSessionMessage
 /** listSessions answering 200. */
 export const listSessions200: WorkerOperationResponse<"listSessions", 200> = {
   "data": []
+};
+
+/** listSkillRoots answering 200. */
+export const listSkillRoots200: WorkerOperationResponse<"listSkillRoots", 200> = {
+  "data": {
+    "items": [
+      {
+        "agentKind": "generic",
+        "createdAt": "2026-01-01T00:00:52Z",
+        "enabled": true,
+        "id": "root-e1c8a0547c8bb269",
+        "name": "skills",
+        "path": "/contract/skills",
+        "priority": 10,
+        "updatedAt": "2026-01-01T00:00:52Z"
+      }
+    ]
+  }
 };
 
 /** listSkills answering 200. */
@@ -2357,6 +2541,22 @@ export const setDefaultModelProfile200: WorkerOperationResponse<"setDefaultModel
   }
 };
 
+/** setDefaultPolicyProfile answering 200. */
+export const setDefaultPolicyProfile200: WorkerOperationResponse<"setDefaultPolicyProfile", 200> = {
+  "data": {
+    "config": {
+      "mode": "ask"
+    },
+    "createdAt": "2026-01-01T00:00:53Z",
+    "id": "custom-tool-contract-default-policy-v001",
+    "kind": "tool",
+    "name": "contract default policy",
+    "status": "active",
+    "updatedAt": "2026-01-01T00:00:53Z",
+    "version": 1
+  }
+};
+
 /** submitInvocation answering 202. */
 export const submitInvocation202: WorkerOperationResponse<"submitInvocation", 202> = {
   "data": {
@@ -2588,6 +2788,13 @@ export const updateGraphLocalHero200: WorkerOperationResponse<"updateGraphLocalH
   }
 };
 
+/** updatePromptTemplate answering 200. */
+export const updatePromptTemplate200: WorkerOperationResponse<"updatePromptTemplate", 200> = {
+  "data": {
+    "updated": "contract-template"
+  }
+};
+
 /** updateSession answering 200. */
 export const updateSession200: WorkerOperationResponse<"updateSession", 200> = {
   "data": {
@@ -2600,5 +2807,19 @@ export const updateSession200: WorkerOperationResponse<"updateSession", 200> = {
     "status": "active",
     "title": "contract inspection renamed",
     "updatedAt": "2026-01-01T00:00:39Z"
+  }
+};
+
+/** updateSkillRoot answering 200. */
+export const updateSkillRoot200: WorkerOperationResponse<"updateSkillRoot", 200> = {
+  "data": {
+    "agentKind": "generic",
+    "createdAt": "2026-01-01T00:00:50Z",
+    "enabled": true,
+    "id": "root-e1c8a0547c8bb269",
+    "name": "contract skills renamed",
+    "path": "/contract/skills",
+    "priority": 20,
+    "updatedAt": "2026-01-01T00:00:51Z"
   }
 };

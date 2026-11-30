@@ -23,6 +23,7 @@ import (
 	"github.com/seqyuan/ennote/ennoworker/internal/fileconfig"
 	"github.com/seqyuan/ennote/ennoworker/internal/globalsource"
 	"github.com/seqyuan/ennote/ennoworker/internal/projectstore"
+	"github.com/seqyuan/ennote/ennoworker/internal/prompts"
 	"github.com/seqyuan/ennote/ennoworker/internal/skillsmgmt"
 	"github.com/seqyuan/ennote/ennoworker/internal/store"
 	"github.com/seqyuan/ennote/ennoworker/internal/systemprompt"
@@ -1682,6 +1683,100 @@ func TestContractSamples(t *testing.T) {
 	samples.record(contractSampleRequest{
 		method: http.MethodPut, route: "/v1/model-profiles/{modelID}/default", auth: true,
 		values: map[string]string{"modelID": url.PathEscape(modelProfile.ID)}, status: http.StatusOK,
+	})
+
+	// Prompt templates. The service reads the same trust store the workspace
+	// trust grant above wrote to, so the project catalog resolves without a
+	// second grant.
+	promptsHome := t.TempDir()
+	globalPrompts, err := prompts.OpenGlobalStore(promptsHome)
+	require.NoError(t, err)
+	t.Cleanup(func() { globalPrompts.Close() })
+	builtinPrompts, err := prompts.LoadBuiltins()
+	require.NoError(t, err)
+	server.Prompts = &prompts.Service{
+		HomeDir: promptsHome, Projects: server.Projects, TrustStore: trustStore,
+		Builtins: builtinPrompts, GlobalStore: globalPrompts,
+	}
+	// The create answers 201 with no body, so it is fixture setup, not a sample.
+	templateCreated := request(t, handler, http.MethodPost, "/v1/prompt-templates",
+		map[string]any{
+			"name": "contract-template", "description": "contract sample template",
+			"argumentHint": "<text>", "body": "Say $1",
+		}, true)
+	require.Equal(t, http.StatusCreated, templateCreated.Code, templateCreated.Body.String())
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/prompt-templates/{name}", auth: true,
+		values: map[string]string{"name": "contract-template"}, status: http.StatusOK,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodPut, route: "/v1/prompt-templates/{name}", auth: true,
+		values: map[string]string{"name": "contract-template"},
+		body: map[string]any{
+			"description": "contract sample template updated",
+			"argumentHint": "<text>", "body": "Say $1 again",
+		},
+		status: http.StatusOK,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/prompt-templates", auth: true, status: http.StatusOK,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/projects/{projectID}/prompt-templates", auth: true,
+		values: projectRoute, status: http.StatusOK,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/projects/{projectID}/prompt-templates/expand", auth: true,
+		values: projectRoute, body: map[string]any{"invocation": "/contract-template hello"},
+		status: http.StatusOK,
+	})
+
+	// Skill roots live in the settings file store, and their routes only register
+	// when SkillRoots is wired, so the mux is rebuilt after attaching it.
+	server.SkillRoots = &store.SkillRootRepo{Settings: &fileconfig.SettingsStore{
+		Path: filepath.Join(t.TempDir(), "settings.json"),
+	}}
+	handler = server.Handler()
+	samples.handler = handler
+	// A file-backed root id is a digest of its path, which the normalizer does
+	// not rewrite; a synthetic constant path keeps the id stable across runs.
+	skillRootCreated := samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/skills/roots", auth: true,
+		body:   map[string]any{"name": "contract skills", "path": "/contract/skills", "priority": 10},
+		status: http.StatusCreated,
+	})
+	var createdSkillRoot store.SkillRoot
+	decodeData(t, skillRootCreated, &createdSkillRoot)
+	samples.record(contractSampleRequest{
+		method: http.MethodPatch, route: "/v1/skills/roots/{rootID}", auth: true,
+		values: map[string]string{"rootID": createdSkillRoot.ID},
+		body:   map[string]any{"name": "contract skills renamed", "priority": 20},
+		status: http.StatusOK,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/skills/roots", auth: true, status: http.StatusOK,
+	})
+
+	// The host picker: the listing lands on HostHome, which already holds the
+	// fixture workspace; the create adds one directory under it.
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/host/directories", auth: true, status: http.StatusOK,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/host/directories", auth: true,
+		body:   map[string]any{"path": server.HostHome, "name": "contract-uploads"},
+		status: http.StatusCreated,
+	})
+
+	// Setting the global default answers the full profile, not just the flag.
+	defaultPolicy, err := server.Policies.CreateVersion(context.Background(), store.CreatePolicyInput{
+		Name: "contract default policy", Kind: domain.PolicyKindTool,
+		Config: json.RawMessage(`{"mode":"ask"}`),
+	})
+	require.NoError(t, err)
+	samples.record(contractSampleRequest{
+		method: http.MethodPut, route: "/v1/policy-profiles/{policyID}/default", auth: true,
+		values: map[string]string{"policyID": defaultPolicy.ID}, status: http.StatusOK,
 	})
 
 	if os.Getenv(contractSampleUpdateEnv) != "1" {

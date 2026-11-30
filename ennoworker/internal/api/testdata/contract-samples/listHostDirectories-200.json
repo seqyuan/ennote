@@ -1,0 +1,24 @@
+{
+  "data": {
+    "crumbs": [
+      {
+        "hidden": false,
+        "name": "<temp-path>",
+        "path": "<temp-path>"
+      }
+    ],
+    "entries": [
+      {
+        "hidden": false,
+        "name": "contract-workspace",
+        "path": "<temp-path>"
+      }
+    ],
+    "home": "<temp-path>",
+    "path": "<temp-path>",
+    "roots": [
+      "<temp-path>"
+    ],
+    "truncated": false
+  }
+}
