@@ -44,7 +44,7 @@ func (r *ApprovalRepo) SuspendQuestion(ctx context.Context, runID string, schema
 		return nil, fmt.Errorf("question payload is required")
 	}
 	return r.suspend(ctx, runID, schemaVersion, iteration, batchDigest, state,
-		domain.ApprovalKindQuestion, nil, questions, nil)
+		domain.ApprovalKindQuestion, []domain.ApprovalItem{}, questions, nil)
 }
 
 func (r *ApprovalRepo) suspend(ctx context.Context, runID string, schemaVersion, iteration int,
