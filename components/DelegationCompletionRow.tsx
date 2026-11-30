@@ -7,11 +7,10 @@ import type { components } from "@/lib/worker-api.gen";
 
 type DelegationCompletion = components["schemas"]["DelegationCompletion"];
 
-function boundedResult(result?: Record<string, unknown>): string {
+function boundedResult(result?: string): string {
   if (!result) return "";
-  const text = typeof result === "string" ? result : JSON.stringify(result);
-  if (text.length > 300) return text.slice(0, 300) + "…";
-  return text;
+  if (result.length > 300) return result.slice(0, 300) + "…";
+  return result;
 }
 
 // DelegationCompletionRow renders one background delegation delivery as a

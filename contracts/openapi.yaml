@@ -2718,12 +2718,15 @@ paths:
                 allOf:
                   - $ref: "#/components/schemas/Envelope"
                   - type: object
-                    additionalProperties: false
-                    required: [generation, childRunIds]
                     properties:
-                      generation: { $ref: "#/components/schemas/DelegationGeneration" }
-                      childRunIds: { type: array, items: { type: string } }
-                      approval: { $ref: "#/components/schemas/DelegationApprovalRequest" }
+                      data:
+                        type: object
+                        additionalProperties: false
+                        required: [generation, childRunIds]
+                        properties:
+                          generation: { $ref: "#/components/schemas/DelegationGeneration" }
+                          childRunIds: { type: array, items: { type: string } }
+                          approval: { $ref: "#/components/schemas/DelegationApprovalRequest" }
         "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
@@ -2778,11 +2781,14 @@ paths:
                 allOf:
                   - $ref: "#/components/schemas/Envelope"
                   - type: object
-                    additionalProperties: false
-                    required: [approval, childRunIds]
                     properties:
-                      approval: { $ref: "#/components/schemas/DelegationApprovalRequest" }
-                      childRunIds: { type: array, items: { type: string } }
+                      data:
+                        type: object
+                        additionalProperties: false
+                        required: [approval, childRunIds]
+                        properties:
+                          approval: { $ref: "#/components/schemas/DelegationApprovalRequest" }
+                          childRunIds: { type: array, items: { type: string } }
         "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
@@ -2805,11 +2811,14 @@ paths:
                 allOf:
                   - $ref: "#/components/schemas/Envelope"
                   - type: object
-                    additionalProperties: false
-                    required: [handle]
                     properties:
-                      handle: { $ref: "#/components/schemas/DelegationHandle" }
-                      completion: { $ref: "#/components/schemas/DelegationCompletion" }
+                      data:
+                        type: object
+                        additionalProperties: false
+                        required: [handle]
+                        properties:
+                          handle: { $ref: "#/components/schemas/DelegationHandle" }
+                          completion: { $ref: "#/components/schemas/DelegationCompletion" }
         "404": { $ref: "#/components/responses/Error" }
         "500": { $ref: "#/components/responses/Error" }
   /v1/sessions/{sessionID}/delegation-handles:
@@ -3746,11 +3755,14 @@ paths:
                 allOf:
                   - $ref: "#/components/schemas/Envelope"
                   - type: object
-                    additionalProperties: false
-                    required: [generation]
                     properties:
-                      generation: { $ref: "#/components/schemas/DelegationGeneration" }
-                      childRunId: { type: string }
+                      data:
+                        type: object
+                        additionalProperties: false
+                        required: [generation]
+                        properties:
+                          generation: { $ref: "#/components/schemas/DelegationGeneration" }
+                          childRunId: { type: string }
         "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
@@ -5497,8 +5509,8 @@ components:
         summary: { type: string }
         artifactRefs:
           type: array
-          items: { type: object }
-        payload: { type: object }
+          items: {}
+        payload: {}
     SubmitBlocker:
       type: string
       enum: [missing_evidence, needs_user_input, external_wait]
@@ -6031,8 +6043,10 @@ components:
         reusedAttempts:
           type: array
           items: { $ref: "#/components/schemas/DelegationAttemptReference" }
-        authorizationSnapshot: { type: object }
-        budgetSnapshot: { type: object }
+        authorizationSnapshot:
+          type: array
+          items: { type: object, additionalProperties: { type: string } }
+        budgetSnapshot: { $ref: "#/components/schemas/DelegationBudgetCeiling" }
         clientRequestId: { type: string }
         createdAt: { type: string, format: date-time }
         completedAt: { type: string, format: date-time }
@@ -6084,7 +6098,15 @@ components:
         status: { type: string, enum: [pending, approved, rejected, cancelled] }
         items:
           type: array
-          items: { type: object }
+          items:
+            type: object
+            additionalProperties: false
+            required: [itemId, name, retryOfAttemptId, budget]
+            properties:
+              itemId: { type: string }
+              name: { type: string }
+              retryOfAttemptId: { type: string }
+              budget: { $ref: "#/components/schemas/DelegationBudgetCeiling" }
         requestedAt: { type: string, format: date-time }
         resolvedAt: { type: string, format: date-time }
     DelegationHandle:
@@ -6121,7 +6143,7 @@ components:
         sessionId: { type: string }
         generation: { type: integer }
         kind: { type: string, enum: [completed, partial, failed, cancelled] }
-        result: { type: object }
+        result: { type: string }
         resultDigest: { type: string }
         sequence: { type: integer }
         deliveryStatus: { type: string, enum: [pending, consumed_by_parent, notified, resume_queued, resume_completed] }

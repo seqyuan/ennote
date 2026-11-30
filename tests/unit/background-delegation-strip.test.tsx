@@ -33,7 +33,7 @@ function completion(overrides: Partial<DelegationCompletion> = {}): DelegationCo
     sessionId: "session-1",
     generation: 0,
     kind: "completed",
-    result: {},
+    result: "",
     resultDigest: "sha256:aa",
     sequence: 1,
     deliveryStatus: "consumed_by_parent",

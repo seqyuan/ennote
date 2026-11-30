@@ -3760,8 +3760,8 @@ export interface components {
             status: "completed" | "blocked" | "needs_input";
             blocker?: components["schemas"]["SubmitBlocker"];
             summary: string;
-            artifactRefs?: Record<string, never>[];
-            payload?: Record<string, never>;
+            artifactRefs?: unknown[];
+            payload?: unknown;
         };
         /**
          * @description The typed reason of a `blocked` or `needs_input` result, so a reader does
@@ -4186,8 +4186,10 @@ export interface components {
             status: "awaiting_authorization" | "queued" | "running" | "settled" | "failed" | "cancelled";
             retrySelection: string[];
             reusedAttempts: components["schemas"]["DelegationAttemptReference"][];
-            authorizationSnapshot?: Record<string, never>;
-            budgetSnapshot?: Record<string, never>;
+            authorizationSnapshot?: {
+                [key: string]: string;
+            }[];
+            budgetSnapshot?: components["schemas"]["DelegationBudgetCeiling"];
             clientRequestId: string;
             /** Format: date-time */
             createdAt: string;
@@ -4226,7 +4228,12 @@ export interface components {
             sessionId: string;
             /** @enum {string} */
             status: "pending" | "approved" | "rejected" | "cancelled";
-            items: Record<string, never>[];
+            items: {
+                itemId: string;
+                name: string;
+                retryOfAttemptId: string;
+                budget: components["schemas"]["DelegationBudgetCeiling"];
+            }[];
             /** Format: date-time */
             requestedAt: string;
             /** Format: date-time */
@@ -4259,7 +4266,7 @@ export interface components {
             generation: number;
             /** @enum {string} */
             kind: "completed" | "partial" | "failed" | "cancelled";
-            result: Record<string, never>;
+            result: string;
             resultDigest: string;
             sequence: number;
             /** @enum {string} */
@@ -8225,9 +8232,11 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope"] & {
-                        generation: components["schemas"]["DelegationGeneration"];
-                        childRunIds: string[];
-                        approval?: components["schemas"]["DelegationApprovalRequest"];
+                        data?: {
+                            generation: components["schemas"]["DelegationGeneration"];
+                            childRunIds: string[];
+                            approval?: components["schemas"]["DelegationApprovalRequest"];
+                        };
                     };
                 };
             };
@@ -8292,8 +8301,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope"] & {
-                        approval: components["schemas"]["DelegationApprovalRequest"];
-                        childRunIds: string[];
+                        data?: {
+                            approval: components["schemas"]["DelegationApprovalRequest"];
+                            childRunIds: string[];
+                        };
                     };
                 };
             };
@@ -8322,8 +8333,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope"] & {
-                        handle: components["schemas"]["DelegationHandle"];
-                        completion?: components["schemas"]["DelegationCompletion"];
+                        data?: {
+                            handle: components["schemas"]["DelegationHandle"];
+                            completion?: components["schemas"]["DelegationCompletion"];
+                        };
                     };
                 };
             };
@@ -9393,8 +9406,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope"] & {
-                        generation: components["schemas"]["DelegationGeneration"];
-                        childRunId?: string;
+                        data?: {
+                            generation: components["schemas"]["DelegationGeneration"];
+                            childRunId?: string;
+                        };
                     };
                 };
             };
