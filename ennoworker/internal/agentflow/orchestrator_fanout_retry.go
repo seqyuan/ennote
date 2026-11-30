@@ -158,8 +158,11 @@ func (o *Orchestrator) runFanOutTask(ctx context.Context, runID string, flow *do
 			return o.cancelRemaining(ctx, runID)
 		}
 		// Settle this round's instances: succeeded -> completed + payload, anything
-		// else -> failed (the retry budget decides whether it runs again).
+		// else -> failed (the retry budget decides whether it runs again). A failed
+		// instance whose durable code names a delayable infra condition is collected
+		// for a node-level hold below instead of spending its per-instance retry.
 		var newlyCompleted []int
+		infraKind := ""
 		for _, i := range toDispatch {
 			childID := roundChildIDs[i]
 			status := statuses[childID]
@@ -170,6 +173,15 @@ func (o *Orchestrator) runFanOutTask(ctx context.Context, runID string, flow *do
 					failCode = "task_cancelled"
 				case domain.RunInterrupted:
 					failCode = "task_interrupted"
+				case domain.RunFailed:
+					code, _ := o.Children.ChildFailureCode(ctx, childID)
+					if kind := infraHoldKind(code); kind != "" {
+						// auth_required outranks rate_limited: a credential the user
+						// must fix is the more actionable reason to surface.
+						if infraKind == "" || kind == infraHoldAuthRequired {
+							infraKind = kind
+						}
+					}
 				}
 				continue
 			}
@@ -218,6 +230,17 @@ func (o *Orchestrator) runFanOutTask(ctx context.Context, runID string, flow *do
 			if violation := outputSchemaViolation(task.Outputs, instances[i].OutputRef); violation != nil {
 				return o.foldOutputSchemaViolation(ctx, runID, node, instances[i].ChildRunID, instances[i].OutputRef, violation)
 			}
+		}
+		// An infra failure this round holds the WHOLE node (the product verdicts above
+		// already had precedence): the delay reuses the node-level resume_at gate, so
+		// the main loop waits and re-dispatches fan_out without spending per-instance
+		// retry. Completed instances keep their folded output and billing; the resume
+		// path re-runs only the rest from attempt 0. A mixed round (one product failure,
+		// one infra) holds together and re-dispatches together — the v1 trade-off.
+		if infraKind != "" {
+			node.ChildRunIDs = fanOutChildIDs(instances)
+			o.holdTask(ctx, runID, def, node, infraKind, total, nil)
+			return nil
 		}
 	}
 
