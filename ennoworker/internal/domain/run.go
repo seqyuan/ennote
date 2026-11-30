@@ -340,6 +340,7 @@ const (
 	ErrorFanOutCountOutOfRange           ErrorCode = "fan_out_count_out_of_range"
 	ErrorFanOutOverValueNotList          ErrorCode = "fan_out_over_value_not_list"
 	ErrorFanOutItemNotScalar             ErrorCode = "fan_out_item_not_scalar"
+	ErrorInputTypeMismatch               ErrorCode = "input_type_mismatch"
 )
 
 type CodedError struct {
