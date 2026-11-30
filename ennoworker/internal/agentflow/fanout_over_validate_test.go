@@ -56,6 +56,51 @@ func TestValidationFanOutMinFloor(t *testing.T) {
 	assert.True(t, hasCode(result, "fan_out_range_invalid"), "%v", result.Diagnostics)
 }
 
+// {item} is only legal where there is a list to bind it: a fan_out task with
+// over. Anywhere else it would reach the child as the literal text "{item}".
+func TestValidationItemReference(t *testing.T) {
+	withGoal := func(goal, fanOut string) string {
+		return `schemaVersion: 1
+id: x
+inputs:
+  samples: {type: list, items: string}
+budget: {max_total_tokens: 10000}
+tasks:
+  fan:
+    hero: reader@1
+    goal: "` + goal + `"
+    fan_out: ` + fanOut + `
+`
+	}
+
+	result := validateDef(t, withGoal("scan {item}", `{min: 0, max: 8, over: samples}`))
+	assert.True(t, result.Valid, "%v", result.Diagnostics)
+
+	cases := []struct {
+		name string
+		yaml string
+		code string
+	}{
+		{"no fan_out at all", `schemaVersion: 1
+id: x
+budget: {max_total_tokens: 10000}
+tasks:
+  solo:
+    hero: reader@1
+    goal: "scan {item}"
+`, "item_ref_without_fan_out"},
+		{"fan_out without over has no list to bind", withGoal("scan {item}", `{min: 2, max: 8}`), "item_ref_without_fan_out"},
+		{"scalar elements have no fields", withGoal("scan {item.path}", `{min: 0, max: 8, over: samples}`), "fan_out_item_field_unsupported"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			result := validateDef(t, tc.yaml)
+			assert.False(t, result.Valid)
+			assert.True(t, hasCode(result, tc.code), "%v", result.Diagnostics)
+		})
+	}
+}
+
 // The admission gate has to count the upper bound when the count comes from a
 // list, and its message has to name the field the author wrote.
 func TestValidationFanOutOverAdmissionCountsMax(t *testing.T) {

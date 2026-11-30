@@ -452,6 +452,20 @@ func (v *Validator) validateGoalReferences(ctx context.Context, add func(Validat
 			}
 		case refFlowVars:
 			// flow.vars.y is allowed; the value is provided at run time.
+		case refItem:
+			// {item} is bound per instance from the over list, so it only means
+			// something where there is a list. Elsewhere - including a min-only
+			// fan_out - it would reach the child as the literal text "{item}".
+			if task.FanOut == nil {
+				add(v.fail("item_ref_without_fan_out",
+					fmt.Sprintf("task %q uses {item} but declares no fan_out", taskName), field))
+			} else if strings.TrimSpace(task.FanOut.Over) == "" {
+				add(v.fail("item_ref_without_fan_out",
+					fmt.Sprintf("task %q uses {item} but its fan_out declares no over; there is no list to bind", taskName), field))
+			}
+		case refItemField:
+			add(v.fail("fan_out_item_field_unsupported",
+				fmt.Sprintf("task %q uses {%s}; v1 list elements are scalars, so {item} has no fields", taskName, ref.Raw), field))
 		case refForbidden:
 			add(v.fail("goal_reference_forbidden", fmt.Sprintf("task %q uses forbidden goal reference {%s}", taskName, ref.Raw), field))
 		case refMalformed:
@@ -914,6 +928,8 @@ const (
 	refInput refKind = iota
 	refTask
 	refFlowVars
+	refItem
+	refItemField
 	refForbidden
 	refMalformed
 )
@@ -928,8 +944,9 @@ type goalRef struct {
 var goalRefPattern = regexp.MustCompile(`\{([^{}]+)\}`)
 
 // parseGoalReferences extracts every {…} token from a goal template. The
-// allowed vocabulary: {inputs.x}, {task.X.output(.field)}, {flow.vars.y}.
-// Anything else is classified forbidden or malformed.
+// allowed vocabulary: {inputs.x}, {task.X.output(.field)}, {flow.vars.y}, and
+// {item} inside a fan_out task. Anything else is classified forbidden or
+// malformed.
 func parseGoalReferences(goal string) []goalRef {
 	var refs []goalRef
 	for _, match := range goalRefPattern.FindAllStringSubmatch(goal, -1) {
@@ -946,6 +963,10 @@ func parseGoalReferences(goal string) []goalRef {
 			ref.Task = strings.TrimSpace(task)
 		case raw == "flow.vars" || strings.HasPrefix(raw, "flow.vars."):
 			ref.Kind = refFlowVars
+		case raw == "item":
+			ref.Kind = refItem
+		case strings.HasPrefix(raw, "item."):
+			ref.Kind = refItemField
 		case strings.HasPrefix(raw, "prev."):
 			ref.Kind = refForbidden
 		default:

@@ -10,24 +10,30 @@ import (
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
 )
 
-// runFanOutTask executes a read-only fan_out task: exactly N = min parallel
-// child Runs, each a separate delegation group; results aggregate by instance
-// order into one checkpoint (a JSON array); any instance failure fails the
-// task; usage accumulates into the flow budget; cancellation covers every
-// instance.
+// runFanOutTask executes a read-only fan_out task: one child Run per instance,
+// each a separate delegation group; results aggregate by instance order into one
+// checkpoint (a JSON array); any instance failure fails the task; usage
+// accumulates into the flow budget; cancellation covers every instance.
+//
+// The instance count comes from the same frozen inputs the freeze gate checked,
+// so the count that was admitted is the count that runs.
 func (o *Orchestrator) runFanOutTask(ctx context.Context, runID string, flow *domain.RunAgentFlow,
-	node *domain.RunAgentFlowNode, task domain.FlowTask, goal string) error {
-	count := task.FanOut.Min
-	if count < 1 {
-		count = 1
-	}
+	node *domain.RunAgentFlowNode, task domain.FlowTask, goal string, inputs map[string]any) error {
 	budget := taskBudgetCeiling(node)
 	// Claim the node before dispatching (CAS pending/interrupted -> running).
+	// The claim precedes the expansion check because failTask's CAS expects
+	// running: a plan failure on an unclaimed node would lose its code.
 	if err := o.Store.UpdateNode(ctx, runID, NodeUpdate{
 		TaskIndex: node.TaskIndex, ExpectedStates: []domain.FlowNodeState{domain.FlowNodePending, domain.FlowNodeInterrupted},
 		SetState: domain.FlowNodeRunning, GoalText: goal,
 	}); err != nil {
 		return err
+	}
+	items, count, err := FanOutExpansion(task, inputs)
+	if err != nil {
+		o.failTask(ctx, runID, node, string(domain.ErrorCodeOf(err)))
+		o.fail(ctx, runID, fmt.Sprintf("fan_out task %q could not plan its instances: %v", node.Handle, err))
+		return nil
 	}
 	childIDs := make([]string, 0, count)
 	for i := 0; i < count; i++ {
@@ -35,11 +41,15 @@ func (o *Orchestrator) runFanOutTask(ctx context.Context, runID string, flow *do
 			_ = o.cancelRemaining(ctx, runID)
 			return nil
 		}
+		assignment := goal
+		if items != nil {
+			assignment = ExpandItemGoal(goal, items[i])
+		}
 		child, err := o.Children.CreateTaskChild(ctx, runID, flow.SessionID, ChildSpec{
 			Handle:        fmt.Sprintf("%s-%d", node.Handle, i),
 			HeroVersionID: node.HeroVersionID,
 			Skills:        frozenSkillRefs(node),
-			Assignment:    goal, Budget: budget,
+			Assignment:    assignment, Budget: budget,
 			HeroDefinitionJSON: node.HeroDefinitionJSON,
 		})
 		if err != nil {

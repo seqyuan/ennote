@@ -31,24 +31,44 @@ func scalarPortType(itemType string) bool {
 //
 // Without Over the count is Min, unchanged.
 func FanOutInstanceCount(task domain.FlowTask, inputs map[string]any) (int, error) {
+	_, count, err := FanOutExpansion(task, inputs)
+	return count, err
+}
+
+// FanOutExpansion resolves both the elements and the count, so the gate that
+// admits the count and the loop that walks the elements cannot disagree.
+func FanOutExpansion(task domain.FlowTask, inputs map[string]any) ([]any, int, error) {
 	if task.FanOut == nil {
-		return 1, nil
+		return nil, 1, nil
 	}
 	fanOut := task.FanOut
+	var items []any
 	count := fanOut.Min
 	if over := strings.TrimSpace(fanOut.Over); over != "" {
-		items, err := FanOutItems(task, inputs)
+		var err error
+		items, err = FanOutItems(task, inputs)
 		if err != nil {
-			return 0, err
+			return nil, 0, err
 		}
 		count = len(items)
 	}
 	if count < fanOut.Min || count > fanOut.Max {
-		return 0, domain.NewCodedError(domain.ErrorFanOutCountOutOfRange,
+		return nil, 0, domain.NewCodedError(domain.ErrorFanOutCountOutOfRange,
 			fmt.Errorf("fan_out over %q resolved %d instances, outside the declared range %d..%d",
 				strings.TrimSpace(fanOut.Over), count, fanOut.Min, fanOut.Max))
 	}
-	return count, nil
+	return items, count, nil
+}
+
+// ExpandItemGoal binds {item} to one element. It runs AFTER the goal template's
+// inputs/task/flow.vars references are resolved, and it is a pure function of
+// the resolved template and the frozen element: re-dispatching the same instance
+// therefore produces the same goal, which is what makes a retry the same work.
+//
+// The node's recorded goal keeps {item} unexpanded - one node, N instances, and
+// the instance's own goal lives on its own child Run.
+func ExpandItemGoal(goal string, item any) string {
+	return strings.ReplaceAll(goal, "{item}", stringifyValue(item))
 }
 
 // FanOutItems reads the frozen list a fan_out task expands over, in element
