@@ -2642,6 +2642,8 @@ export interface components {
             childRunId?: string;
             /** @description The full child set of a fan-out task */
             childRunIds?: string[];
+            /** @description Per-instance durable state of a fan-out task, indexed by instance ordinal; absent for non-fan-out nodes */
+            fanOutInstances?: components["schemas"]["FlowFanOutInstance"][];
             /** @description Frozen concurrency class; a read-only task cannot mutate the workspace */
             readOnly?: boolean;
             /** @description Frozen declared write scopes (scheduling only, not isolation) */
@@ -2649,6 +2651,17 @@ export interface components {
             errorCode?: string;
             createdAt?: string;
             finishedAt?: string;
+        };
+        /** @description One fan-out instance's durable checkpoint; a completed instance keeps its output across a retry of its siblings */
+        FlowFanOutInstance: {
+            /** @enum {string} */
+            state: "pending" | "running" | "completed" | "failed";
+            /** @description How many times this instance has been dispatched (0 before the first); retry.max bounds extra dispatches per instance */
+            attempt: number;
+            childRunId?: string;
+            outputRef?: {
+                [key: string]: unknown;
+            };
         };
         FlowDependencyStatus: {
             /** @enum {string} */
@@ -3533,11 +3546,14 @@ export interface components {
              *     attempts, so `{max: 2}` means at most three dispatches. Retryable
              *     failures are a child Run that ended failed or interrupted, and a
              *     task timeout; `acceptance_failed`, `report_contract_violation`,
-             *     `task_cancelled` and a cancelled flow are never retried. A retry
-             *     re-runs the same node: it is reset to `pending`, its error code,
-             *     output and acceptance verdict are cleared, and one durable attempt
-             *     is spent, so a resume never re-grants it. Refused
-             *     (`scheduling_unsupported`) on check, terminal and fan_out tasks.
+             *     `output_schema_violation`, `task_cancelled` and a cancelled flow are
+             *     never retried. A retry re-runs the same node: it is reset to
+             *     `pending`, its error code, output and acceptance verdict are cleared,
+             *     and one durable attempt is spent, so a resume never re-grants it.
+             *     Refused (`scheduling_unsupported`) on check and terminal tasks. A
+             *     fan_out task may declare retry: `max` then bounds EXTRA dispatches
+             *     PER INSTANCE, and a retry re-runs only the failed instances while the
+             *     completed ones keep their results and are not billed again.
              */
             retry?: {
                 max: number;
