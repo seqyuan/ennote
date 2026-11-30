@@ -28,6 +28,25 @@ func overDef(min, max int) *domain.FlowDefinition {
 	return def
 }
 
+// overObjectDef: the scan task expands over a list of OBJECT elements, binding
+// {item.field} per instance from the declared itemFields.
+func overObjectDef(min, max int) *domain.FlowDefinition {
+	def := fanOutDef(min)
+	scan := def.Tasks["scan"]
+	scan.Goal = "scan {item.path} ({item.size})"
+	scan.FanOut = &domain.FlowFanOut{Min: min, Max: max, Over: "samples"}
+	def.Tasks["scan"] = scan
+	def.Inputs = map[string]domain.FlowPort{
+		"target": {Type: domain.PortTypePath, Required: true},
+		"samples": {Type: domain.PortTypeList, Items: domain.PortTypeObject,
+			ItemFields: map[string]domain.FlowPort{
+				"path": {Type: domain.PortTypeString},
+				"size": {Type: domain.PortTypeInt},
+			}},
+	}
+	return def
+}
+
 // freezeSamples rewrites the fake run's frozen inputs the way freeze does:
 // inputs and manifest digest together, so the identity check passes. A nil
 // samples leaves the input absent.
@@ -84,6 +103,36 @@ func TestFanOutOverBindsItemPerInstance(t *testing.T) {
 	assert.Equal(t, TaskGoalDigest("scan {inputs.target} {item}"), scan.GoalDigest,
 		"the digest freezes the same template the node records")
 	assert.JSONEq(t, `[{"file":"a.go"},{"file":"b.go"},{"file":"c.go"}]`, string(scan.OutputRef))
+}
+
+// Object elements: {item.field} binds per instance from the frozen object, in
+// list order; the node keeps the unexpanded template and the aggregate keeps the
+// order. This is the object-element counterpart of the scalar {item} binding.
+func TestFanOutOverObjectElementsBindFieldsPerInstance(t *testing.T) {
+	fake, err := newFakeStore(overObjectDef(1, 4))
+	require.NoError(t, err)
+	freezeSamples(t, fake, []any{
+		map[string]any{"path": "a.csv", "size": float64(1)},
+		map[string]any{"path": "b.csv", "size": float64(2)},
+	})
+	children := newFakeChildren()
+	for i, file := range []string{"a.csv", "b.csv"} {
+		children.results[fmt.Sprintf("scan-%d", i)] = &domain.SubmitResult{
+			Status: domain.SubmitCompleted, Payload: json.RawMessage(`{"file":"` + file + `"}`)}
+	}
+	orch := newOrchestrator(fake, children, &fakeEvents{})
+	orch.Start(context.Background(), "flow-run-1")
+	assert.Equal(t, domain.FlowStateCompleted, waitTerminal(t, fake))
+
+	rounds := scanAssignments(children)
+	require.Len(t, rounds, 2)
+	assert.Equal(t, []string{"scan a.csv (1)"}, rounds["scan-0"])
+	assert.Equal(t, []string{"scan b.csv (2)"}, rounds["scan-1"])
+
+	scan := nodesByHandle(t, fake)["scan"]
+	assert.Equal(t, "scan {item.path} ({item.size})", scan.GoalText,
+		"the node keeps the template; each instance's goal lives on its own child Run")
+	assert.JSONEq(t, `[{"file":"a.csv"},{"file":"b.csv"}]`, string(scan.OutputRef))
 }
 
 // N9 re-dispatch clause: a resume resets the failed node, and "template +

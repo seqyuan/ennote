@@ -94,6 +94,51 @@ tasks:
 | `terminal` | endpoint task: no child Run, completes the flow as `success` |
 | `writes` | declares which workspace paths this task mutates (globs). **Scheduling only**, see below |
 
+### Fan-out over a list
+
+`fan_out` expands one task into parallel instances. With `over`, the instance count is the
+length of a frozen list input — not `min`/`max` clamped onto it:
+
+```yaml
+inputs:
+  samples: {type: list, items: string}
+tasks:
+  scan:
+    hero: reader@1
+    goal: "scan {item}"
+    fan_out: {min: 0, max: 8, over: samples}
+```
+
+- `over` must name a `list` input. The count is the list length; a length outside
+  `[min, max]` fails the node (`fan_out_count_out_of_range`) rather than truncating or padding.
+- `min: 0` with an empty or absent list completes with zero instances and an empty aggregate;
+  the dependents still run. `min: 0` is only meaningful with `over`.
+- `{item}` binds each instance to its own element, in list order. The node records the
+  unexpanded template; each instance's resolved goal lives on its own child Run, and the
+  aggregate keeps the list order. `{item}` is only legal on a `fan_out` task with `over`.
+
+Object elements carry a publish-time field contract. Declare `items: object` plus `item_fields`
+(every field a scalar), then bind `{item.field}` per instance:
+
+```yaml
+inputs:
+  samples:
+    type: list
+    items: object
+    item_fields: {path: {type: string}, size: {type: int}}
+tasks:
+  scan:
+    hero: reader@1
+    goal: "scan {item.path} ({item.size} bytes)"
+    fan_out: {min: 0, max: 8, over: samples}
+```
+
+The declared fields are a floor, not a ceiling: each element must carry them with matching
+types, extra fields are allowed. `{item.field}` is checked at publish — an undeclared first
+segment fails (`fan_out_item_field_unknown`); deeper paths and numeric indices keep runtime
+resolution. A scalar list still binds bare `{item}`; an object element without `item_fields`
+fails publish (`item_fields_required`).
+
 ### Convergence and parallelism
 
 ```yaml

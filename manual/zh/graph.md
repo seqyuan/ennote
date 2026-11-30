@@ -89,6 +89,47 @@ tasks:
 | `terminal` | 终点任务，不生成子 Run，直接以 `success` 收尾 |
 | `writes` | 声明本 Task 会写哪些工作区路径（glob）。**只影响调度**，见下文 |
 
+### 按列表展开（fan_out）
+
+`fan_out` 把一个 Task 展开成并行实例。写了 `over` 时，实例数就是某个冻结列表输入的长度，
+而不是把 `min`/`max` 夹到这个长度上：
+
+```yaml
+inputs:
+  samples: {type: list, items: string}
+tasks:
+  scan:
+    hero: reader@1
+    goal: "scan {item}"
+    fan_out: {min: 0, max: 8, over: samples}
+```
+
+- `over` 必须指向一个 `list` 输入。实例数取列表长度；长度落在 `[min, max]` 之外会让该节点失败
+  （`fan_out_count_out_of_range`），而不是截断或补齐。
+- `min: 0` 配上空列表或缺省输入，会以零实例、空聚合完成，下游照常运行。`min: 0` 只有配合 `over` 才有意义。
+- `{item}` 按列表顺序把每个实例绑定到它自己的元素。节点记录的是未展开的模板，每个实例解析后的目标
+  落在它自己的子 Run 上，聚合保持列表顺序。`{item}` 只能用在带 `over` 的 `fan_out` 任务上。
+
+对象元素带一份发布期字段契约。声明 `items: object` 加 `item_fields`（每个字段都是标量），
+再按实例绑定 `{item.field}`：
+
+```yaml
+inputs:
+  samples:
+    type: list
+    items: object
+    item_fields: {path: {type: string}, size: {type: int}}
+tasks:
+  scan:
+    hero: reader@1
+    goal: "scan {item.path} ({item.size} bytes)"
+    fan_out: {min: 0, max: 8, over: samples}
+```
+
+声明的字段是下限不是上限：每个元素必须带上这些字段且类型匹配，多余字段允许存在。`{item.field}`
+在发布时校验——首段未声明会失败（`fan_out_item_field_unknown`）；更深的路径和数字下标仍走运行时解析。
+标量列表依旧绑定裸 `{item}`；对象元素不写 `item_fields` 会拒绝发布（`item_fields_required`）。
+
 ### 收敛与并行
 
 ```yaml
