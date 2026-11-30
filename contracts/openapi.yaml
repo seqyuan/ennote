@@ -1509,7 +1509,16 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/MCPServerProfileVersion" }
       responses:
-        "201": { description: Created }
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/MCPServerProfileVersion" }
         "400": { $ref: "#/components/responses/Error" }
   /v1/mcp/bundled-catalog:
     get:
@@ -1675,7 +1684,16 @@ paths:
                   type: object
                   additionalProperties: { type: string }
       responses:
-        "200": { description: Updated }
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/MCPProjectBinding" }
         "400": { $ref: "#/components/responses/Error" }
     delete:
       operationId: deleteMCPBinding

@@ -6775,7 +6775,11 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["MCPServerProfileVersion"];
+                    };
+                };
             };
             400: components["responses"]["Error"];
         };
@@ -7002,7 +7006,11 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["MCPProjectBinding"];
+                    };
+                };
             };
             400: components["responses"]["Error"];
         };
