@@ -5086,6 +5086,27 @@ components:
           additionalProperties: false
           properties: { tokens: { type: integer, minimum: 1 } }
         writes: { type: array, uniqueItems: true, items: { type: string } }
+        outputs:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties: false
+            properties:
+              type: { type: string, enum: [string, int, path, file, artifact, list] }
+              required: { type: boolean }
+              items: { type: string, enum: [string, int, path, file, artifact] }
+          description: |
+            The task's result contract: field name -> typed port. Publish checks
+            the port vocabulary (`output_type_invalid`) and consumer goal
+            references against the declared fields (`goal_ref_unknown_field`);
+            fold verifies the completed child's payload against it
+            (`output_schema_violation`), per instance for a fan_out task. The
+            schema is a floor: every declared field must exist and match its
+            type, while extra fields the producer added are allowed. An omitted
+            port type defaults to `string`; `items` is the element type of a
+            `list` port. Refused on check and terminal tasks
+            (`outputs_not_supported`). A task without outputs keeps the
+            historical behavior: no schema, no fold check.
         fanOut:
           type: object
           additionalProperties: false

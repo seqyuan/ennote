@@ -49,7 +49,10 @@ export interface FlowTask {
   fanOut?: FlowFanOut;
   budget?: FlowTaskBudget;
   terminal?: FlowTerminal;
-  output?: string;
+  // The task's result contract: field name -> typed port. The task form does not
+  // edit it yet, but a PATCH must round-trip it: saving a goal would otherwise
+  // delete the outputs contract the Graph declared.
+  outputs?: Record<string, FlowPort>;
   next?: Record<string, string>;
   writes?: string[];
   // The clause the Worker freezes at Run start and verifies against the

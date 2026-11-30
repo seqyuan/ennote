@@ -3437,6 +3437,28 @@ export interface components {
             };
             writes?: string[];
             /**
+             * @description The task's result contract: field name -> typed port. Publish checks
+             *     the port vocabulary (`output_type_invalid`) and consumer goal
+             *     references against the declared fields (`goal_ref_unknown_field`);
+             *     fold verifies the completed child's payload against it
+             *     (`output_schema_violation`), per instance for a fan_out task. The
+             *     schema is a floor: every declared field must exist and match its
+             *     type, while extra fields the producer added are allowed. An omitted
+             *     port type defaults to `string`; `items` is the element type of a
+             *     `list` port. Refused on check and terminal tasks
+             *     (`outputs_not_supported`). A task without outputs keeps the
+             *     historical behavior: no schema, no fold check.
+             */
+            outputs?: {
+                [key: string]: {
+                    /** @enum {string} */
+                    type?: "string" | "int" | "path" | "file" | "artifact" | "list";
+                    required?: boolean;
+                    /** @enum {string} */
+                    items?: "string" | "int" | "path" | "file" | "artifact";
+                };
+            };
+            /**
              * @description Read-only parallel expansion. Without `over` the task starts `min`
              *     instances. With `over` naming a declared `list` input, it starts one
              *     instance per element of that input as frozen at Run start, and
