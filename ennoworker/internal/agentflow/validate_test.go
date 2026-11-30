@@ -92,7 +92,6 @@ tasks:
     depends: [reviewer]
   accept:
     terminal: {status: success, output: decision}
-    output: decision
     depends: [decision]
 `
 }
@@ -509,7 +508,6 @@ budget:
 tasks:
   accept:
     terminal: {status: success, output: decision}
-    output: decision
     depends: [decision]
   producer:
     hero: writer@1
@@ -940,7 +938,6 @@ tasks:
     depends: [reviewer]
   accept:
     terminal: {status: success, output: decision}
-    output: decision
     depends: [decision]
 `
 }

@@ -26,8 +26,15 @@ func validateUnknownTaskFields(add func(ValidationDiagnostic), def *domain.FlowD
 		if len(fields) == 0 {
 			continue
 		}
+		message := fmt.Sprintf("task %q has unknown field(s): %s", name, strings.Join(fields, ", "))
+		for _, field := range fields {
+			if field == "output" {
+				message += "; `output` never took effect - declare a task-level data contract with `outputs:` instead"
+				break
+			}
+		}
 		add(ValidationDiagnostic{Code: "flow_task_unknown_field",
-			Message: fmt.Sprintf("task %q has unknown field(s): %s", name, strings.Join(fields, ", ")),
+			Message: message,
 			Field:   "tasks." + name})
 	}
 }

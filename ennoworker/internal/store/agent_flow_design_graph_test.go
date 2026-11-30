@@ -73,7 +73,6 @@ tasks:
     depends: [c1]
   accept:
     terminal: {status: success, output: final}
-    output: final
     depends: [d1]
 `
 }

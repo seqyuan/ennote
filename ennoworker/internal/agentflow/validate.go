@@ -375,6 +375,9 @@ func (v *Validator) Validate(ctx context.Context, def *domain.FlowDefinition) *V
 	// 12. scheduling knobs: retry budget, per-attempt timeout, optional.
 	v.validateTaskScheduling(add, def)
 
+	// 13. outputs data contract: port type vocabulary and where outputs may hang.
+	validateOutputDeclarations(add, def)
+
 	result.Valid = len(result.Diagnostics) == 0
 	if result.Valid {
 		digest, err := ConfigDigest(def)
@@ -449,6 +452,17 @@ func (v *Validator) validateGoalReferences(ctx context.Context, add func(Validat
 			}
 			if producer, ok := def.Tasks[ref.Task]; ok && producer.Optional {
 				add(v.fail("optional_output_referenced", fmt.Sprintf("task %q is optional but its output is read by task %q's goal; a failed optional task has no output to supply, so either drop optional or stop reading {task.%s.output}", ref.Task, taskName, ref.Task), "tasks."+ref.Task+".optional"))
+			}
+			// Only the first segment is checked, and only when the producer
+			// declared a schema: deeper paths keep their runtime resolution,
+			// and a producer without outputs stays additive.
+			if producer, ok := def.Tasks[ref.Task]; ok && len(producer.Outputs) > 0 {
+				if first, check := outputRefFirstField(ref.Path); check {
+					if _, declared := producer.Outputs[first]; !declared {
+						add(v.fail("goal_ref_unknown_field",
+							fmt.Sprintf("task %q reads {task.%s.output.%s} but task %q declares no output field %q", taskName, ref.Task, first, ref.Task, first), field))
+					}
+				}
 			}
 		case refFlowVars:
 			// flow.vars.y is allowed; the value is provided at run time.
@@ -939,6 +953,7 @@ type goalRef struct {
 	Raw  string
 	Name string
 	Task string
+	Path string
 }
 
 var goalRefPattern = regexp.MustCompile(`\{([^{}]+)\}`)
@@ -958,9 +973,10 @@ func parseGoalReferences(goal string) []goalRef {
 			ref.Name = strings.TrimPrefix(raw, "inputs.")
 		case strings.HasPrefix(raw, "task."):
 			rest := strings.TrimPrefix(raw, "task.")
-			task, _, _ := strings.Cut(rest, ".")
+			task, path, _ := strings.Cut(rest, ".")
 			ref.Kind = refTask
 			ref.Task = strings.TrimSpace(task)
+			ref.Path = path
 		case raw == "flow.vars" || strings.HasPrefix(raw, "flow.vars."):
 			ref.Kind = refFlowVars
 		case raw == "item":

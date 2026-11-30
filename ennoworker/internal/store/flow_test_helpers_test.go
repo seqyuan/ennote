@@ -107,7 +107,6 @@ tasks:
     depends: [producer]
   accept:
     terminal: {status: success, output: report}
-    output: report
     depends: [reviewer]
 ` + extra
 }

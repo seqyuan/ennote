@@ -248,17 +248,21 @@ type FlowAcceptance struct {
 
 // FlowTask is one task of a flow definition.
 type FlowTask struct {
-	Hero     string            `json:"hero,omitempty" yaml:"hero,omitempty"`
-	Skills   []string          `json:"skills,omitempty" yaml:"skills,omitempty"`
-	Goal     string            `json:"goal,omitempty" yaml:"goal,omitempty"`
-	Depends  []string          `json:"depends,omitempty" yaml:"depends,omitempty"`
-	Type     string            `json:"type,omitempty" yaml:"type,omitempty"`
-	Command  string            `json:"command,omitempty" yaml:"command,omitempty"`
-	FanOut   *FlowFanOut       `json:"fanOut,omitempty" yaml:"fan_out,omitempty"`
-	Budget   *FlowTaskBudget   `json:"budget,omitempty" yaml:"budget,omitempty"`
-	Terminal *FlowTerminal     `json:"terminal,omitempty" yaml:"terminal,omitempty"`
-	Output   string            `json:"output,omitempty" yaml:"output,omitempty"`
-	Next     map[string]string `json:"next,omitempty" yaml:"next,omitempty"`
+	Hero     string          `json:"hero,omitempty" yaml:"hero,omitempty"`
+	Skills   []string        `json:"skills,omitempty" yaml:"skills,omitempty"`
+	Goal     string          `json:"goal,omitempty" yaml:"goal,omitempty"`
+	Depends  []string        `json:"depends,omitempty" yaml:"depends,omitempty"`
+	Type     string          `json:"type,omitempty" yaml:"type,omitempty"`
+	Command  string          `json:"command,omitempty" yaml:"command,omitempty"`
+	FanOut   *FlowFanOut     `json:"fanOut,omitempty" yaml:"fan_out,omitempty"`
+	Budget   *FlowTaskBudget `json:"budget,omitempty" yaml:"budget,omitempty"`
+	Terminal *FlowTerminal   `json:"terminal,omitempty" yaml:"terminal,omitempty"`
+	// Outputs declares the task's result contract: field name -> scalar port.
+	// Publish validates consumer goal references against it and fold validates
+	// the actual payload (per instance for fan_out). A task without Outputs
+	// keeps the historical behavior: no schema, no fold check.
+	Outputs map[string]FlowPort `json:"outputs,omitempty" yaml:"outputs,omitempty"`
+	Next    map[string]string   `json:"next,omitempty" yaml:"next,omitempty"`
 	// Writes declares the workspace paths this task mutates (globs relative to
 	// /workspace). Used to grant controlled parallelism between writers when
 	// the flow enables parallelism.allow_disjoint_writers; an unset/empty

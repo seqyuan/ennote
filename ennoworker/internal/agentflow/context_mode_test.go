@@ -39,7 +39,6 @@ tasks:
     depends: [producer]
 ` + extra + `  accept:
     terminal: {status: success, output: decision}
-    output: decision
     depends: [reviewer]
 `
 }

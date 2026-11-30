@@ -208,7 +208,6 @@ func normalizeDefinition(def *domain.FlowDefinition) error {
 		task.Hero = strings.TrimSpace(task.Hero)
 		task.Goal = strings.TrimSpace(task.Goal)
 		task.Command = strings.TrimSpace(task.Command)
-		task.Output = strings.TrimSpace(task.Output)
 		task.ContextMode = strings.TrimSpace(task.ContextMode)
 		task.Skills = sortedUniqueStrings(task.Skills)
 		task.Depends = sortedUniqueStrings(task.Depends)
@@ -221,6 +220,11 @@ func normalizeDefinition(def *domain.FlowDefinition) error {
 		if task.Terminal != nil {
 			task.Terminal.Status = strings.TrimSpace(task.Terminal.Status)
 			task.Terminal.Output = strings.TrimSpace(task.Terminal.Output)
+		}
+		if task.Outputs != nil {
+			for name, port := range task.Outputs {
+				task.Outputs[name] = normalizePort(port)
+			}
 		}
 		for i := range task.Acceptance {
 			task.Acceptance[i].File = strings.TrimSpace(task.Acceptance[i].File)
@@ -236,31 +240,29 @@ func normalizeDefinition(def *domain.FlowDefinition) error {
 	def.Convergence = sortedConvergence
 	if def.Inputs != nil {
 		for name, port := range def.Inputs {
-			port.Type = strings.TrimSpace(port.Type)
-			if port.Type == "" {
-				port.Type = domain.PortTypeString
-			}
-			port.Items = strings.TrimSpace(port.Items)
-			if port.Type == domain.PortTypeList && port.Items == "" {
-				port.Items = domain.PortTypeString
-			}
-			def.Inputs[name] = port
+			def.Inputs[name] = normalizePort(port)
 		}
 	}
 	if def.Outputs != nil {
 		for name, port := range def.Outputs {
-			port.Type = strings.TrimSpace(port.Type)
-			if port.Type == "" {
-				port.Type = domain.PortTypeString
-			}
-			port.Items = strings.TrimSpace(port.Items)
-			if port.Type == domain.PortTypeList && port.Items == "" {
-				port.Items = domain.PortTypeString
-			}
-			def.Outputs[name] = port
+			def.Outputs[name] = normalizePort(port)
 		}
 	}
 	return nil
+}
+
+// normalizePort canonicalizes one declared port: trimmed type, empty type
+// defaults to string, and a list port's empty element type defaults to string.
+func normalizePort(port domain.FlowPort) domain.FlowPort {
+	port.Type = strings.TrimSpace(port.Type)
+	if port.Type == "" {
+		port.Type = domain.PortTypeString
+	}
+	port.Items = strings.TrimSpace(port.Items)
+	if port.Type == domain.PortTypeList && port.Items == "" {
+		port.Items = domain.PortTypeString
+	}
+	return port
 }
 
 func sortedUniqueStrings(values []string) []string {

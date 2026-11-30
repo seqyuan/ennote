@@ -58,7 +58,8 @@ tasks:
     budget: {tokens: 100}
     depends: []
     writes: [outputs/**]
-    output: main
+    outputs:
+      main: {type: string}
     next: {pass: b}
     acceptance:
       - file: outputs/qc.csv

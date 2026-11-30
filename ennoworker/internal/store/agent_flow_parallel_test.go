@@ -108,7 +108,6 @@ tasks:
     depends: [a0]
   accept:
     terminal: {status: success, output: final}
-    output: final
     depends: [a1, a2, a3]
 `
 }

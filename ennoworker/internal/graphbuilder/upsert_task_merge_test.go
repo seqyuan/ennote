@@ -23,7 +23,7 @@ func fullTask() domain.FlowTask {
 		FanOut:      &domain.FlowFanOut{Min: 2, Max: 4},
 		Budget:      &domain.FlowTaskBudget{Tokens: 4000},
 		Terminal:    &domain.FlowTerminal{Status: "success", Output: "report"},
-		Output:      "report",
+		Outputs:     map[string]domain.FlowPort{"summary": {Type: domain.PortTypeString}},
 		Next:        map[string]string{"passed": "done"},
 		Writes:      []string{"out/*.tsv"},
 		Acceptance:  []domain.FlowAcceptance{{Check: "tests-passed", Command: "go test -v ./..."}},
@@ -102,10 +102,11 @@ func TestUpsertTaskKeepsFieldsTheProposalOmits(t *testing.T) {
 		{
 			name:     "an explicitly empty map clears that map",
 			existing: fullTask(),
-			incoming: domain.FlowTask{Next: map[string]string{}},
+			incoming: domain.FlowTask{Next: map[string]string{}, Outputs: map[string]domain.FlowPort{}},
 			want: func() domain.FlowTask {
 				cleared := fullTask()
 				cleared.Next = map[string]string{}
+				cleared.Outputs = map[string]domain.FlowPort{}
 				return cleared
 			}(),
 		},

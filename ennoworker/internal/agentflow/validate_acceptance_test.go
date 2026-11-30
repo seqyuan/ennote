@@ -29,7 +29,6 @@ tasks:
     depends: [producer]
   accept:
     terminal: {status: success, output: decision}
-    output: decision
     depends: [reviewer]
 `
 }

@@ -432,8 +432,8 @@ func mergeTask(existing, incoming domain.FlowTask) domain.FlowTask {
 	if incoming.Terminal != nil {
 		merged.Terminal = incoming.Terminal
 	}
-	if incoming.Output != "" {
-		merged.Output = incoming.Output
+	if incoming.Outputs != nil {
+		merged.Outputs = incoming.Outputs
 	}
 	if incoming.Next != nil {
 		merged.Next = incoming.Next
