@@ -252,3 +252,33 @@ func coordinationPath(t *testing.T, server *Server) string {
 	require.NotEmpty(t, file)
 	return file
 }
+
+// TestCoordinationEndpointsRequireAuth pins that every coordination route sits
+// behind the global worker auth middleware: an unauthenticated request is rejected
+// with 401 before any handler runs, and no ledger state is written. Auth is
+// centralized in Server.middleware rather than per-handler, so this guards the
+// whole surface against a future route registered outside the authenticated mux.
+func TestCoordinationEndpointsRequireAuth(t *testing.T) {
+	server, _, sessionID, projectID, repo := coordinationFixture(t)
+	handler := server.Handler()
+	body := map[string]any{"projectId": projectID, "sessionId": sessionID, "title": "x", "acceptance": "y"}
+	for _, call := range []struct {
+		method string
+		path   string
+		body   any
+	}{
+		{http.MethodPost, "/v1/commitments", body},
+		{http.MethodPost, "/v1/commitments/c1/accept", nil},
+		{http.MethodPost, "/v1/commitments/c1/drop", nil},
+		{http.MethodPost, "/v1/commitments/c1/close", map[string]any{"evidence": map[string]any{}}},
+		{http.MethodPost, "/v1/commitments/c1/assignments", map[string]any{"sessionId": sessionID, "goal": "g", "target": map[string]any{"kind": "run", "id": "r1"}}},
+		{http.MethodPost, "/v1/leases", map[string]any{"assignmentId": "a1"}},
+		{http.MethodGet, "/v1/board?projectId=" + projectID, nil},
+	} {
+		response := request(t, handler, call.method, call.path, call.body, false)
+		assert.Equal(t, http.StatusUnauthorized, response.Code, call.method+" "+call.path)
+	}
+	commitments, err := repo.ListCommitments(context.Background(), projectID)
+	require.NoError(t, err)
+	assert.Empty(t, commitments, "unauthenticated requests must write no ledger state")
+}
