@@ -1,0 +1,17 @@
+{
+  "data": [
+    {
+      "createdAt": "2026-01-01T00:01:00Z",
+      "desiredEnabled": false,
+      "id": "00000000-0000-0000-0000-000000000068",
+      "profileVersionId": "contract-mcp-version",
+      "projectId": "00000000-0000-0000-0000-000000000002",
+      "required": false,
+      "revision": 3,
+      "selectedRemoteToolNames": [
+        "contract_tool"
+      ],
+      "updatedAt": "2026-01-01T00:01:02Z"
+    }
+  ]
+}

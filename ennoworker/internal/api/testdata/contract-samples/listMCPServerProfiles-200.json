@@ -1,0 +1,14 @@
+{
+  "data": [
+    {
+      "createdAt": "2026-01-01T00:00:57Z",
+      "displayName": "Contract MCP Server",
+      "id": "00000000-0000-0000-0000-000000000067",
+      "latestVersion": 1,
+      "lifecycleStatus": "active",
+      "slug": "contract-mcp",
+      "sourceKind": "managed",
+      "updatedAt": "2026-01-01T00:00:59Z"
+    }
+  ]
+}

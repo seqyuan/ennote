@@ -1,0 +1,19 @@
+{
+  "data": {
+    "argv": [
+      "--serve"
+    ],
+    "configDigest": "0000000000000000000000000000000000000000000000000000000000000013",
+    "createdAt": "2026-01-01T00:00:58Z",
+    "envLiterals": {
+      "CONTRACT_MODE": "sample"
+    },
+    "executable": "/usr/bin/contract-mcp",
+    "id": "contract-mcp-version",
+    "networkPolicy": "default",
+    "profileId": "00000000-0000-0000-0000-000000000067",
+    "timeoutMs": 15000,
+    "transport": "stdio",
+    "version": 1
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "data": {
+    "api": "openai-completions",
+    "baseUrl": "https://contract.example.invalid/v1",
+    "createdAt": "2026-01-01T00:00:55Z",
+    "credentialConfigured": true,
+    "custom": true,
+    "id": "contract-provider",
+    "modelsCustomized": true,
+    "name": "Contract Provider Renamed",
+    "providerType": "openai-compatible",
+    "status": "active",
+    "updatedAt": "2026-01-01T00:00:55Z"
+  }
+}

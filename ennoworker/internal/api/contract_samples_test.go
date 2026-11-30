@@ -74,6 +74,7 @@ type contractSampleRequest struct {
 	// route is the contract's path template, e.g. "/v1/sessions/{sessionID}/messages".
 	route  string
 	values map[string]string
+	query  map[string]string
 	body   any
 	header map[string]string
 	auth   bool
@@ -108,6 +109,13 @@ func (s *contractSamples) record(request contractSampleRequest) *httptest.Respon
 		path = strings.ReplaceAll(path, parameter, value)
 	}
 	require.NotContains(s.t, path, "{", "%s %s: unsubstituted parameter", request.method, request.route)
+	if len(request.query) > 0 {
+		query := url.Values{}
+		for name, value := range request.query {
+			query.Set(name, value)
+		}
+		path += "?" + query.Encode()
+	}
 
 	var reader *bytes.Reader
 	if request.body != nil {
@@ -1777,6 +1785,120 @@ func TestContractSamples(t *testing.T) {
 	samples.record(contractSampleRequest{
 		method: http.MethodPut, route: "/v1/policy-profiles/{policyID}/default", auth: true,
 		values: map[string]string{"policyID": defaultPolicy.ID}, status: http.StatusOK,
+	})
+
+	// Workspace reads: the project's host binding and one directory level. The
+	// listing targets a files-only subdirectory: a directory entry's size is
+	// filesystem metadata (tmpfs and ext4 disagree), which would diff across
+	// machines, while a regular file's size is its content length.
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/projects/{projectID}/workspace", auth: true,
+		values: projectRoute, status: http.StatusOK,
+	})
+	listingDir := request(t, handler, http.MethodPost, "/v1/projects/"+project.Project.ID+"/files/create",
+		map[string]any{"path": "/workspace/listing", "kind": "directory"}, true)
+	require.Equal(t, http.StatusCreated, listingDir.Code, listingDir.Body.String())
+	listingFile := request(t, handler, http.MethodPost, "/v1/projects/"+project.Project.ID+"/files/create",
+		map[string]any{"path": "/workspace/listing/contract.txt", "kind": "file", "content": "sampled"}, true)
+	require.Equal(t, http.StatusCreated, listingFile.Code, listingFile.Body.String())
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/projects/{projectID}/files", auth: true,
+		values: projectRoute, query: map[string]string{"path": "/workspace/listing"},
+		status: http.StatusOK,
+	})
+
+	// Provider/Model updates reuse the profiles created above; the provider key
+	// stays a dummy and the handler blanks it before answering.
+	samples.record(contractSampleRequest{
+		method: http.MethodPut, route: "/v1/provider-profiles/{providerID}", auth: true,
+		values: map[string]string{"providerID": providerProfile.ID},
+		body: map[string]any{
+			"name": "Contract Provider Renamed", "baseUrl": "https://contract.example.invalid/v1",
+			"apiKey": "contract-dummy-key",
+		},
+		status: http.StatusOK,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodPut, route: "/v1/model-profiles/{modelID}", auth: true,
+		values: map[string]string{"modelID": url.PathEscape(modelProfile.ID)},
+		body:   map[string]any{"displayName": "Contract Model v2", "contextWindow": 200000, "maxOutputTokens": 8192},
+		status: http.StatusOK,
+	})
+
+	// MCP local surface: profile -> immutable version -> binding, all file-backed
+	// and never dialing a server. The version id is client-supplied because the
+	// file store's default id embeds the profile uuid, which the normalizer does
+	// not rewrite inside a composite string.
+	mcpProfileCreated := samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/mcp/server-profiles", auth: true,
+		body:   map[string]any{"displayName": "Contract MCP Server", "slug": "contract-mcp"},
+		status: http.StatusCreated,
+	})
+	var mcpProfile domain.MCPServerProfile
+	decodeData(t, mcpProfileCreated, &mcpProfile)
+	mcpVersionCreated := samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/mcp/server-profiles/{profileID}/versions", auth: true,
+		values: map[string]string{"profileID": mcpProfile.ID},
+		body: map[string]any{
+			"id": "contract-mcp-version", "transport": "stdio",
+			"executable": "/usr/bin/contract-mcp", "argv": []string{"--serve"},
+			"envLiterals": map[string]string{"CONTRACT_MODE": "sample"},
+		},
+		status: http.StatusCreated,
+	})
+	var mcpVersion domain.MCPServerProfileVersion
+	decodeData(t, mcpVersionCreated, &mcpVersion)
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/mcp/server-profiles/{profileID}/versions", auth: true,
+		values: map[string]string{"profileID": mcpProfile.ID}, status: http.StatusOK,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/mcp/server-profiles", auth: true, status: http.StatusOK,
+	})
+	mcpBindingCreated := samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/projects/{projectID}/mcp/bindings", auth: true,
+		values: projectRoute,
+		body: map[string]any{
+			"profileVersionId": mcpVersion.ID, "desiredEnabled": true,
+			"required": false, "selectedRemoteToolNames": []string{},
+		},
+		status: http.StatusCreated,
+	})
+	var mcpBinding domain.MCPProjectBinding
+	decodeData(t, mcpBindingCreated, &mcpBinding)
+	samples.record(contractSampleRequest{
+		method: http.MethodPatch, route: "/v1/projects/{projectID}/mcp/bindings/{bindingID}", auth: true,
+		values: map[string]string{"projectID": project.Project.ID, "bindingID": mcpBinding.ID},
+		body:   map[string]any{"desiredEnabled": false, "selectedRemoteToolNames": []string{"contract_tool"}},
+		status: http.StatusOK,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/projects/{projectID}/mcp/bindings", auth: true,
+		values: projectRoute, status: http.StatusOK,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/mcp/bundled-catalog", auth: true, status: http.StatusOK,
+	})
+
+	// A disposable project carries the rename and soft-delete samples so the
+	// main fixture project stays intact for everything above.
+	disposablePath := hostWorkspace(t, server, "contract-disposable")
+	disposableCreated := request(t, handler, http.MethodPost, "/v1/projects",
+		map[string]any{"name": "contract disposable", "hostPath": disposablePath}, true)
+	require.Equal(t, http.StatusCreated, disposableCreated.Code, disposableCreated.Body.String())
+	var disposable struct {
+		Project domain.Project `json:"project"`
+	}
+	decodeData(t, disposableCreated, &disposable)
+	disposableRoute := map[string]string{"projectID": disposable.Project.ID}
+	samples.record(contractSampleRequest{
+		method: http.MethodPatch, route: "/v1/projects/{projectID}", auth: true,
+		values: disposableRoute, body: map[string]any{"name": "contract disposable renamed"},
+		status: http.StatusOK,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodDelete, route: "/v1/projects/{projectID}", auth: true,
+		values: disposableRoute, status: http.StatusOK,
 	})
 
 	if os.Getenv(contractSampleUpdateEnv) != "1" {

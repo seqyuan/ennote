@@ -318,6 +318,56 @@ export const createHostDirectory201: WorkerOperationResponse<"createHostDirector
   }
 };
 
+/** createMCPBinding answering 201. */
+export const createMCPBinding201: WorkerOperationResponse<"createMCPBinding", 201> = {
+  "data": {
+    "createdAt": "2026-01-01T00:01:00Z",
+    "desiredEnabled": true,
+    "id": "00000000-0000-0000-0000-000000000068",
+    "profileVersionId": "contract-mcp-version",
+    "projectId": "00000000-0000-0000-0000-000000000002",
+    "required": false,
+    "revision": 2,
+    "selectedRemoteToolNames": [],
+    "updatedAt": "2026-01-01T00:01:01Z"
+  }
+};
+
+/** createMCPServerProfile answering 201. */
+export const createMCPServerProfile201: WorkerOperationResponse<"createMCPServerProfile", 201> = {
+  "data": {
+    "createdAt": "2026-01-01T00:00:57Z",
+    "displayName": "Contract MCP Server",
+    "id": "00000000-0000-0000-0000-000000000067",
+    "latestVersion": 0,
+    "lifecycleStatus": "active",
+    "slug": "contract-mcp",
+    "sourceKind": "managed",
+    "updatedAt": "2026-01-01T00:00:57Z"
+  }
+};
+
+/** createMCPServerVersion answering 201. */
+export const createMCPServerVersion201: WorkerOperationResponse<"createMCPServerVersion", 201> = {
+  "data": {
+    "argv": [
+      "--serve"
+    ],
+    "configDigest": "0000000000000000000000000000000000000000000000000000000000000013",
+    "createdAt": "2026-01-01T00:00:58Z",
+    "envLiterals": {
+      "CONTRACT_MODE": "sample"
+    },
+    "executable": "/usr/bin/contract-mcp",
+    "id": "contract-mcp-version",
+    "networkPolicy": "default",
+    "profileId": "00000000-0000-0000-0000-000000000067",
+    "timeoutMs": 15000,
+    "transport": "stdio",
+    "version": 1
+  }
+};
+
 /** createModelProfile answering 201. */
 export const createModelProfile201: WorkerOperationResponse<"createModelProfile", 201> = {
   "data": {
@@ -536,6 +586,18 @@ export const decideToolApproval404: WorkerOperationResponse<"decideToolApproval"
     "message": "Session resource not found",
     "requestId": "00000000000000000000000000000009",
     "retryable": false
+  }
+};
+
+/** deleteProject answering 200. */
+export const deleteProject200: WorkerOperationResponse<"deleteProject", 200> = {
+  "data": {
+    "createdAt": "2026-01-01T00:01:03Z",
+    "description": "",
+    "id": "00000000-0000-0000-0000-000000000069",
+    "name": "contract disposable renamed",
+    "status": "deleted",
+    "updatedAt": "2026-01-01T00:01:05Z"
   }
 };
 
@@ -802,6 +864,20 @@ export const getGraphLocalHero200: WorkerOperationResponse<"getGraphLocalHero", 
 export const getLiveness200: WorkerOperationResponse<"getLiveness", 200> = {
   "data": {
     "status": "live"
+  }
+};
+
+/** getProjectWorkspace answering 200. */
+export const getProjectWorkspace200: WorkerOperationResponse<"getProjectWorkspace", 200> = {
+  "data": {
+    "createdAt": "2026-01-01T00:00:01Z",
+    "hostPath": "<temp-path>",
+    "id": "00000000-0000-0000-0000-000000000003",
+    "kind": "local",
+    "pathFingerprint": "0000000000000002",
+    "projectId": "00000000-0000-0000-0000-000000000002",
+    "status": "active",
+    "virtualPath": "/workspace"
   }
 };
 
@@ -1566,6 +1642,69 @@ export const listHostDirectories200: WorkerOperationResponse<"listHostDirectorie
   }
 };
 
+/** listMCPBindings answering 200. */
+export const listMCPBindings200: WorkerOperationResponse<"listMCPBindings", 200> = {
+  "data": [
+    {
+      "createdAt": "2026-01-01T00:01:00Z",
+      "desiredEnabled": false,
+      "id": "00000000-0000-0000-0000-000000000068",
+      "profileVersionId": "contract-mcp-version",
+      "projectId": "00000000-0000-0000-0000-000000000002",
+      "required": false,
+      "revision": 3,
+      "selectedRemoteToolNames": [
+        "contract_tool"
+      ],
+      "updatedAt": "2026-01-01T00:01:02Z"
+    }
+  ]
+};
+
+/** listMCPBundledCatalog answering 200. */
+export const listMCPBundledCatalog200: WorkerOperationResponse<"listMCPBundledCatalog", 200> = {
+  "data": []
+};
+
+/** listMCPProfileVersions answering 200. */
+export const listMCPProfileVersions200: WorkerOperationResponse<"listMCPProfileVersions", 200> = {
+  "data": [
+    {
+      "argv": [
+        "--serve"
+      ],
+      "configDigest": "0000000000000000000000000000000000000000000000000000000000000013",
+      "createdAt": "2026-01-01T00:00:58Z",
+      "envLiterals": {
+        "CONTRACT_MODE": "sample"
+      },
+      "executable": "/usr/bin/contract-mcp",
+      "id": "contract-mcp-version",
+      "networkPolicy": "default",
+      "profileId": "00000000-0000-0000-0000-000000000067",
+      "timeoutMs": 15000,
+      "transport": "stdio",
+      "version": 1
+    }
+  ]
+};
+
+/** listMCPServerProfiles answering 200. */
+export const listMCPServerProfiles200: WorkerOperationResponse<"listMCPServerProfiles", 200> = {
+  "data": [
+    {
+      "createdAt": "2026-01-01T00:00:57Z",
+      "displayName": "Contract MCP Server",
+      "id": "00000000-0000-0000-0000-000000000067",
+      "latestVersion": 1,
+      "lifecycleStatus": "active",
+      "slug": "contract-mcp",
+      "sourceKind": "managed",
+      "updatedAt": "2026-01-01T00:00:59Z"
+    }
+  ]
+};
+
 /** listModelProfiles answering 200. */
 export const listModelProfiles200: WorkerOperationResponse<"listModelProfiles", 200> = {
   "data": [
@@ -1853,6 +1992,19 @@ export const listProjectActiveRuns200: WorkerOperationResponse<"listProjectActiv
       "00000000-0000-0000-0000-000000000005"
     ]
   }
+};
+
+/** listProjectFiles answering 200. */
+export const listProjectFiles200: WorkerOperationResponse<"listProjectFiles", 200> = {
+  "data": [
+    {
+      "isDir": false,
+      "modifiedAt": "2026-01-01T00:00:54Z",
+      "name": "contract.txt",
+      "path": "/workspace/listing/contract.txt",
+      "size": 7
+    }
+  ]
 };
 
 /** listProjectGraphBindings answering 200. */
@@ -2788,10 +2940,79 @@ export const updateGraphLocalHero200: WorkerOperationResponse<"updateGraphLocalH
   }
 };
 
+/** updateMCPBinding answering 200. */
+export const updateMCPBinding200: WorkerOperationResponse<"updateMCPBinding", 200> = {
+  "data": {
+    "createdAt": "2026-01-01T00:01:00Z",
+    "desiredEnabled": false,
+    "id": "00000000-0000-0000-0000-000000000068",
+    "profileVersionId": "contract-mcp-version",
+    "projectId": "00000000-0000-0000-0000-000000000002",
+    "required": false,
+    "revision": 3,
+    "selectedRemoteToolNames": [
+      "contract_tool"
+    ],
+    "updatedAt": "2026-01-01T00:01:02Z"
+  }
+};
+
+/** updateModelProfile answering 200. */
+export const updateModelProfile200: WorkerOperationResponse<"updateModelProfile", 200> = {
+  "data": {
+    "contextWindow": 200000,
+    "createdAt": "2026-01-01T00:00:56Z",
+    "displayName": "Contract Model v2",
+    "id": "contract-provider/contract-model",
+    "inputCostUsdMicrosPerMillion": 1000000,
+    "isDefault": true,
+    "maxOutputTokens": 8192,
+    "modelName": "contract-model",
+    "outputCostUsdMicrosPerMillion": 2000000,
+    "providerId": "contract-provider",
+    "status": "active",
+    "supportedThinkingEfforts": [],
+    "supportsThinking": false,
+    "supportsToolUse": true,
+    "supportsVision": false,
+    "thinkingDialect": "none",
+    "updatedAt": "2026-01-01T00:00:56Z"
+  }
+};
+
+/** updateProject answering 200. */
+export const updateProject200: WorkerOperationResponse<"updateProject", 200> = {
+  "data": {
+    "createdAt": "2026-01-01T00:01:03Z",
+    "description": "",
+    "id": "00000000-0000-0000-0000-000000000069",
+    "name": "contract disposable renamed",
+    "status": "active",
+    "updatedAt": "2026-01-01T00:01:04Z"
+  }
+};
+
 /** updatePromptTemplate answering 200. */
 export const updatePromptTemplate200: WorkerOperationResponse<"updatePromptTemplate", 200> = {
   "data": {
     "updated": "contract-template"
+  }
+};
+
+/** updateProviderProfile answering 200. */
+export const updateProviderProfile200: WorkerOperationResponse<"updateProviderProfile", 200> = {
+  "data": {
+    "api": "openai-completions",
+    "baseUrl": "https://contract.example.invalid/v1",
+    "createdAt": "2026-01-01T00:00:55Z",
+    "credentialConfigured": true,
+    "custom": true,
+    "id": "contract-provider",
+    "modelsCustomized": true,
+    "name": "Contract Provider Renamed",
+    "providerType": "openai-compatible",
+    "status": "active",
+    "updatedAt": "2026-01-01T00:00:55Z"
   }
 };
 
