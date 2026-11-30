@@ -23,6 +23,7 @@ func TestForHomeBuildsV2Paths(t *testing.T) {
 	assert.Equal(t, filepath.Join(home, "projects"), layout.Projects)
 	assert.Equal(t, filepath.Join(home, "data", "catalog.db"), layout.CatalogDB)
 	assert.Equal(t, filepath.Join(home, "data", "usage.db"), layout.UsageDB)
+	assert.Equal(t, filepath.Join(home, "data", "coordination.db"), layout.CoordinationDB)
 	assert.Equal(t, filepath.Join(home, "runtime", "worker-state.json"), layout.WorkerState)
 	assert.Equal(t, filepath.Join(home, "data", "ennote.db"), layout.LegacyDB)
 }

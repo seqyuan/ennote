@@ -15,27 +15,28 @@ import (
 const LayoutVersion = 2
 
 type Layout struct {
-	Home         string
-	Marker       string
-	Config       string
-	Models       string
-	ProviderAuth string
-	Settings     string
-	Policies     string
-	MCP          string
-	Agents       string
-	Heroes       string
-	Graphs       string
-	Skills       string
-	Projects     string
-	Data         string
-	CatalogDB    string
-	UsageDB      string
-	Cache        string
-	MCPCache     string
-	Runtime      string
-	WorkerState  string
-	LegacyDB     string
+	Home           string
+	Marker         string
+	Config         string
+	Models         string
+	ProviderAuth   string
+	Settings       string
+	Policies       string
+	MCP            string
+	Agents         string
+	Heroes         string
+	Graphs         string
+	Skills         string
+	Projects       string
+	Data           string
+	CatalogDB      string
+	UsageDB        string
+	CoordinationDB string
+	Cache          string
+	MCPCache       string
+	Runtime        string
+	WorkerState    string
+	LegacyDB       string
 }
 
 type marker struct {
@@ -51,27 +52,28 @@ func ForHome(home string) Layout {
 	cacheDir := filepath.Join(home, "cache")
 	runtimeDir := filepath.Join(home, "runtime")
 	return Layout{
-		Home:         home,
-		Marker:       filepath.Join(home, "storage-layout.json"),
-		Config:       configDir,
-		Models:       filepath.Join(configDir, "models.json"),
-		ProviderAuth: filepath.Join(configDir, "provider-auth.json"),
-		Settings:     filepath.Join(configDir, "settings.json"),
-		Policies:     filepath.Join(configDir, "policies.json"),
-		MCP:          filepath.Join(configDir, "mcp.json"),
-		Agents:       agentsDir,
-		Heroes:       filepath.Join(agentsDir, "heroes"),
-		Graphs:       filepath.Join(agentsDir, "graphs"),
-		Skills:       filepath.Join(home, "skills"),
-		Projects:     filepath.Join(home, "projects"),
-		Data:         dataDir,
-		CatalogDB:    filepath.Join(dataDir, "catalog.db"),
-		UsageDB:      filepath.Join(dataDir, "usage.db"),
-		Cache:        cacheDir,
-		MCPCache:     filepath.Join(cacheDir, "mcp"),
-		Runtime:      runtimeDir,
-		WorkerState:  filepath.Join(runtimeDir, "worker-state.json"),
-		LegacyDB:     filepath.Join(dataDir, "ennote.db"),
+		Home:           home,
+		Marker:         filepath.Join(home, "storage-layout.json"),
+		Config:         configDir,
+		Models:         filepath.Join(configDir, "models.json"),
+		ProviderAuth:   filepath.Join(configDir, "provider-auth.json"),
+		Settings:       filepath.Join(configDir, "settings.json"),
+		Policies:       filepath.Join(configDir, "policies.json"),
+		MCP:            filepath.Join(configDir, "mcp.json"),
+		Agents:         agentsDir,
+		Heroes:         filepath.Join(agentsDir, "heroes"),
+		Graphs:         filepath.Join(agentsDir, "graphs"),
+		Skills:         filepath.Join(home, "skills"),
+		Projects:       filepath.Join(home, "projects"),
+		Data:           dataDir,
+		CatalogDB:      filepath.Join(dataDir, "catalog.db"),
+		UsageDB:        filepath.Join(dataDir, "usage.db"),
+		CoordinationDB: filepath.Join(dataDir, "coordination.db"),
+		Cache:          cacheDir,
+		MCPCache:       filepath.Join(cacheDir, "mcp"),
+		Runtime:        runtimeDir,
+		WorkerState:    filepath.Join(runtimeDir, "worker-state.json"),
+		LegacyDB:       filepath.Join(dataDir, "ennote.db"),
 	}
 }
 
