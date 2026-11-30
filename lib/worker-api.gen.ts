@@ -8850,7 +8850,13 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        data: {
+                            updated: string;
+                        };
+                    };
+                };
             };
             400: components["responses"]["Error"];
             404: components["responses"]["Error"];
