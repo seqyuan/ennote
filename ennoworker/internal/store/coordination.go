@@ -24,6 +24,7 @@ var (
 	ErrCommitmentEvidenceRequired = errors.New("commitment evidence required")
 	ErrAssignmentNotFound         = errors.New("assignment not found")
 	ErrInvalidTarget              = errors.New("invalid assignment target")
+	ErrEvalBudgetExceeded         = errors.New("goal evaluation token ceiling exceeded")
 )
 
 // OpenCoordination opens the authoritative coordination ledger. Unlike a
@@ -80,17 +81,21 @@ func (r *CoordinationRepo) CreateCommitment(ctx context.Context, c domain.Commit
 	if state == "" {
 		state = domain.CommitmentProposed
 	}
+	autoContinuation := 0
+	if c.AutoContinuation {
+		autoContinuation = 1
+	}
 	_, err := r.DB.ExecContext(ctx, `
-		INSERT INTO commitments (id, project_id, session_id, title, acceptance, acceptance_digest, state, evidence, created_at, closed_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		INSERT INTO commitments (id, project_id, session_id, title, acceptance, acceptance_digest, state, evidence, created_at, closed_at, auto_continuation)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		c.ID, nullableStr(c.ProjectID), c.SessionID, c.Title, c.Acceptance, digest, string(state),
-		string(evidence), c.CreatedAt.UTC().Format(time.RFC3339Nano), coordinationNullableTime(c.ClosedAt))
+		string(evidence), c.CreatedAt.UTC().Format(time.RFC3339Nano), coordinationNullableTime(c.ClosedAt), autoContinuation)
 	return err
 }
 
 func (r *CoordinationRepo) GetCommitment(ctx context.Context, id string) (domain.Commitment, error) {
 	row := r.DB.QueryRowContext(ctx, `
-		SELECT id, project_id, session_id, title, acceptance, acceptance_digest, state, evidence, created_at, closed_at
+		SELECT id, project_id, session_id, title, acceptance, acceptance_digest, state, evidence, created_at, closed_at, auto_continuation, last_eval
 		FROM commitments WHERE id = ?`, id)
 	return scanCommitment(row)
 }
@@ -100,11 +105,11 @@ func (r *CoordinationRepo) ListCommitments(ctx context.Context, projectID string
 	var err error
 	if projectID == "" {
 		rows, err = r.DB.QueryContext(ctx, `
-			SELECT id, project_id, session_id, title, acceptance, acceptance_digest, state, evidence, created_at, closed_at
+			SELECT id, project_id, session_id, title, acceptance, acceptance_digest, state, evidence, created_at, closed_at, auto_continuation, last_eval
 			FROM commitments ORDER BY created_at`)
 	} else {
 		rows, err = r.DB.QueryContext(ctx, `
-			SELECT id, project_id, session_id, title, acceptance, acceptance_digest, state, evidence, created_at, closed_at
+			SELECT id, project_id, session_id, title, acceptance, acceptance_digest, state, evidence, created_at, closed_at, auto_continuation, last_eval
 			FROM commitments WHERE project_id = ? ORDER BY created_at`, projectID)
 	}
 	if err != nil {
@@ -288,12 +293,98 @@ func (r *CoordinationRepo) ListLeases(ctx context.Context, assignmentID string) 
 	return out, rows.Err()
 }
 
+// ListAutoContinuationCommitments returns the opt-in subset the evaluator judges:
+// accepted Commitments in a session with auto_continuation enabled.
+func (r *CoordinationRepo) ListAutoContinuationCommitments(ctx context.Context, sessionID string) ([]domain.Commitment, error) {
+	rows, err := r.DB.QueryContext(ctx, `
+		SELECT id, project_id, session_id, title, acceptance, acceptance_digest, state, evidence, created_at, closed_at, auto_continuation, last_eval
+		FROM commitments WHERE session_id = ? AND state = 'accepted' AND auto_continuation = 1 ORDER BY created_at`, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []domain.Commitment
+	for rows.Next() {
+		c, err := scanCommitment(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// AdmitEvalTokens reserves estimated input tokens against the per-goal-revision
+// ceiling, an AdmitModelCall-style CAS on the Commitment management plane (cost
+// is recorded here, never mixed into Run usage). A changed goal digest resets the
+// counter (re-plan); exceeding the ceiling fails closed rather than silently
+// trimming evidence to keep going.
+func (r *CoordinationRepo) AdmitEvalTokens(ctx context.Context, id, goalDigest string, estimatedInput, ceiling int64) error {
+	tx, err := r.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var curDigest string
+	var readSpent int64
+	err = tx.QueryRowContext(ctx, `SELECT eval_goal_digest, eval_tokens_spent FROM commitments WHERE id = ?`, id).Scan(&curDigest, &readSpent)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrCommitmentNotFound
+	}
+	if err != nil {
+		return err
+	}
+	base := readSpent
+	if curDigest != goalDigest {
+		base = 0
+	}
+	if base+estimatedInput > ceiling {
+		return ErrEvalBudgetExceeded
+	}
+	res, err := tx.ExecContext(ctx,
+		`UPDATE commitments SET eval_tokens_spent = ?, eval_goal_digest = ? WHERE id = ? AND eval_tokens_spent = ?`,
+		base+estimatedInput, goalDigest, id, readSpent)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return fmt.Errorf("goal evaluation token CAS conflict")
+	}
+	return tx.Commit()
+}
+
+// WriteLastEval persists the evaluator's only output on the management plane. It
+// writes no execution fact and never touches session.db.
+func (r *CoordinationRepo) WriteLastEval(ctx context.Context, id string, eval domain.GoalEvaluation) error {
+	raw, err := json.Marshal(eval)
+	if err != nil {
+		return err
+	}
+	res, err := r.DB.ExecContext(ctx, `UPDATE commitments SET last_eval = ? WHERE id = ?`, string(raw), id)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrCommitmentNotFound
+	}
+	return nil
+}
+
 func scanCommitment(s rowScanner) (domain.Commitment, error) {
 	var c domain.Commitment
-	var projectID, closedAt sql.NullString
+	var projectID, closedAt, lastEval sql.NullString
 	var state, evidence, createdAt string
+	var autoContinuation int
 	if err := s.Scan(&c.ID, &projectID, &c.SessionID, &c.Title, &c.Acceptance, &c.AcceptanceDigest,
-		&state, &evidence, &createdAt, &closedAt); err != nil {
+		&state, &evidence, &createdAt, &closedAt, &autoContinuation, &lastEval); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return domain.Commitment{}, ErrCommitmentNotFound
 		}
@@ -302,6 +393,10 @@ func scanCommitment(s rowScanner) (domain.Commitment, error) {
 	c.ProjectID = projectID.String
 	c.State = domain.CommitmentState(state)
 	c.Evidence = json.RawMessage(evidence)
+	c.AutoContinuation = autoContinuation != 0
+	if lastEval.Valid {
+		c.LastEval = json.RawMessage(lastEval.String)
+	}
 	var err error
 	if c.CreatedAt, err = time.Parse(time.RFC3339Nano, createdAt); err != nil {
 		return domain.Commitment{}, err

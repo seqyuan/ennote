@@ -16,6 +16,7 @@ export const acceptCommitment200: WorkerOperationResponse<"acceptCommitment", 20
   "data": {
     "acceptance": "board renders",
     "acceptanceDigest": "0000000000000000000000000000000000000000000000000000000000000020",
+    "autoContinuation": false,
     "createdAt": "2026-01-01T00:01:12Z",
     "evidence": {},
     "id": "00000000000000000000000000000021",
@@ -231,6 +232,7 @@ export const closeCommitment200: WorkerOperationResponse<"closeCommitment", 200>
   "data": {
     "acceptance": "board renders",
     "acceptanceDigest": "0000000000000000000000000000000000000000000000000000000000000020",
+    "autoContinuation": false,
     "closedAt": "2026-01-01T00:01:16Z",
     "createdAt": "2026-01-01T00:01:12Z",
     "evidence": {
@@ -313,6 +315,7 @@ export const createCommitment201: WorkerOperationResponse<"createCommitment", 20
   "data": {
     "acceptance": "board renders",
     "acceptanceDigest": "0000000000000000000000000000000000000000000000000000000000000020",
+    "autoContinuation": false,
     "createdAt": "2026-01-01T00:01:12Z",
     "evidence": {},
     "id": "00000000000000000000000000000021",
@@ -752,6 +755,7 @@ export const dropCommitment200: WorkerOperationResponse<"dropCommitment", 200> =
   "data": {
     "acceptance": "n/a",
     "acceptanceDigest": "0000000000000000000000000000000000000000000000000000000000000024",
+    "autoContinuation": false,
     "createdAt": "2026-01-01T00:01:17Z",
     "evidence": {},
     "id": "00000000000000000000000000000025",
@@ -841,6 +845,7 @@ export const getBoard200: WorkerOperationResponse<"getBoard", 200> = {
         "commitment": {
           "acceptance": "board renders",
           "acceptanceDigest": "0000000000000000000000000000000000000000000000000000000000000020",
+          "autoContinuation": false,
           "createdAt": "2026-01-01T00:01:12Z",
           "evidence": {},
           "id": "00000000000000000000000000000021",

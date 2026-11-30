@@ -33,6 +33,11 @@ type Commitment struct {
 	Evidence         json.RawMessage `json:"evidence"`
 	CreatedAt        time.Time       `json:"createdAt"`
 	ClosedAt         *time.Time      `json:"closedAt,omitempty"`
+	// AutoContinuation is the opt-in flag for the goal evaluator shadow slice
+	// (default off). LastEval is the evaluator's only persisted output, a
+	// management-plane judgment with metrics; it is never an execution fact.
+	AutoContinuation bool            `json:"autoContinuation"`
+	LastEval         json.RawMessage `json:"lastEval,omitempty"`
 }
 
 // TargetRef points at an existing execution object with only these two keys — no

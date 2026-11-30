@@ -53,10 +53,11 @@ func writeCoordinationError(w http.ResponseWriter, r *http.Request, err error) {
 
 func (s *Server) createCommitment(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		ProjectID  string `json:"projectId"`
-		SessionID  string `json:"sessionId"`
-		Title      string `json:"title"`
-		Acceptance string `json:"acceptance"`
+		ProjectID        string `json:"projectId"`
+		SessionID        string `json:"sessionId"`
+		Title            string `json:"title"`
+		Acceptance       string `json:"acceptance"`
+		AutoContinuation bool   `json:"autoContinuation"`
 	}
 	if !decodeJSON(w, r, &body) {
 		return
@@ -66,13 +67,14 @@ func (s *Server) createCommitment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c := domain.Commitment{
-		ID:         newID(),
-		ProjectID:  body.ProjectID,
-		SessionID:  body.SessionID,
-		Title:      body.Title,
-		Acceptance: body.Acceptance,
-		State:      domain.CommitmentProposed,
-		CreatedAt:  time.Now().UTC(),
+		ID:               newID(),
+		ProjectID:        body.ProjectID,
+		SessionID:        body.SessionID,
+		Title:            body.Title,
+		Acceptance:       body.Acceptance,
+		State:            domain.CommitmentProposed,
+		AutoContinuation: body.AutoContinuation,
+		CreatedAt:        time.Now().UTC(),
 	}
 	if err := s.coordinationRepo().CreateCommitment(r.Context(), c); err != nil {
 		writeInternal(w, r, err)

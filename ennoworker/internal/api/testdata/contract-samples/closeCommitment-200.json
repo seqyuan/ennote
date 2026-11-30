@@ -2,6 +2,7 @@
   "data": {
     "acceptance": "board renders",
     "acceptanceDigest": "0000000000000000000000000000000000000000000000000000000000000020",
+    "autoContinuation": false,
     "closedAt": "2026-01-01T00:01:16Z",
     "createdAt": "2026-01-01T00:01:12Z",
     "evidence": {

@@ -27,6 +27,7 @@
         "commitment": {
           "acceptance": "board renders",
           "acceptanceDigest": "0000000000000000000000000000000000000000000000000000000000000020",
+          "autoContinuation": false,
           "createdAt": "2026-01-01T00:01:12Z",
           "evidence": {},
           "id": "00000000000000000000000000000021",

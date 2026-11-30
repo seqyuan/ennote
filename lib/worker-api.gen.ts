@@ -2619,6 +2619,31 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             closedAt?: string | null;
+            autoContinuation: boolean;
+            lastEval?: components["schemas"]["GoalEvaluation"];
+        };
+        GoalEvidenceRef: {
+            source: string;
+            ref: string;
+            quote?: string;
+        };
+        GoalEvaluation: {
+            /** @enum {string|null} */
+            kind?: "met" | "blocked" | "" | null;
+            /** @enum {string} */
+            blocker?: "goal_not_met_yet" | "missing_evidence" | "needs_user_input" | "external_wait" | "run_failed" | "";
+            evidence?: components["schemas"]["GoalEvidenceRef"][] | null;
+            rationale?: string;
+            assignmentId?: string;
+            evidenceDigest?: string;
+            modelProfileId?: string;
+            inputTokens?: number;
+            outputTokens?: number;
+            latencyMs?: number;
+            /** @enum {string} */
+            status: "ok" | "timeout" | "invalid_output" | "budget_exceeded" | "provider_failed" | "no_candidate";
+            /** Format: date-time */
+            evaluatedAt: string;
         };
         Assignment: {
             id: string;
@@ -9739,6 +9764,7 @@ export interface operations {
                     sessionId: string;
                     title: string;
                     acceptance: string;
+                    autoContinuation?: boolean;
                 };
             };
         };

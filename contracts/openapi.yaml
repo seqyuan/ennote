@@ -3915,6 +3915,7 @@ paths:
                 sessionId: { type: string, minLength: 1 }
                 title: { type: string, minLength: 1 }
                 acceptance: { type: string, minLength: 1 }
+                autoContinuation: { type: boolean }
       responses:
         "201":
           description: Commitment proposed
@@ -4154,7 +4155,7 @@ components:
         id: { type: string, minLength: 1 }
     Commitment:
       type: object
-      required: [id, sessionId, title, acceptance, acceptanceDigest, state, evidence, createdAt]
+      required: [id, sessionId, title, acceptance, acceptanceDigest, state, evidence, createdAt, autoContinuation]
       additionalProperties: false
       properties:
         id: { type: string }
@@ -4167,6 +4168,36 @@ components:
         evidence: { type: object, additionalProperties: true }
         createdAt: { type: string, format: date-time }
         closedAt: { type: string, format: date-time, nullable: true }
+        autoContinuation: { type: boolean }
+        lastEval: { $ref: "#/components/schemas/GoalEvaluation", nullable: true }
+    GoalEvidenceRef:
+      type: object
+      required: [source, ref]
+      additionalProperties: false
+      properties:
+        source: { type: string }
+        ref: { type: string }
+        quote: { type: string }
+    GoalEvaluation:
+      type: object
+      required: [status, evaluatedAt]
+      additionalProperties: false
+      properties:
+        kind: { type: string, enum: [met, blocked, ""], nullable: true }
+        blocker: { type: string, enum: [goal_not_met_yet, missing_evidence, needs_user_input, external_wait, run_failed, ""] }
+        evidence:
+          type: array
+          nullable: true
+          items: { $ref: "#/components/schemas/GoalEvidenceRef" }
+        rationale: { type: string }
+        assignmentId: { type: string }
+        evidenceDigest: { type: string }
+        modelProfileId: { type: string }
+        inputTokens: { type: integer }
+        outputTokens: { type: integer }
+        latencyMs: { type: integer }
+        status: { type: string, enum: [ok, timeout, invalid_output, budget_exceeded, provider_failed, no_candidate] }
+        evaluatedAt: { type: string, format: date-time }
     Assignment:
       type: object
       required: [id, commitmentId, projectId, sessionId, goal, acceptance, budget, target, placement, createdAt]

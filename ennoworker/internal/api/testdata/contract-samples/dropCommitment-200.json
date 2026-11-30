@@ -2,6 +2,7 @@
   "data": {
     "acceptance": "n/a",
     "acceptanceDigest": "0000000000000000000000000000000000000000000000000000000000000024",
+    "autoContinuation": false,
     "createdAt": "2026-01-01T00:01:17Z",
     "evidence": {},
     "id": "00000000000000000000000000000025",
