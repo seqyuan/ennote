@@ -40,8 +40,9 @@ func ParseDefinition(data []byte) (*domain.FlowDefinition, error) {
 		Tasks       map[string]yaml.Node `yaml:"tasks"`
 		Convergence []convergenceRaw     `yaml:"convergence"`
 		Parallelism *struct {
-			Max                  int  `yaml:"max"`
-			AllowDisjointWriters bool `yaml:"allow_disjoint_writers"`
+			Max                  int    `yaml:"max"`
+			AllowDisjointWriters bool   `yaml:"allow_disjoint_writers"`
+			Isolation            string `yaml:"isolation"`
 		} `yaml:"parallelism"`
 	}
 	decoder := yaml.NewDecoder(bytes.NewReader(data))
@@ -92,6 +93,7 @@ func ParseDefinition(data []byte) (*domain.FlowDefinition, error) {
 		def.Parallelism = &domain.FlowParallelism{
 			Max:                  raw.Parallelism.Max,
 			AllowDisjointWriters: raw.Parallelism.AllowDisjointWriters,
+			Isolation:            strings.TrimSpace(raw.Parallelism.Isolation),
 		}
 	}
 	for name, node := range raw.Tasks {

@@ -347,6 +347,27 @@ func (v *Validator) Validate(ctx context.Context, def *domain.FlowDefinition) *V
 				}
 			}
 		}
+		switch def.Parallelism.Isolation {
+		case "", domain.FlowIsolationWorktree:
+		default:
+			add(v.fail("isolation_invalid",
+				fmt.Sprintf("flow parallelism.isolation must be %q or empty", domain.FlowIsolationWorktree),
+				"parallelism.isolation"))
+		}
+		if def.Parallelism.Isolation == domain.FlowIsolationWorktree {
+			writerNames := make([]string, 0, len(writerScopes))
+			for name := range writerScopes {
+				writerNames = append(writerNames, name)
+			}
+			sort.Strings(writerNames)
+			for _, name := range writerNames {
+				if len(writerScopes[name]) == 0 {
+					add(v.fail("isolation_writers_unscoped",
+						fmt.Sprintf("task %q is a writer but declares no writes scope; parallelism.isolation=worktree requires every writer to declare a non-empty writes scope", name),
+						"tasks."+name+".writes"))
+				}
+			}
+		}
 	}
 
 	// 7. flow-level total budget mandatory and >= sum of task budgets.

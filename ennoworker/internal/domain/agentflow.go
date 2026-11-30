@@ -444,10 +444,19 @@ const MaxFlowParallelismMax = 16
 // FlowParallelism controls ready-set parallel dispatch of independent tasks.
 // Max defaults to 10; AllowDisjointWriters is opt-in and gates parallel
 // mutation between tasks that declare pairwise-disjoint Writes scopes.
+// Isolation is opt-in per-task workspace isolation; "" (default) keeps the
+// shared canonical workspace, "worktree" runs each writer task in its own git
+// linked worktree (git workspace + bwrap only; otherwise it falls back to the
+// exclusive lane). Stage 1 isolates a single exclusive writer; parallel
+// isolated writers are a later stage.
 type FlowParallelism struct {
-	Max                  int  `json:"max,omitempty" yaml:"max,omitempty"`
-	AllowDisjointWriters bool `json:"allowDisjointWriters,omitempty" yaml:"allow_disjoint_writers,omitempty"`
+	Max                  int    `json:"max,omitempty" yaml:"max,omitempty"`
+	AllowDisjointWriters bool   `json:"allowDisjointWriters,omitempty" yaml:"allow_disjoint_writers,omitempty"`
+	Isolation            string `json:"isolation,omitempty" yaml:"isolation,omitempty"`
 }
+
+// FlowIsolationWorktree is the only supported parallelism.isolation value.
+const FlowIsolationWorktree = "worktree"
 
 // FlowDefinition is the parsed flow contract. It is the authoring unit; the
 // store publishes immutable versions from it and computes a config digest over
@@ -495,6 +504,13 @@ func (d *FlowDefinition) EffectiveParallelismMax() int {
 // between tasks that declare pairwise-disjoint writes scopes.
 func (d *FlowDefinition) DisjointWritersEnabled() bool {
 	return d.Parallelism != nil && d.Parallelism.AllowDisjointWriters
+}
+
+// WorktreeIsolationEnabled reports whether the flow opts into per-task git
+// worktree isolation. Runtime still gates on a git workspace + bwrap sandbox;
+// when those do not hold the writer falls back to the exclusive lane.
+func (d *FlowDefinition) WorktreeIsolationEnabled() bool {
+	return d.Parallelism != nil && d.Parallelism.Isolation == FlowIsolationWorktree
 }
 
 // AgentFlowProfile is the stable identity of a flow definition.

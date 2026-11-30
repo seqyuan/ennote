@@ -150,3 +150,58 @@ func TestEffectiveParallelismMaxDirect(t *testing.T) {
 	def := &domain.FlowDefinition{}
 	assert.Equal(t, domain.DefaultFlowParallelismMax, def.EffectiveParallelismMax())
 }
+
+func TestWorktreeIsolationOptInValidation(t *testing.T) {
+	// Off by default: unscoped writer is fine, gate reports false.
+	def, err := ParseDefinition([]byte(parallelDefYAML("", "")))
+	require.NoError(t, err)
+	assert.False(t, def.WorktreeIsolationEnabled())
+	result := validator().Validate(context.Background(), def)
+	require.True(t, result.Valid, "no isolation, unscoped writer a2 must pass")
+
+	// isolation: worktree with every writer scoped -> pass (exclusive lane, so
+	// overlapping scopes are allowed; disjointness is not required).
+	def, err = ParseDefinition([]byte(parallelDefYAML("  max: 3\n  isolation: worktree", "    writes: [\".docs/plan/design-a1.md\"]")))
+	require.NoError(t, err)
+	assert.True(t, def.WorktreeIsolationEnabled())
+	result = validator().Validate(context.Background(), def)
+	require.True(t, result.Valid, "isolation=worktree with scoped writers must pass even if scopes overlap")
+	require.NotEmpty(t, result.ConfigDigest)
+
+	// isolation: worktree but a writer without a scope -> rejected.
+	def, err = ParseDefinition([]byte(parallelDefYAML("  max: 3\n  isolation: worktree", "")))
+	require.NoError(t, err)
+	result = validator().Validate(context.Background(), def)
+	assert.False(t, result.Valid)
+	assertHasDiagnostic(t, result, "isolation_writers_unscoped")
+
+	// Unknown isolation value -> rejected.
+	def, err = ParseDefinition([]byte(parallelDefYAML("  max: 3\n  isolation: shadow-git", "    writes: [\".docs/plan/design-a2.md\"]")))
+	require.NoError(t, err)
+	assert.False(t, def.WorktreeIsolationEnabled())
+	result = validator().Validate(context.Background(), def)
+	assert.False(t, result.Valid)
+	assertHasDiagnostic(t, result, "isolation_invalid")
+}
+
+func TestWorktreeIsolationRoundTripAndDigest(t *testing.T) {
+	base, err := ParseDefinition([]byte(parallelDefYAML("  max: 3", "    writes: [\".docs/plan/design-a2.md\"]")))
+	require.NoError(t, err)
+	iso, err := ParseDefinition([]byte(parallelDefYAML("  max: 3\n  isolation: worktree", "    writes: [\".docs/plan/design-a2.md\"]")))
+	require.NoError(t, err)
+
+	// YAML round-trip preserves the isolation flag.
+	encoded, err := DefinitionToYAML(iso)
+	require.NoError(t, err)
+	reparsed, err := ParseDefinition(encoded)
+	require.NoError(t, err)
+	assert.True(t, reparsed.WorktreeIsolationEnabled())
+
+	// The flag participates in the config digest (immutable-version semantics).
+	baseResult := validator().Validate(context.Background(), base)
+	isoResult := validator().Validate(context.Background(), iso)
+	require.True(t, baseResult.Valid)
+	require.True(t, isoResult.Valid)
+	assert.NotEqual(t, baseResult.ConfigDigest, isoResult.ConfigDigest,
+		"isolation flag must change the config digest")
+}
