@@ -264,7 +264,7 @@ test("shows background delegation completion without blocking the composer", asy
     sourceBranchId: "branch", executionMode: "background", autoResume: false, status: "completed",
     createdAt: "2026-08-04T00:00:03Z", updatedAt: "2026-08-04T00:00:04Z" };
   const completion = { id: "completion-bg", handleId: "handle-bg", sessionId: session.id, generation: 0,
-    kind: "completed", result: { status: "settled", children: [{ name: "inspect", status: "succeeded" }] },
+    kind: "completed", result: JSON.stringify({ status: "settled", children: [{ name: "inspect", status: "succeeded" }] }),
     resultDigest: "sha256:aa", sequence: 1, deliveryStatus: "consumed_by_parent",
     createdAt: "2026-08-04T00:00:04Z" };
   const messages = [
