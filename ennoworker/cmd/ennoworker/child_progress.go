@@ -93,3 +93,27 @@ func (p *childProgressPublisher) translate(event domain.LiveRunEvent) string {
 		return ""
 	}
 }
+
+// livePublisherFor returns the live delta publisher for a Run. Delegated
+// children additionally translate their tool/turn activity into live
+// child_progress events on the parent run's channel (bounded, non-durable) so
+// the parent surface can render per-task activity without a second SSE
+// subscription. Returns nil when no Hub is configured.
+func (e *agentExecutor) livePublisherFor(run *domain.AgentRun) events.LivePublisher {
+	if e.hub == nil {
+		return nil
+	}
+	if run.RunKind != domain.RunKindDelegatedAgent || run.ParentRunID == "" {
+		return e.hub
+	}
+	var groupID, taskName string
+	if err := e.db.QueryRow(`SELECT i.group_id,i.name FROM delegation_item_attempts a
+		JOIN delegation_items i ON i.id=a.item_id
+		WHERE a.child_run_id=?`, run.ID).Scan(&groupID, &taskName); err != nil {
+		return e.hub // not a resolvable delegation child: plain forwarding
+	}
+	return &childProgressPublisher{
+		hub: e.hub, childRunID: run.ID, parentRunID: run.ParentRunID,
+		groupID: groupID, taskName: taskName, reported: make(map[string]struct{}),
+	}
+}
