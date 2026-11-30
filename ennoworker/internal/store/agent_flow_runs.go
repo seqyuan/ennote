@@ -231,13 +231,14 @@ func (r *AgentFlowRunRepo) CreateFlowRun(ctx context.Context, input CreateFlowRu
 // GetRun loads the meta-Run record.
 func (r *AgentFlowRunRepo) GetRun(ctx context.Context, runID string) (*domain.RunAgentFlow, error) {
 	var run domain.RunAgentFlow
-	var inputs, createdAt, updatedAt, finishedAt, terminalReason sql.NullString
+	var inputs, createdAt, updatedAt, finishedAt, terminalReason, forkedFromRun, forkedFromTask sql.NullString
 	err := r.DB.QueryRowContext(ctx, `SELECT run_id, session_id, project_id, flow_version_id, manifest_digest,
-		inputs_json, state, total_tokens_used, terminal_reason, created_at, updated_at, finished_at
+		inputs_json, state, total_tokens_used, terminal_reason, created_at, updated_at, finished_at,
+		forked_from_run_id, forked_from_task
 		FROM run_agent_flow WHERE run_id=?`, runID).
 		Scan(&run.RunID, &run.SessionID, &run.ProjectID, &run.FlowVersionID, &run.ManifestDigest,
 			&inputs, &run.State, &run.TotalTokensUsed, &terminalReason,
-			&createdAt, &updatedAt, &finishedAt)
+			&createdAt, &updatedAt, &finishedAt, &forkedFromRun, &forkedFromTask)
 	if err != nil {
 		return nil, err
 	}
@@ -247,6 +248,9 @@ func (r *AgentFlowRunRepo) GetRun(ctx context.Context, runID string) (*domain.Ru
 	if terminalReason.Valid {
 		run.TerminalReason = terminalReason.String
 	}
+	run.ForkedFromRunID = forkedFromRun.String
+	run.ForkedFromTask = forkedFromTask.String
+	run.ForkReplayed = forkedFromRun.Valid && forkedFromRun.String != ""
 	run.CreatedAt, _ = time.Parse(time.RFC3339Nano, createdAt.String)
 	run.UpdatedAt, _ = time.Parse(time.RFC3339Nano, updatedAt.String)
 	if finishedAt.Valid && finishedAt.String != "" {
@@ -264,7 +268,8 @@ func (r *AgentFlowRunRepo) ListSessionRuns(ctx context.Context, sessionID string
 		limit = 50
 	}
 	rows, err := r.DB.QueryContext(ctx, `SELECT run_id, session_id, project_id, flow_version_id, manifest_digest,
-		inputs_json, state, total_tokens_used, terminal_reason, created_at, updated_at, finished_at
+		inputs_json, state, total_tokens_used, terminal_reason, created_at, updated_at, finished_at,
+		forked_from_run_id, forked_from_task
 		FROM run_agent_flow WHERE session_id=? ORDER BY created_at DESC LIMIT ?`, sessionID, limit)
 	if err != nil {
 		return nil, err
@@ -279,7 +284,8 @@ func (r *AgentFlowRunRepo) ListProjectRuns(ctx context.Context, projectID string
 		limit = 50
 	}
 	rows, err := r.DB.QueryContext(ctx, `SELECT run_id, session_id, project_id, flow_version_id, manifest_digest,
-		inputs_json, state, total_tokens_used, terminal_reason, created_at, updated_at, finished_at
+		inputs_json, state, total_tokens_used, terminal_reason, created_at, updated_at, finished_at,
+		forked_from_run_id, forked_from_task
 		FROM run_agent_flow WHERE project_id=? ORDER BY created_at DESC LIMIT ?`, projectID, limit)
 	if err != nil {
 		return nil, err
@@ -292,10 +298,10 @@ func scanFlowRuns(rows *sql.Rows) ([]*domain.RunAgentFlow, error) {
 	var runs []*domain.RunAgentFlow
 	for rows.Next() {
 		var run domain.RunAgentFlow
-		var inputs, createdAt, updatedAt, finishedAt, terminalReason sql.NullString
+		var inputs, createdAt, updatedAt, finishedAt, terminalReason, forkedFromRun, forkedFromTask sql.NullString
 		if err := rows.Scan(&run.RunID, &run.SessionID, &run.ProjectID, &run.FlowVersionID,
 			&run.ManifestDigest, &inputs, &run.State, &run.TotalTokensUsed, &terminalReason,
-			&createdAt, &updatedAt, &finishedAt); err != nil {
+			&createdAt, &updatedAt, &finishedAt, &forkedFromRun, &forkedFromTask); err != nil {
 			return nil, err
 		}
 		if inputs.Valid {
@@ -304,6 +310,9 @@ func scanFlowRuns(rows *sql.Rows) ([]*domain.RunAgentFlow, error) {
 		if terminalReason.Valid {
 			run.TerminalReason = terminalReason.String
 		}
+		run.ForkedFromRunID = forkedFromRun.String
+		run.ForkedFromTask = forkedFromTask.String
+		run.ForkReplayed = forkedFromRun.Valid && forkedFromRun.String != ""
 		run.CreatedAt, _ = time.Parse(time.RFC3339Nano, createdAt.String)
 		run.UpdatedAt, _ = time.Parse(time.RFC3339Nano, updatedAt.String)
 		if finishedAt.Valid && finishedAt.String != "" {

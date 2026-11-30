@@ -542,9 +542,19 @@ type RunAgentFlow struct {
 	// when no task of the run declared an acceptance clause, so a run without
 	// acceptance is indistinguishable from before the feature existed.
 	Acceptance *AcceptanceSummary `json:"acceptance,omitempty"`
-	CreatedAt  time.Time          `json:"createdAt"`
-	UpdatedAt  time.Time          `json:"updatedAt"`
-	FinishedAt *time.Time         `json:"finishedAt,omitempty"`
+	// ForkedFromRunID is the source meta-Run this run was forked from; empty when
+	// the run was not forked. Lineage is display + provenance only: it never
+	// participates in cancel propagation or usage settlement.
+	ForkedFromRunID string `json:"forkedFromRunId,omitempty"`
+	// ForkedFromTask is the task handle the fork replayed FROM (inclusive: that
+	// task re-runs in the fork). Empty when the run was not forked.
+	ForkedFromTask string `json:"forkedFromTask,omitempty"`
+	// ForkReplayed reports that the fork point is inclusive (fromTask re-runs).
+	// Derived: true exactly when the run was forked, never stored.
+	ForkReplayed bool       `json:"forkReplayed,omitempty"`
+	CreatedAt    time.Time  `json:"createdAt"`
+	UpdatedAt    time.Time  `json:"updatedAt"`
+	FinishedAt   *time.Time `json:"finishedAt,omitempty"`
 }
 
 // FlowFanOutInstance is the durable state of one fan_out instance, indexed by
