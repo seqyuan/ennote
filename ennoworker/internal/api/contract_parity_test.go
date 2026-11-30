@@ -23,10 +23,10 @@ const contractOpenAPIPath = "../../../contracts/openapi.yaml"
 // The TS half (ci.yml: `npm run generate:api` plus `git diff --exit-code`)
 // proves the generated types match the YAML. Neither half notices a route the
 // mux serves but the contract never declares, so this test extracts the
-// `mux.HandleFunc` patterns from server.go with go/ast and compares the
-// operation set against the contract's `paths` block in both directions: an
-// undeclared route leaves every client without a type, and a declared route
-// nothing serves is a promise the Worker cannot keep.
+// `mux.HandleFunc` patterns from the package's source files with go/ast and
+// compares the operation set against the contract's `paths` block in both
+// directions: an undeclared route leaves every client without a type, and a
+// declared route nothing serves is a promise the Worker cannot keep.
 //
 // It compares methods, not just paths. A handler registered under a second verb
 // on an already-declared path is invisible to both halves otherwise — the TS half
@@ -49,7 +49,7 @@ func TestRouterCoversTheContractPaths(t *testing.T) {
 
 	// A parser regression that returned nothing would make both diffs empty and
 	// the comparison green, so pin the shape of what was read.
-	require.NotEmpty(t, served, "no mux.HandleFunc pattern was extracted from server.go")
+	require.NotEmpty(t, served, "no mux.HandleFunc pattern was extracted from the api package")
 	require.NotEmpty(t, declared, "no path was extracted from the contract")
 
 	assert.Empty(t, missingFromContract(served, declared),
@@ -139,36 +139,46 @@ func normalizeContractPath(path string) string {
 // to be wired in one process.
 func routerContractOperations(t *testing.T) map[string]map[string]struct{} {
 	t.Helper()
-	parsed, err := parser.ParseFile(token.NewFileSet(), "server.go", nil, 0)
+	// Route registrations live in server.go and the per-domain route files
+	// (e.g. profiles.go), so scan every non-test source file in the package.
+	entries, err := os.ReadDir(".")
 	require.NoError(t, err)
 
 	operations := make(map[string]map[string]struct{})
-	ast.Inspect(parsed, func(node ast.Node) bool {
-		call, ok := node.(*ast.CallExpr)
-		if !ok || len(call.Args) == 0 {
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		parsed, err := parser.ParseFile(token.NewFileSet(), name, nil, 0)
+		require.NoError(t, err)
+		ast.Inspect(parsed, func(node ast.Node) bool {
+			call, ok := node.(*ast.CallExpr)
+			if !ok || len(call.Args) == 0 {
+				return true
+			}
+			selector, ok := call.Fun.(*ast.SelectorExpr)
+			if !ok || selector.Sel.Name != "HandleFunc" {
+				return true
+			}
+			literal, ok := call.Args[0].(*ast.BasicLit)
+			if !ok || literal.Kind != token.STRING {
+				return true
+			}
+			pattern, err := strconv.Unquote(literal.Value)
+			require.NoError(t, err, literal.Value)
+			method, route, found := strings.Cut(pattern, " ")
+			require.True(t, found,
+				"mux pattern %q has no method prefix; the contract cannot express an all-method route, so register the verbs explicitly",
+				pattern)
+			path := normalizeContractPath(route)
+			if operations[path] == nil {
+				operations[path] = make(map[string]struct{})
+			}
+			operations[path][strings.ToLower(method)] = struct{}{}
 			return true
-		}
-		selector, ok := call.Fun.(*ast.SelectorExpr)
-		if !ok || selector.Sel.Name != "HandleFunc" {
-			return true
-		}
-		literal, ok := call.Args[0].(*ast.BasicLit)
-		if !ok || literal.Kind != token.STRING {
-			return true
-		}
-		pattern, err := strconv.Unquote(literal.Value)
-		require.NoError(t, err, literal.Value)
-		method, route, found := strings.Cut(pattern, " ")
-		require.True(t, found,
-			"mux pattern %q has no method prefix; the contract cannot express an all-method route, so register the verbs explicitly",
-			pattern)
-		path := normalizeContractPath(route)
-		if operations[path] == nil {
-			operations[path] = make(map[string]struct{})
-		}
-		operations[path][strings.ToLower(method)] = struct{}{}
-		return true
-	})
+		})
+	}
 	return operations
 }
 

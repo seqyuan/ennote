@@ -84,10 +84,11 @@ var serverSurface = map[string][]string{
 	// guards in routes(), not fields a handler reads.
 	"server.go": {
 		"Artifacts", "Branches", "CatalogDB", "Compactions", "Control", "DB",
-		"GraphBuilder", "InstanceID", "MCP", "Messages", "Models", "Policies",
-		"Projection", "Projects", "PromptGate", "Providers", "Queue", "Runs",
+		"GraphBuilder", "InstanceID", "MCP", "Messages",
+		"Projection", "Projects", "PromptGate", "Queue", "Runs",
 		"RuntimeHome", "Sandbox", "SessionStores", "Sessions", "SkillRoots", "Token", "UsageDB",
 	},
+	"profiles.go": {"Models", "Policies", "Providers"},
 }
 
 // receiverOf returns the receiver name of a `func (x *Server)` declaration, or "" for
