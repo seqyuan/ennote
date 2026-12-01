@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sort"
@@ -102,12 +103,16 @@ func gcStaleWorktrees(ctx context.Context, runs runStateProvider, sessions *sess
 
 		canonicalRoot, err := flowCanonicalRoot(ctx, sessions, projectFiles, runSessions[runID])
 		if err != nil {
-			// Without the canonical repository neither gate can be verified.
+			// Without the canonical repository neither commit gate can be verified.
+			slog.Debug("worktree collection kept a run dir: canonical root unresolved",
+				"run", runID, "error", err)
 			result.Kept++
 			continue
 		}
 		head, err := workspace.HeadCommit(canonicalRoot)
 		if err != nil {
+			slog.Debug("worktree collection kept a run dir: canonical HEAD unreadable",
+				"run", runID, "error", err)
 			result.Kept++
 			continue
 		}
@@ -159,38 +164,64 @@ func (p sessionRunStates) RunStates(ctx context.Context) (map[string]string, map
 }
 
 // collectRunDir applies the three gates to every worktree under one run
-// directory and removes the run directory once it is empty.
+// directory and removes the run directory once nothing is left in it. The merge
+// gate is computed once per run: removing a worktree directory does not change
+// any branch, so every worktree in the run answers the same question.
 func collectRunDir(canonicalRoot, head, runID, runDir string) (removed, branches, kept, failed int) {
 	prefix := workspace.WorktreeNamespace + "/" + runID + "/"
 	names, err := readDirNames(runDir)
 	if err != nil {
 		return 0, 0, 1, 0
 	}
+	merged := namespaceMerged(canonicalRoot, head, prefix)
 	live := 0
 	for _, name := range names {
 		wtDir := filepath.Join(runDir, name)
 		if !workspace.IsGitRepo(wtDir) {
-			// A half-created directory: nothing to verify, so keep it for the
-			// author to inspect rather than deleting blindly.
 			if info, statErr := os.Stat(wtDir); statErr != nil || !info.IsDir() {
 				continue
 			}
+			// A half-created directory (a provisioning run that failed after
+			// creating it) holds nothing to protect once it is empty; anything
+			// actually written into it stays for the author to inspect.
+			if isEmptyDir(wtDir) {
+				if err := os.Remove(wtDir); err == nil {
+					removed++
+					continue
+				}
+			}
+			slog.Debug("worktree collection kept a non-git directory", "run", runID, "dir", wtDir)
 			kept++
 			live++
 			continue
 		}
 		clean, err := workspace.WorktreeClean(wtDir)
 		if err != nil || !clean {
+			slog.Debug("worktree collection kept a worktree: local modifications or unreadable",
+				"run", runID, "dir", wtDir, "error", err)
 			kept++ // unreadable or dirty: potential evidence
 			live++
 			continue
 		}
-		if !namespaceMerged(canonicalRoot, head, prefix) {
+		// Defense in depth: the merge gate reasons over branches in the run
+		// namespace, so the checkout itself must be one of them.
+		branch, branchErr := workspace.WorktreeBranch(wtDir)
+		if branchErr != nil || branch == "" || !strings.HasPrefix(branch, prefix) {
+			slog.Debug("worktree collection kept a worktree: checkout outside the run namespace",
+				"run", runID, "dir", wtDir, "branch", branch, "error", branchErr)
+			kept++
+			live++
+			continue
+		}
+		if !merged {
+			slog.Debug("worktree collection kept a worktree: branch not merged into HEAD",
+				"run", runID, "dir", wtDir, "branch", branch)
 			kept++ // unmerged work must never be discarded by a background pass
 			live++
 			continue
 		}
 		if err := workspace.RemoveWorktree(canonicalRoot, wtDir); err != nil {
+			slog.Debug("worktree collection could not remove a worktree", "run", runID, "dir", wtDir, "error", err)
 			kept++
 			failed++
 			live++
@@ -199,12 +230,12 @@ func collectRunDir(canonicalRoot, head, runID, runDir string) (removed, branches
 		removed++
 	}
 	_ = workspace.PruneWorktrees(canonicalRoot)
-	merged, err := workspace.BranchesUnder(canonicalRoot, prefix)
+	remaining, err := workspace.BranchesUnder(canonicalRoot, prefix)
 	if err != nil {
 		kept++
 		return
 	}
-	for _, branch := range merged {
+	for _, branch := range remaining {
 		isMerged, mergeErr := workspace.BranchMergedInto(canonicalRoot, branch, head)
 		if mergeErr != nil || !isMerged {
 			kept++
@@ -250,6 +281,11 @@ func isPlainRunDir(runDir string) bool {
 		}
 	}
 	return true
+}
+
+func isEmptyDir(dir string) bool {
+	entries, err := os.ReadDir(dir)
+	return err == nil && len(entries) == 0
 }
 
 func removeRunDir(runDir string) bool {

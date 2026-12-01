@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
@@ -233,4 +234,70 @@ func TestGCStaleWorktreesNoRootIsANoop(t *testing.T) {
 		f.homeDir, time.Now(), staleWorktreeGrace)
 	require.NoError(t, err)
 	assert.Equal(t, worktreeGCResult{}, result)
+}
+
+// A run whose canonical workspace cannot be resolved (its Session or project
+// record is gone) must be kept: without the repository neither the clean nor the
+// merged gate can be evaluated.
+func TestGCStaleWorktreesKeepsRunWithUnresolvableCanonical(t *testing.T) {
+	f := newGCFixture(t)
+	wt := f.provisionRun(t, "run-orphaned", "producer")
+	commitInFlowWorktree(t, wt, "out.txt", "merged\n")
+	require.NoError(t, workspace.MergeBack(f.canonical, wt.Branch))
+
+	runs := fakeRunStates{
+		stale: map[string]domain.FlowState{"run-orphaned": domain.FlowStateCompleted},
+		// A completed run whose owning Session no longer resolves.
+		owned: map[string]string{"run-orphaned": "00000000-0000-4000-8000-000000000000"},
+	}
+	result := f.collect(t, runs, time.Now(), staleWorktreeGrace)
+	assert.True(t, workspace.IsGitRepo(wt.Root), "an unresolvable run's worktree must survive")
+	assert.GreaterOrEqual(t, result.Kept, 1)
+}
+
+// A half-created (non-git) child directory of a terminal run is collected once
+// empty; one with content stays as evidence.
+func TestGCStaleWorktreesRemovesEmptyHalfCreatedDir(t *testing.T) {
+	f := newGCFixture(t)
+	runDir := filepath.Join(f.homeDir, "runtime", "worktrees", "run-half")
+	empty := filepath.Join(runDir, "empty")
+	filled := filepath.Join(runDir, "filled")
+	require.NoError(t, os.MkdirAll(empty, 0o700))
+	require.NoError(t, os.MkdirAll(filled, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(filled, "note.txt"), []byte("evidence\n"), 0o600))
+
+	runs := fakeRunStates{
+		stale: map[string]domain.FlowState{"run-half": domain.FlowStateFailed},
+		owned: map[string]string{"run-half": f.sessionID},
+	}
+	f.collect(t, runs, time.Now(), staleWorktreeGrace)
+
+	_, err := os.Stat(empty)
+	assert.True(t, os.IsNotExist(err), "an empty half-created directory is collected")
+	_, err = os.Stat(filepath.Join(filled, "note.txt"))
+	require.NoError(t, err, "a half-created directory with content stays as evidence")
+}
+
+// Defense in depth: a clean worktree whose checkout sits on a branch outside the
+// run namespace is kept, because the merge gate proved nothing about it.
+func TestGCStaleWorktreesKeepsWorktreeOnForeignBranch(t *testing.T) {
+	f := newGCFixture(t)
+	wt := f.provisionRun(t, "run-foreign", "producer")
+	run := func(args ...string) {
+		t.Helper()
+		full := append([]string{"-C", wt.Root}, args...)
+		out, err := exec.Command("git", full...).CombinedOutput()
+		require.NoError(t, err, string(out))
+	}
+	run("checkout", "-q", "-b", "elsewhere/task")
+
+	runs := fakeRunStates{
+		stale: map[string]domain.FlowState{"run-foreign": domain.FlowStateCompleted},
+		owned: map[string]string{"run-foreign": f.sessionID},
+	}
+	f.collect(t, runs, time.Now(), staleWorktreeGrace)
+	assert.True(t, workspace.IsGitRepo(wt.Root), "a worktree on a foreign branch must survive")
+	branch, err := workspace.WorktreeBranch(wt.Root)
+	require.NoError(t, err)
+	assert.Equal(t, "elsewhere/task", branch)
 }

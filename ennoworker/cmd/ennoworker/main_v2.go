@@ -245,20 +245,22 @@ func run() error {
 			return nil
 		},
 	}
-	if err := recoverV2Sessions(context.Background(), sessionManager, runTemplate, coordinator, graphRuns,
-		globalSources, models, policyFiles); err != nil {
-		return err
-	}
-
 	// Worktrees outlive their run when the exit reconciliation never ran again
-	// (plan §15 known limitation). Collect at startup, before this process owns
-	// any run, so a settled run's leftover directory and branch do not outlive
-	// the install. Best effort: a failed pass reports instead of blocking startup.
+	// (plan §15 known limitation). Collect before recovery resumes any run, so
+	// the pass cannot interleave its git worktree prune/remove with a resumed
+	// orchestrator provisioning into the same canonical repository. A run that
+	// recovery would have settled is collected on the next start instead. Best
+	// effort: a failed pass reports instead of blocking startup.
 	if collected, gcErr := gcStaleWorktrees(context.Background(), sessionRunStates{sessionManager},
 		sessionManager, projectFiles, cfg.HomeDir, time.Now(), staleWorktreeGrace); gcErr != nil {
 		slog.Warn("collect stale worktrees", "error", gcErr)
-	} else if collected.Removed > 0 || collected.Branches > 0 || collected.Failed > 0 {
+	} else if collected.Removed > 0 || collected.Branches > 0 || collected.Failed > 0 || collected.Kept > 0 {
 		slog.Info("collected stale worktrees", "summary", collected.describe())
+	}
+
+	if err := recoverV2Sessions(context.Background(), sessionManager, runTemplate, coordinator, graphRuns,
+		globalSources, models, policyFiles); err != nil {
+		return err
 	}
 
 	// Spill files hold full tool output for the Run that produced it; nothing

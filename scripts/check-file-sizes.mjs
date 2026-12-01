@@ -53,7 +53,7 @@ export const RECORDED_CEILINGS = {
   "ennoworker/internal/store/approvals.go": 750,
   "ennoworker/internal/store/run_config_files.go": 594, // Hero resolution moved to run_config_hero.go
   "ennoworker/internal/store/mcp_profiles.go": 700,
-  "ennoworker/internal/store/agent_flow_runs.go": 593, // anchor creation -> createFlowAnchor (agent_flow_fork.go), fork read/write -> agent_flow_fork.go; worktree execution-fact hydration
+  "ennoworker/internal/store/agent_flow_runs.go": 561, // anchor creation -> createFlowAnchor (agent_flow_fork.go), fork read/write -> agent_flow_fork.go; worktree execution-fact hydration
   "ennoworker/internal/store/delegation_retry.go": 497, // selection + snapshot freeze moved to delegation_retry_freeze.go
   "ennoworker/internal/store/compactions.go": 620,
   "ennoworker/internal/tools/webfetch.go": 620,

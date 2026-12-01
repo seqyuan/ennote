@@ -4262,7 +4262,7 @@ components:
         # root may not contain. Reported so an operator (and the acceptance
         # suite) can compare it with the directory it manages instead of
         # inferring it from environment variables.
-        runtimeHome: { type: string }
+        runtimeHome: { type: string, minLength: 1 }
     MCPServerProfile:
       type: object
       properties:

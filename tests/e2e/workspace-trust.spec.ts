@@ -159,7 +159,6 @@ test("project creation refuses a workspace root that overlaps the Ennote runtime
   // the case is expressible only when ENNOTE_HOME lives under a reported root.
   test.skip(!ENNOTE_HOME.startsWith(`${home}/`), "ENNOTE_HOME is outside the reported host roots");
 
-
   for (const hostPath of [home, ENNOTE_HOME]) {
     const response = await workerFetch(request, origin, "post", "/v1/projects", {
       name: `E2E overlap ${Date.now()}`, hostPath,

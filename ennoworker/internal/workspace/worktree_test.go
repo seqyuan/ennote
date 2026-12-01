@@ -226,6 +226,11 @@ func TestWorktreeMountFor(t *testing.T) {
 	_, err = WorktreeMountFor(wt, WorktreeNamespace+"/task")
 	require.Error(t, err)
 	require.ErrorContains(t, err, "must live under")
+	// A two-segment parent under a DIFFERENT namespace is not the worker's
+	// either: the writable bind would land outside refs/heads/ennote.
+	_, err = WorktreeMountFor(wt, "other/run/task")
+	require.Error(t, err)
+	require.ErrorContains(t, err, "must live under")
 	// Path-traversal segments must never reach the bind set.
 	_, err = WorktreeMountFor(wt, "ennote/../../escape/task")
 	require.Error(t, err)
@@ -240,10 +245,15 @@ func TestBranchesUnder(t *testing.T) {
 	require.NoError(t, AddWorktree(canonical, filepath.Join(t.TempDir(), "wtA"), "ennote/run-1/a/task", base))
 	require.NoError(t, AddWorktree(canonical, filepath.Join(t.TempDir(), "wtB"), "ennote/run-1/b/task", base))
 	require.NoError(t, AddWorktree(canonical, filepath.Join(t.TempDir(), "wtC"), "ennote/run-2/a/task", base))
+	// A run id that merely STARTS with the same characters must not be selected:
+	// the cleanup pass deletes every branch this returns, so the prefix has to be
+	// slash-bounded.
+	require.NoError(t, AddWorktree(canonical, filepath.Join(t.TempDir(), "wtD"), "ennote/run-1x/a/task", base))
 
 	branches, err := BranchesUnder(canonical, "ennote/run-1/")
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{"ennote/run-1/a/task", "ennote/run-1/b/task"}, branches)
+	assert.NotContains(t, branches, "ennote/run-1x/a/task")
 
 	// A directory gone without remove still leaves the branch findable: this is
 	// how reconciliation prunes a crash leftover after PruneWorktrees.

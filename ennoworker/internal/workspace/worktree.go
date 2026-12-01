@@ -315,3 +315,18 @@ func BranchMergedInto(canonicalRoot, branch, commit string) (bool, error) {
 	}
 	return true, nil
 }
+
+// WorktreeBranch returns the short branch a linked worktree has checked out, or
+// "" for a detached HEAD, so a cleanup pass can confirm the checkout is still
+// inside the namespace it is about to delete.
+func WorktreeBranch(root string) (string, error) {
+	out, err := runGit(root, "rev-parse", "--abbrev-ref", "HEAD")
+	if err != nil {
+		return "", err
+	}
+	branch := strings.TrimSpace(out)
+	if branch == "HEAD" {
+		return "", nil
+	}
+	return branch, nil
+}

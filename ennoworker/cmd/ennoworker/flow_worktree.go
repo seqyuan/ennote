@@ -22,6 +22,12 @@ func flowCanonicalRoot(ctx context.Context, sessions *sessionstore.Manager,
 	if err != nil {
 		return "", fmt.Errorf("load flow session: %w", err)
 	}
+	// A missing Session is a fact, not a crash: the caller (a cleanup pass over
+	// worktrees outliving their run) must be able to say "cannot resolve" and
+	// keep what it found.
+	if session == nil {
+		return "", fmt.Errorf("flow session %s not found", sessionID)
+	}
 	record, err := projectFiles.FindWorkspaceByProjectID(ctx, session.ProjectID)
 	if err != nil {
 		return "", fmt.Errorf("load flow workspace: %w", err)
