@@ -11,6 +11,7 @@ import { confirmAction } from "@/components/ui/confirm";
 import { useT } from "@/components/LocaleProvider";
 import { SettingsLoading } from "@/components/settings/SettingsPrimitives";
 import { GraphDependencies } from "@/components/graphs/GraphDependencies";
+import { GraphParallelism } from "@/components/graphs/GraphParallelism";
 import { GraphTabs } from "@/components/graphs/GraphTabs";
 import {
   modelOptions,
@@ -489,6 +490,7 @@ export function GraphSettings({ setError }: { setError: (value: string | null) =
             <section className="graph-dependencies-pane">
               <div className="graph-section-heading"><div><span>{t("settings.graph.graphSection")}</span><p>{t("settings.graph.graphDesc")}</p></div></div>
               <GraphDependencies definition={definition} busy={Boolean(busy)} onOpenTask={(id) => { setExpanded(id); setMobileView("tasks"); requestAnimationFrame(() => document.querySelector(`[data-task-id="${CSS.escape(id)}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" })); }} onChange={(taskId, depends) => setTaskDependencies(taskId, depends)} />
+              <GraphParallelism parallelism={definition.parallelism} busy={Boolean(busy)} onChange={(next) => { if (detail) enqueue({ graphId: detail.id, kind: "parallelism", value: next }); }} />
             </section>
 
             <GraphBuilderPanel
