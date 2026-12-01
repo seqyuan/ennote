@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -89,6 +90,9 @@ func TestBubblewrapNarrowsWorktreeGitDirBinds(t *testing.T) {
 	g := filepath.Join(t.TempDir(), ".git")
 	refPrefix := filepath.Join(g, "refs", "heads", "ennote", "flow", "task")
 	admin := filepath.Join(g, "worktrees", "flow-task")
+	for _, dir := range []string{filepath.Join(g, "objects"), filepath.Join(g, "logs"), refPrefix, admin} {
+		require.NoError(t, os.MkdirAll(dir, 0o755))
+	}
 	manager := &Manager{
 		Jail: jail,
 		Mode: SandboxBubblewrap,
@@ -115,6 +119,40 @@ func TestBubblewrapNarrowsWorktreeGitDirBinds(t *testing.T) {
 	assert.NotEqual(t, "--bind", bindMode(args, filepath.Join(g, "refs", "heads", "main")))
 	// The .ennote mask still applies on the worktree root.
 	assert.Equal(t, "--tmpfs", bindModeTmpfs(args, "/workspace/.ennote"))
+}
+
+// A repository with core.logAllRefUpdates=false (or a pruned .git) has no
+// logs dir; bwrap --bind requires an existing source, so binding it
+// unconditionally would fail every sandboxed command with an opaque bwrap
+// error. Missing objects/logs dirs must simply be skipped.
+func TestBubblewrapWorktreeSkipsMissingGitSubdirs(t *testing.T) {
+	wtRoot := t.TempDir()
+	jail, err := NewJail(wtRoot)
+	require.NoError(t, err)
+	g := filepath.Join(t.TempDir(), ".git")
+	refPrefix := filepath.Join(g, "refs", "heads", "ennote", "flow", "task")
+	admin := filepath.Join(g, "worktrees", "flow-task")
+	// Only ref prefix and admin exist; objects and logs are absent.
+	for _, dir := range []string{refPrefix, admin} {
+		require.NoError(t, os.MkdirAll(dir, 0o755))
+	}
+	manager := &Manager{
+		Jail: jail,
+		Mode: SandboxBubblewrap,
+		Worktree: &WorktreeMount{
+			CommonDir:    g,
+			RefPrefixDir: refPrefix,
+			AdminDir:     admin,
+		},
+	}
+
+	args := buildBwrapArgs(manager)
+	assert.Equal(t, "", bindMode(args, filepath.Join(g, "objects")), "missing objects dir must not be bound")
+	assert.Equal(t, "", bindMode(args, filepath.Join(g, "logs")), "missing logs dir must not be bound")
+	// The remaining binds are unchanged.
+	assert.Equal(t, "--ro-bind", bindMode(args, g))
+	assert.Equal(t, "--bind", bindMode(args, refPrefix))
+	assert.Equal(t, "--bind", bindMode(args, admin))
 }
 
 func TestBubblewrapNoWorktreeKeepsSingleBind(t *testing.T) {

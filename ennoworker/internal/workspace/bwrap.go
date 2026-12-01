@@ -105,12 +105,21 @@ func buildBwrapArgsMode(m *Manager, readOnlyWorkspace bool) []string {
 	if m.Worktree != nil {
 		g := m.Worktree.CommonDir
 		args = append(args, "--ro-bind", g, g)
-		args = append(args, "--bind", filepath.Join(g, "objects"), filepath.Join(g, "objects"))
+		// bwrap --bind requires an existing source: a repository with
+		// core.logAllRefUpdates=false (or a pruned .git) has no logs dir, and
+		// binding it unconditionally would fail every sandboxed command with
+		// an opaque bwrap error. Skip absent subdirs; git works without
+		// reflogs, and a missing object store surfaces as a git error instead.
+		for _, sub := range []string{"objects", "logs"} {
+			p := filepath.Join(g, sub)
+			if _, err := os.Stat(p); err == nil {
+				args = append(args, "--bind", p, p)
+			}
+		}
 		args = append(args, "--ro-bind", filepath.Join(g, "refs"), filepath.Join(g, "refs"))
 		if m.Worktree.RefPrefixDir != "" {
 			args = append(args, "--bind", m.Worktree.RefPrefixDir, m.Worktree.RefPrefixDir)
 		}
-		args = append(args, "--bind", filepath.Join(g, "logs"), filepath.Join(g, "logs"))
 		if m.Worktree.AdminDir != "" {
 			args = append(args, "--bind", m.Worktree.AdminDir, m.Worktree.AdminDir)
 		}
