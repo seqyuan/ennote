@@ -1,0 +1,65 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"time"
+)
+
+// Cancel markers and back-edge counters: the durable bookkeeping a recovered
+// run needs to continue, split out of agent_flow_runs.go to keep that file
+// within its size ceiling.
+
+// SetCancelRequested durably marks a flow run for cancellation. The
+// orchestrator poll sees the flag, hard-cancels the active child, and
+// terminalizes the meta-Run as cancelled.
+func (r *AgentFlowRunRepo) SetCancelRequested(ctx context.Context, runID string) error {
+	res, err := r.DB.ExecContext(ctx, `UPDATE run_agent_flow SET cancel_requested=1, updated_at=?
+		WHERE run_id=?`, heroTime(time.Now().UTC()), runID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+// nullableOrNil returns nil for empty values so SQL COALESCE preserves the
+// existing column instead of clearing it with an empty string.
+func nullableOrNil(value string) any {
+	if value == "" {
+		return nil
+	}
+	return value
+}
+
+// GetConvergenceRounds reads the durable per-rule back-edge counters.
+func (r *AgentFlowRunRepo) GetConvergenceRounds(ctx context.Context, runID string) (map[string]int, error) {
+	var raw string
+	if err := r.DB.QueryRowContext(ctx, `SELECT convergence_rounds_json FROM run_agent_flow WHERE run_id=?`,
+		runID).Scan(&raw); err != nil {
+		return nil, err
+	}
+	rounds := map[string]int{}
+	if err := json.Unmarshal([]byte(raw), &rounds); err != nil {
+		return nil, err
+	}
+	return rounds, nil
+}
+
+// SetConvergenceRounds persists the back-edge counters (crash-safe: a
+// recovery between back-edges never loses count).
+func (r *AgentFlowRunRepo) SetConvergenceRounds(ctx context.Context, runID string, rounds map[string]int) error {
+	if rounds == nil {
+		rounds = map[string]int{}
+	}
+	encoded, err := json.Marshal(rounds)
+	if err != nil {
+		return err
+	}
+	_, err = r.DB.ExecContext(ctx, `UPDATE run_agent_flow SET convergence_rounds_json=?, updated_at=?
+		WHERE run_id=?`, string(encoded), heroTime(time.Now().UTC()), runID)
+	return err
+}

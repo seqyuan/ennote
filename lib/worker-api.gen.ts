@@ -2694,6 +2694,7 @@ export interface components {
             version: string;
             sandbox: string;
             degraded: boolean;
+            runtimeHome: string;
         };
         MCPServerProfile: {
             id?: string;

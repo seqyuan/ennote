@@ -4251,13 +4251,18 @@ components:
           items: { $ref: "#/components/schemas/BoardCard" }
     RuntimeInfo:
       type: object
-      required: [instanceId, version, sandbox, degraded]
+      required: [instanceId, version, sandbox, degraded, runtimeHome]
       additionalProperties: false
       properties:
         instanceId: { type: string, minLength: 1 }
         version: { type: string, minLength: 1 }
         sandbox: { type: string }
         degraded: { type: boolean }
+        # The Worker's ENNOTE_HOME: the runtime directory a project workspace
+        # root may not contain. Reported so an operator (and the acceptance
+        # suite) can compare it with the directory it manages instead of
+        # inferring it from environment variables.
+        runtimeHome: { type: string }
     MCPServerProfile:
       type: object
       properties:

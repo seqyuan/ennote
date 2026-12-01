@@ -69,6 +69,22 @@ async function workerApi<T>(request: APIRequestContext, origin: string, method: 
   return json.data as T;
 }
 
+type RuntimeInfo = { instanceId: string; version: string; sandbox: string; degraded: boolean; runtimeHome: string };
+
+/**
+ * This suite grants trust by writing the trust file under ENNOTE_HOME, so it
+ * only works when the test process and the Worker share that directory. The
+ * Worker reports the home its project guard actually uses; comparing the two
+ * turns a confusing 201-instead-of-400 further down into one explicit error.
+ */
+async function assertSharedRuntimeHome(request: APIRequestContext, origin: string): Promise<void> {
+  const runtime = await workerApi<RuntimeInfo>(request, origin, "get", "/v1/runtime");
+  expect(
+    runtime.runtimeHome.replace(/\/+$/, ""),
+    `workspace-trust.spec needs the test process ENNOTE_HOME (${ENNOTE_HOME}) to equal the Worker's runtime home; start the gate with the same ENNOTE_HOME`,
+  ).toBe(ENNOTE_HOME.replace(/\/+$/, ""));
+}
+
 async function ignoreFailure(action: () => Promise<unknown>): Promise<void> {
   try {
     await action();
@@ -136,11 +152,13 @@ async function submitAndSettle(request: APIRequestContext, origin: string, sessi
 test("project creation refuses a workspace root that overlaps the Ennote runtime home", async ({ page, request }) => {
   await page.goto("/");
   const origin = new URL(page.url()).origin;
+  await assertSharedRuntimeHome(request, origin);
   const listing = await workerApi<{ roots: string[] }>(request, origin, "get", "/v1/host/directories");
   const home = listing.roots[0];
   // The guard only fires for a root that passes host confinement first, so
   // the case is expressible only when ENNOTE_HOME lives under a reported root.
   test.skip(!ENNOTE_HOME.startsWith(`${home}/`), "ENNOTE_HOME is outside the reported host roots");
+
 
   for (const hostPath of [home, ENNOTE_HOME]) {
     const response = await workerFetch(request, origin, "post", "/v1/projects", {
@@ -172,6 +190,7 @@ test("a trusted workspace runs only the config pinned at trust-grant time", asyn
   try {
     await page.goto("/");
     origin = new URL(page.url()).origin;
+    await assertSharedRuntimeHome(request, origin);
     const createdProvider = await workerApi<{ id: string }>(request, origin, "post", "/v1/provider-profiles", {
       name: `E2E Trust ${stamp}`, key: `e2e-trust-${stamp}`, providerType: "openai-compatible",
       baseUrl: provider.baseURL, apiKey: "e2e-key",
@@ -255,6 +274,7 @@ test("the trust endpoint re-approves a drifted or legacy workspace config", asyn
   try {
     await page.goto("/");
     origin = new URL(page.url()).origin;
+    await assertSharedRuntimeHome(request, origin);
     const createdProvider = await workerApi<{ id: string }>(request, origin, "post", "/v1/provider-profiles", {
       name: `E2E Trust API ${stamp}`, key: `e2e-trust-api-${stamp}`, providerType: "openai-compatible",
       baseUrl: provider.baseURL, apiKey: "e2e-key",

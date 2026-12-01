@@ -424,6 +424,11 @@ func (s *Server) runtimeInfo(w http.ResponseWriter, r *http.Request) {
 	writeData(w, http.StatusOK, map[string]any{
 		"instanceId": s.InstanceID, "version": buildinfo.Version,
 		"sandbox": s.Sandbox, "degraded": s.Sandbox == "none",
+		// The directory a project workspace root may not contain. It is
+		// reported rather than inferred: an operator comparing the Worker's
+		// runtime home with the one it restores or backs up needs the answer
+		// the guard actually uses.
+		"runtimeHome": s.RuntimeHome,
 	})
 }
 

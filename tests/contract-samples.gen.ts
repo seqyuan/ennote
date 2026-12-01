@@ -1283,6 +1283,7 @@ export const getRuntimeInfo200: WorkerOperationResponse<"getRuntimeInfo", 200> =
   "data": {
     "degraded": true,
     "instanceId": "contract-sample",
+    "runtimeHome": "<temp-path>",
     "sandbox": "none",
     "version": "dev"
   }
