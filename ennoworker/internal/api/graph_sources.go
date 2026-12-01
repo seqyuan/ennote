@@ -252,6 +252,7 @@ func (s *Server) updateGlobalGraph(w http.ResponseWriter, r *http.Request) {
 		ExpectedDigest string  `json:"expectedDigest"`
 		Name           *string `json:"name"`
 		Description    *string `json:"description"`
+		Parallelism    *domain.FlowParallelism `json:"parallelism"`
 		Task           *struct {
 			ID    string           `json:"id"`
 			Value *domain.FlowTask `json:"value"`
@@ -268,7 +269,7 @@ func (s *Server) updateGlobalGraph(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &body) {
 		return
 	}
-	if body.Name == nil && body.Description == nil && body.Task == nil && body.Dependencies == nil && body.LocalHero == nil {
+	if body.Name == nil && body.Description == nil && body.Parallelism == nil && body.Task == nil && body.Dependencies == nil && body.LocalHero == nil {
 		writeError(w, r, http.StatusBadRequest, "graph_mutation_required", "at least one semantic Graph change is required", false)
 		return
 	}
@@ -288,6 +289,12 @@ func (s *Server) updateGlobalGraph(w http.ResponseWriter, r *http.Request) {
 		}
 		if body.Description != nil {
 			definition.Description = strings.TrimSpace(*body.Description)
+		}
+		if body.Parallelism != nil {
+			if err := validateParallelismMutation(body.Parallelism); err != nil {
+				return err
+			}
+			definition.Parallelism = body.Parallelism
 		}
 		if body.Task != nil {
 			if body.Task.Value == nil {
@@ -322,6 +329,22 @@ func (s *Server) updateGlobalGraph(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeData(w, http.StatusOK, s.graphDefinitionDetailFor(sources, definition, digest))
+}
+
+// validateParallelismMutation refuses an out-of-range dispatch ceiling or an
+// unknown isolation mode before the rewrite. The writes-scope and fan-out
+// checks that isolation also requires depend on the whole task set and stay at
+// publish time; this is the cheap shape gate the editor can rely on.
+func validateParallelismMutation(p *domain.FlowParallelism) error {
+	if p.Max < 1 || p.Max > domain.MaxFlowParallelismMax {
+		return fmt.Errorf("parallelism.max must be 1..%d", domain.MaxFlowParallelismMax)
+	}
+	switch p.Isolation {
+	case "", domain.FlowIsolationWorktree:
+		return nil
+	default:
+		return fmt.Errorf("parallelism.isolation must be %q or empty", domain.FlowIsolationWorktree)
+	}
 }
 
 // validateLocalHeroMutation keeps the Hero payload and the Task mutation in the

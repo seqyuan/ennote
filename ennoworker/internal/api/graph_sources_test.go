@@ -210,6 +210,58 @@ func TestGlobalGraphDeleteTaskPrunesDependencies(t *testing.T) {
 	assert.NotContains(t, definition.Tasks["aa"].Depends, "bb")
 }
 
+func TestGlobalGraphParallelismMutation(t *testing.T) {
+	_, handler, home := setupGlobalGraphServer(t)
+	response := request(t, handler, http.MethodPost, "/v1/graphs", map[string]any{"id": "rna-seq", "name": "RNA-seq"}, true)
+	require.Equal(t, http.StatusCreated, response.Code, response.Body.String())
+	var created globalGraphDetail
+	decodeData(t, response, &created)
+
+	// A parallelism-only body is a semantic change: it enables worktree isolation.
+	response = request(t, handler, http.MethodPatch, "/v1/graphs/rna-seq", map[string]any{
+		"expectedDigest": created.Digest,
+		"parallelism":    map[string]any{"max": 6, "isolation": "worktree"},
+	}, true)
+	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+	var updated globalGraphDetail
+	decodeData(t, response, &updated)
+	require.NotNil(t, updated.Definition.Parallelism)
+	assert.Equal(t, "worktree", updated.Definition.Parallelism.Isolation)
+	assert.Equal(t, 6, updated.Definition.Parallelism.Max)
+
+	// The written graph.yaml re-parses with the same isolation opt-in.
+	contents, err := os.ReadFile(filepath.Join(home, "agents", "graphs", "rna-seq", "graph.yaml"))
+	require.NoError(t, err)
+	definition, err := agentflow.ParseDefinition(contents)
+	require.NoError(t, err)
+	require.NotNil(t, definition.Parallelism)
+	assert.Equal(t, "worktree", definition.Parallelism.Isolation)
+
+	// An unknown isolation mode is refused before the rewrite.
+	response = request(t, handler, http.MethodPatch, "/v1/graphs/rna-seq", map[string]any{
+		"expectedDigest": updated.Digest,
+		"parallelism":    map[string]any{"max": 6, "isolation": "sandbox"},
+	}, true)
+	assert.Equal(t, http.StatusUnprocessableEntity, response.Code)
+	assert.Contains(t, response.Body.String(), "graph_invalid")
+
+	// An out-of-range ceiling is refused too.
+	response = request(t, handler, http.MethodPatch, "/v1/graphs/rna-seq", map[string]any{
+		"expectedDigest": updated.Digest,
+		"parallelism":    map[string]any{"max": 0, "isolation": "worktree"},
+	}, true)
+	assert.Equal(t, http.StatusUnprocessableEntity, response.Code)
+
+	// Neither refusal rewrote the document.
+	response = request(t, handler, http.MethodGet, "/v1/graphs/rna-seq", nil, true)
+	require.Equal(t, http.StatusOK, response.Code)
+	var current globalGraphDetail
+	decodeData(t, response, &current)
+	assert.Equal(t, updated.Digest, current.Digest)
+	require.NotNil(t, current.Definition.Parallelism)
+	assert.Equal(t, "worktree", current.Definition.Parallelism.Isolation)
+}
+
 func TestGlobalGraphDeleteMissingTaskKeepsDocument(t *testing.T) {
 	_, handler, _ := setupGlobalGraphServer(t)
 	response := request(t, handler, http.MethodPost, "/v1/graphs", map[string]any{"id": "rna-seq", "name": "RNA-seq"}, true)

@@ -88,6 +88,7 @@ export interface FlowConvergenceRule {
 export interface FlowParallelism {
   max?: number;
   allowDisjointWriters?: boolean;
+  isolation?: "" | "worktree";
 }
 
 export interface FlowDefinition {

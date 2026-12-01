@@ -4467,6 +4467,7 @@ components:
           type: array
           items: { type: string }
           description: Frozen declared write scopes (scheduling only, not isolation)
+        worktree: { $ref: "#/components/schemas/FlowWorktree" }
         errorCode: { type: string }
         resumeAt:
           type: string
@@ -4481,6 +4482,34 @@ components:
           description: How many infrastructure holds this node has taken (0 before the first); bounded independently of the retry budget
         createdAt: { type: string }
         finishedAt: { type: string }
+    FlowWorktree:
+      type: object
+      additionalProperties: false
+      required: [root, branch, baseCommit]
+      description: |
+        The isolated git worktree a writer task executes in under
+        `parallelism.isolation: worktree`. Recorded on the node at dispatch and
+        carried to the child Run; the settlement that completes or discards the
+        task clears it, while a merge-conflict failure keeps it as evidence.
+      properties:
+        root: { type: string }
+        branch: { type: string }
+        baseCommit: { type: string }
+    FlowParallelism:
+      type: object
+      additionalProperties: false
+      required: [max]
+      description: |
+        Flow-level ready-set dispatch settings. `isolation: worktree` is the opt-in
+        per-task git worktree isolation: a writer runs on its own branch and, on
+        success, Ennote merges it into the canonical workspace's current HEAD,
+        creating real commits in the user's repository (see the manual). A
+        mutation carries a complete, valid object; publish additionally requires
+        every writer to declare a writes scope when isolation is on.
+      properties:
+        max: { type: integer, minimum: 1, maximum: 16 }
+        allowDisjointWriters: { type: boolean }
+        isolation: { type: string, enum: ["", worktree] }
     FlowFanOutInstance:
       type: object
       additionalProperties: false
@@ -5754,6 +5783,7 @@ components:
         expectedDigest: { type: string }
         name: { type: string }
         description: { type: string }
+        parallelism: { $ref: "#/components/schemas/FlowParallelism" }
         task:
           type: object
           additionalProperties: false

@@ -39,6 +39,20 @@ describe("applyOps", () => {
     expect(next.tasks).toEqual({});
   });
 
+  it("applies a parallelism change", () => {
+    const next = applyOps(definition(), [
+      { graphId: "rna-seq", kind: "parallelism", value: { max: 6, isolation: "worktree" } },
+    ]);
+    expect(next.parallelism).toEqual({ max: 6, isolation: "worktree" });
+  });
+
+  it("returns the same object when the parallelism op is already satisfied", () => {
+    const start = { ...definition(), parallelism: { max: 6, isolation: "worktree" as const } };
+    expect(applyOps(start, [
+      { graphId: "rna-seq", kind: "parallelism", value: { max: 6, isolation: "worktree" } },
+    ])).toBe(start);
+  });
+
   it("applies a goal edit", () => {
     const next = applyOps(definition({ producer }), [
       { graphId: "rna-seq", kind: "task", id: "producer", value: { ...producer, goal: "Align fastq" } },
@@ -116,6 +130,11 @@ describe("opToBody", () => {
     expect(opToBody({ graphId: "rna-seq", kind: "name", value: "n" })).toEqual({ name: "n" });
     expect(opToBody({ graphId: "rna-seq", kind: "description", value: "d" })).toEqual({ description: "d" });
   });
+
+  it("maps the parallelism singleton", () => {
+    expect(opToBody({ graphId: "rna-seq", kind: "parallelism", value: { max: 6, isolation: "worktree" } }))
+      .toEqual({ parallelism: { max: 6, isolation: "worktree" } });
+  });
 });
 
 describe("sameTarget", () => {
@@ -138,6 +157,17 @@ describe("sameTarget", () => {
     )).toBe(true);
     expect(sameTarget({ graphId: "g", kind: "name", value: "x" }, { graphId: "g", kind: "name", value: "y" }))
       .toBe(true);
+  });
+
+  it("matches two parallelism ops and never conflates them with name", () => {
+    expect(sameTarget(
+      { graphId: "g", kind: "parallelism", value: { max: 6 } },
+      { graphId: "g", kind: "parallelism", value: { max: 8 } },
+    )).toBe(true);
+    expect(sameTarget(
+      { graphId: "g", kind: "parallelism", value: { max: 6 } },
+      { graphId: "g", kind: "name", value: "x" },
+    )).toBe(false);
   });
 });
 

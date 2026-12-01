@@ -167,16 +167,33 @@ convergence:
 parallelism:
   max: 6                     # ready-set dispatch ceiling: default 10, at most 16 at publish time
   allow_disjoint_writers: true
+  isolation: worktree        # opt-in: per-task git worktree (git workspace + bwrap only); see below
 ```
 
 Exceeding `max_rounds` terminalises the flow as `convergence_exceeded` — it never retries forever.
 
 !!! warning "`writes` is scheduling, not a sandbox boundary"
     `writes` decides whether two writing tasks may run in parallel (with `allow_disjoint_writers`,
-    they must be pairwise disjoint). **It does not isolate files.** Isolation comes from the sandbox
-    (`bwrap`). Never use `writes` as a substitute for permission control.
+    they must be pairwise disjoint) and records the merge expectation. **It does not isolate files.**
+    Never use `writes` as a substitute for permission control.
 
     A task without `writes` is treated as "the whole workspace" and takes an exclusive lane.
+
+!!! warning "Worktree isolation commits to your git history (opt-in)"
+    `parallelism.isolation: worktree` is opt-in. With it on, each writing task runs in its own git
+    worktree on a branch `ennote/<run>/<task>/task`, and on success Ennote **merges that branch into
+    your canonical workspace's current HEAD** — creating real commits in your repository. It applies
+    only to a git workspace under the `bwrap` sandbox. Writers still run one at a time (a single
+    exclusive writer lane), so each merge lands on top of the previous writer's result.
+
+    Residual risks you accept by opting in:
+
+    - The worktree shares the canonical `.git/objects` store, which stays writable. Isolation is a
+      scheduling and merge convenience, **not a security confinement**; `writes` globs are not
+      enforced at runtime.
+    - A non-git workspace, the `none` sandbox, or leaving isolation off falls back to today's
+      exclusive canonical lane — **no** worktree and **no** isolation. Ennote does not pretend
+      otherwise.
 
 ## States
 

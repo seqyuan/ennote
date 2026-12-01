@@ -9,7 +9,7 @@
 // trims names, canonicalises task types), which a diff-based editor cannot
 // resolve.
 import type { Translator } from "./messages";
-import type { FlowDefinition, FlowTask } from "@/components/graphs/types";
+import type { FlowDefinition, FlowParallelism, FlowTask } from "@/components/graphs/types";
 
 /**
  * One save session: a Graph, its queue, and whether a drain is running.
@@ -48,6 +48,7 @@ export type HeroDocument = Record<string, unknown>;
 export type QueuedOp =
   | { graphId: string; kind: "name"; value: string }
   | { graphId: string; kind: "description"; value: string }
+  | { graphId: string; kind: "parallelism"; value: FlowParallelism }
   | {
       graphId: string;
       kind: "task";
@@ -82,6 +83,20 @@ export function applyOps(definition: FlowDefinition, ops: readonly QueuedOp[]): 
         if ((next.description ?? "") === op.value) break;
         next = { ...next, description: op.value };
         break;
+      case "parallelism": {
+        const cur = next.parallelism;
+        const val = op.value;
+        if (
+          cur &&
+          cur.max === val.max &&
+          (cur.allowDisjointWriters ?? false) === (val.allowDisjointWriters ?? false) &&
+          (cur.isolation ?? "") === (val.isolation ?? "")
+        ) {
+          break;
+        }
+        next = { ...next, parallelism: val };
+        break;
+      }
       case "task": {
         if (op.value === null) {
           if (!(op.id in next.tasks)) break;
@@ -114,6 +129,8 @@ export function opToBody(op: QueuedOp): Record<string, unknown> {
       return { name: op.value };
     case "description":
       return { description: op.value };
+    case "parallelism":
+      return { parallelism: op.value };
     case "task": {
       const body: Record<string, unknown> = { task: { id: op.id, value: op.value } };
       // A delete never carries the Hero payload: there is nothing to create, and
@@ -129,6 +146,7 @@ export function sameTarget(a: QueuedOp, b: QueuedOp): boolean {
   if (a.kind === "task" && b.kind === "task") return a.id === b.id;
   if (a.kind === "name" && b.kind === "name") return true;
   if (a.kind === "description" && b.kind === "description") return true;
+  if (a.kind === "parallelism" && b.kind === "parallelism") return true;
   return false;
 }
 

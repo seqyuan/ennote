@@ -53,7 +53,7 @@ export const RECORDED_CEILINGS = {
   "ennoworker/internal/store/approvals.go": 750,
   "ennoworker/internal/store/run_config_files.go": 594, // Hero resolution moved to run_config_hero.go
   "ennoworker/internal/store/mcp_profiles.go": 700,
-  "ennoworker/internal/store/agent_flow_runs.go": 586, // anchor creation -> createFlowAnchor (agent_flow_fork.go), fork read/write -> agent_flow_fork.go
+  "ennoworker/internal/store/agent_flow_runs.go": 593, // anchor creation -> createFlowAnchor (agent_flow_fork.go), fork read/write -> agent_flow_fork.go; worktree execution-fact hydration
   "ennoworker/internal/store/delegation_retry.go": 497, // selection + snapshot freeze moved to delegation_retry_freeze.go
   "ennoworker/internal/store/compactions.go": 620,
   "ennoworker/internal/tools/webfetch.go": 620,
@@ -62,6 +62,11 @@ export const RECORDED_CEILINGS = {
   "ennoworker/internal/skillsmgmt/service.go": 560,
   "ennoworker/internal/packinstall/plan.go": 1300,
   "ennoworker/internal/agent/loop.go": 1210, // settlement recording phases moved to loop_phases.go
+  // The worktree isolation seams (provision/settle/reconcile + acceptance-evidence
+  // worktree arg) and the dispatch provision block are cohesive orchestrator
+  // surface; the merge/discard/reconcile helpers already live in
+  // orchestrator_worktree.go, so shaving the seam declarations would be mechanical.
+  "ennoworker/internal/agentflow/orchestrator.go": 1223,
 };
 
 /** Generated or vendored files: not hand-written, so no budget applies. */

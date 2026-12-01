@@ -154,15 +154,29 @@ convergence:
 parallelism:
   max: 6                     # 就绪任务并行上限，默认 10，发布时上限 16
   allow_disjoint_writers: true
+  isolation: worktree        # 可选开启：每任务独立 git worktree（仅 git 工作区 + bwrap），见下文
 ```
 
 收敛轮数超过 `max_rounds`，整个 Graph 以 `convergence_exceeded` 终结 —— 不会无限重试。
 
 !!! warning "`writes` 只影响调度，不是沙箱边界"
     `writes` 声明用来判断两个写任务能不能并行（`allow_disjoint_writers` 打开时要求两两不重叠），
-    **它不构成文件隔离**。真正的隔离来自沙箱（`bwrap`）。不要用 `writes` 声明来替代权限控制。
+    并记录合并预期。**它不构成文件隔离**。不要用 `writes` 声明来替代权限控制。
 
     不写 `writes` 的任务按"整个工作区"处理，独占一个 lane。
+
+!!! warning "worktree 隔离会写入你的 git 历史（需显式开启）"
+    `parallelism.isolation: worktree` 需显式开启。开启后，每个写任务在自己的 git worktree 里、
+    在分支 `ennote/<run>/<task>/task` 上执行；任务成功时 Ennote 会**把该分支合并进你 canonical
+    工作区的当前 HEAD** —— 即在你的仓库里产生真实 commit。它只对处于 `bwrap` 沙箱下的 git 工作区
+    生效。写任务仍然逐个执行（单一独占写 lane），因此每次合并都落在上一个写任务的产出之上。
+
+    开启即意味着你接受以下残余风险：
+
+    - worktree 与 canonical 共享 `.git/objects` 存储，而该存储仍可写。隔离只是调度与合并上的便利，
+      **不是安全意义上的 confinement**；`writes` glob 不会在运行时被强制校验。
+    - 非 git 工作区、`none` 沙箱、或不开启隔离时，回退到今天的独占 canonical lane ——
+      **没有** worktree、也**没有**隔离。Ennote 不会假装提供了隔离。
 
 ## 状态
 

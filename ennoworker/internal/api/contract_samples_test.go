@@ -925,6 +925,9 @@ func TestContractSamples(t *testing.T) {
 		childRunIDs string
 		attempts    int
 		optional    int
+		// A running writer still claims its isolated worktree; the contract
+		// declares the field, so one sample must show its shape.
+		worktreeJSON string
 	}{
 		{index: 0, handle: "collect", state: "completed", readOnly: 1,
 			acceptance: `[{"check":"csv-columns","file":"outputs/qc.csv","columns":["sample","reads","dup_rate"]}]`,
@@ -936,8 +939,9 @@ func TestContractSamples(t *testing.T) {
 			outputRef:  `{"changedFiles":["outputs/report.md"]}`,
 			acceptance: `[{"check":"non-empty","file":"outputs/report.md"}]`,
 			verdict:    `{"result":"does_not_hold","checks":[{"check":"non-empty","verdict":"does_not_hold","code":"file_empty","detail":"\"outputs/report.md\" is empty"}]}`},
-		{index: 3, handle: "audit", state: "pending",
-			acceptance: `[{"check":"exists","file":"outputs/audit.log"}]`},
+		{index: 3, handle: "audit", state: "running",
+			acceptance: `[{"check":"exists","file":"outputs/audit.log"}]`,
+			worktreeJSON: `{"root":"/home/u/.ennote/runtime/worktrees/qc-sample/audit","branch":"ennote/qc-sample/audit/task","baseCommit":"1a2b3c4d5e6f7890"}`},
 		{index: 4, handle: "summarize", state: "completed", acceptance: `[]`,
 			writesJSON: `["outputs/report.md"]`, childRunIDs: `["child-a","child-b"]`,
 			// The durable scheduling facts: this task spent two retries before it
@@ -954,11 +958,11 @@ func TestContractSamples(t *testing.T) {
 		}
 		_, err = graphSessionDB.Exec(`INSERT INTO run_agent_flow_nodes
 			(run_id,task_index,handle,terminal_state,error_code,output_ref,acceptance_json,acceptance_verdict,
-			 read_only,writes_json,child_run_ids_json,created_at,finished_at,attempts,optional)
-			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			 read_only,writes_json,child_run_ids_json,created_at,finished_at,attempts,optional,worktree_json)
+			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 			sampleGraphRunID, node.index, node.handle, node.state, node.errorCode, node.outputRef,
 			node.acceptance, node.verdict, node.readOnly, writes, childRunIDs, sampleGraphTime, sampleGraphTime,
-			node.attempts, node.optional)
+			node.attempts, node.optional, node.worktreeJSON)
 		require.NoError(t, err)
 	}
 	// The same run is also a fork, so the detail sample pins inheritedUsage (the

@@ -111,7 +111,12 @@
         "handle": "audit",
         "runId": "00000000-0000-0000-0000-000000000015",
         "taskIndex": 3,
-        "terminalState": "pending"
+        "terminalState": "running",
+        "worktree": {
+          "baseCommit": "0000000000000008",
+          "branch": "ennote/qc-sample/audit/task",
+          "root": "/home/u/.ennote/runtime/worktrees/qc-sample/audit"
+        }
       },
       {
         "attempts": 2,

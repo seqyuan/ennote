@@ -15,11 +15,11 @@ import type { WorkerOperationResponse } from "@/lib/contract-samples";
 export const acceptCommitment200: WorkerOperationResponse<"acceptCommitment", 200> = {
   "data": {
     "acceptance": "board renders",
-    "acceptanceDigest": "0000000000000000000000000000000000000000000000000000000000000020",
+    "acceptanceDigest": "0000000000000000000000000000000000000000000000000000000000000021",
     "autoContinuation": false,
     "createdAt": "2026-01-01T00:01:12Z",
     "evidence": {},
-    "id": "00000000000000000000000000000021",
+    "id": "00000000000000000000000000000022",
     "projectId": "00000000-0000-0000-0000-000000000002",
     "sessionId": "00000000-0000-0000-0000-000000000005",
     "state": "accepted",
@@ -83,7 +83,7 @@ export const answerApprovalQuestion200: WorkerOperationResponse<"answerApprovalQ
       "displayName": "Host",
       "speakerKind": "host"
     },
-    "batchDigest": "0000000000000000000000000000000000000000000000000000000000000010",
+    "batchDigest": "0000000000000000000000000000000000000000000000000000000000000011",
     "id": "00000000-0000-0000-0000-000000000027",
     "items": [],
     "iteration": 1,
@@ -231,14 +231,14 @@ export const cancelSessionGraphRun200: WorkerOperationResponse<"cancelSessionGra
 export const closeCommitment200: WorkerOperationResponse<"closeCommitment", 200> = {
   "data": {
     "acceptance": "board renders",
-    "acceptanceDigest": "0000000000000000000000000000000000000000000000000000000000000020",
+    "acceptanceDigest": "0000000000000000000000000000000000000000000000000000000000000021",
     "autoContinuation": false,
     "closedAt": "2026-01-01T00:01:16Z",
     "createdAt": "2026-01-01T00:01:12Z",
     "evidence": {
       "report": "artifact-contract"
     },
-    "id": "00000000000000000000000000000021",
+    "id": "00000000000000000000000000000022",
     "projectId": "00000000-0000-0000-0000-000000000002",
     "sessionId": "00000000-0000-0000-0000-000000000005",
     "state": "closed",
@@ -296,10 +296,10 @@ export const createAssignment201: WorkerOperationResponse<"createAssignment", 20
   "data": {
     "acceptance": "board renders",
     "budget": {},
-    "commitmentId": "00000000000000000000000000000021",
+    "commitmentId": "00000000000000000000000000000022",
     "createdAt": "2026-01-01T00:01:13Z",
     "goal": "run the suite",
-    "id": "00000000000000000000000000000022",
+    "id": "00000000000000000000000000000023",
     "placement": "local",
     "projectId": "00000000-0000-0000-0000-000000000002",
     "sessionId": "00000000-0000-0000-0000-000000000005",
@@ -314,11 +314,11 @@ export const createAssignment201: WorkerOperationResponse<"createAssignment", 20
 export const createCommitment201: WorkerOperationResponse<"createCommitment", 201> = {
   "data": {
     "acceptance": "board renders",
-    "acceptanceDigest": "0000000000000000000000000000000000000000000000000000000000000020",
+    "acceptanceDigest": "0000000000000000000000000000000000000000000000000000000000000021",
     "autoContinuation": false,
     "createdAt": "2026-01-01T00:01:12Z",
     "evidence": {},
-    "id": "00000000000000000000000000000021",
+    "id": "00000000000000000000000000000022",
     "projectId": "00000000-0000-0000-0000-000000000002",
     "sessionId": "00000000-0000-0000-0000-000000000005",
     "state": "proposed",
@@ -424,10 +424,10 @@ export const createHostDirectory201: WorkerOperationResponse<"createHostDirector
 /** createLease answering 201. */
 export const createLease201: WorkerOperationResponse<"createLease", 201> = {
   "data": {
-    "assignmentId": "00000000000000000000000000000022",
+    "assignmentId": "00000000000000000000000000000023",
     "createdAt": "2026-01-01T00:01:14Z",
     "expiresAt": "2026-01-01T00:01:15Z",
-    "id": "00000000000000000000000000000023",
+    "id": "00000000000000000000000000000024",
     "provenance": "user",
     "revocableEpoch": 1,
     "scope": "workspace:read",
@@ -485,7 +485,7 @@ export const createMCPServerVersion201: WorkerOperationResponse<"createMCPServer
     "argv": [
       "--serve"
     ],
-    "configDigest": "0000000000000000000000000000000000000000000000000000000000000013",
+    "configDigest": "0000000000000000000000000000000000000000000000000000000000000014",
     "createdAt": "2026-01-01T00:00:58Z",
     "envLiterals": {
       "CONTRACT_MODE": "sample"
@@ -726,7 +726,7 @@ export const decideToolApproval404: WorkerOperationResponse<"decideToolApproval"
   "error": {
     "code": "session_resource_not_found",
     "message": "Session resource not found",
-    "requestId": "00000000000000000000000000000009",
+    "requestId": "00000000000000000000000000000010",
     "retryable": false
   }
 };
@@ -754,11 +754,11 @@ export const dismissAttention200: WorkerOperationResponse<"dismissAttention", 20
 export const dropCommitment200: WorkerOperationResponse<"dropCommitment", 200> = {
   "data": {
     "acceptance": "n/a",
-    "acceptanceDigest": "0000000000000000000000000000000000000000000000000000000000000024",
+    "acceptanceDigest": "0000000000000000000000000000000000000000000000000000000000000025",
     "autoContinuation": false,
     "createdAt": "2026-01-01T00:01:17Z",
     "evidence": {},
-    "id": "00000000000000000000000000000025",
+    "id": "00000000000000000000000000000026",
     "projectId": "00000000-0000-0000-0000-000000000002",
     "sessionId": "00000000-0000-0000-0000-000000000005",
     "state": "dropped",
@@ -824,11 +824,11 @@ export const getBoard200: WorkerOperationResponse<"getBoard", 200> = {
           {
             "acceptance": "board renders",
             "budget": {},
-            "commitmentId": "00000000000000000000000000000021",
+            "commitmentId": "00000000000000000000000000000022",
             "createdAt": "2026-01-01T00:01:13Z",
             "goal": "run the suite",
-            "id": "00000000000000000000000000000022",
-            "leaseId": "00000000000000000000000000000023",
+            "id": "00000000000000000000000000000023",
+            "leaseId": "00000000000000000000000000000024",
             "placement": "local",
             "projectId": "00000000-0000-0000-0000-000000000002",
             "sessionId": "00000000-0000-0000-0000-000000000005",
@@ -844,11 +844,11 @@ export const getBoard200: WorkerOperationResponse<"getBoard", 200> = {
         "closingRequiresHuman": true,
         "commitment": {
           "acceptance": "board renders",
-          "acceptanceDigest": "0000000000000000000000000000000000000000000000000000000000000020",
+          "acceptanceDigest": "0000000000000000000000000000000000000000000000000000000000000021",
           "autoContinuation": false,
           "createdAt": "2026-01-01T00:01:12Z",
           "evidence": {},
-          "id": "00000000000000000000000000000021",
+          "id": "00000000000000000000000000000022",
           "projectId": "00000000-0000-0000-0000-000000000002",
           "sessionId": "00000000-0000-0000-0000-000000000005",
           "state": "accepted",
@@ -1082,7 +1082,7 @@ export const getMCPBindingCatalog502: WorkerOperationResponse<"getMCPBindingCata
   "error": {
     "code": "mcp_catalog_failed",
     "message": "start mcp server: fork/exec /usr/bin/contract-mcp: no such file or directory",
-    "requestId": "00000000000000000000000000000017",
+    "requestId": "00000000000000000000000000000018",
     "retryable": false
   }
 };
@@ -1256,8 +1256,8 @@ export const getRunMCP200: WorkerOperationResponse<"getRunMCP", 200> = {
 export const getRunPrompt200: WorkerOperationResponse<"getRunPrompt", 200> = {
   "data": {
     "agentProfileId": "default",
-    "composedDigest": "0000000000000000000000000000000000000000000000000000000000000011",
-    "digest": "0000000000000000000000000000000000000000000000000000000000000011",
+    "composedDigest": "0000000000000000000000000000000000000000000000000000000000000012",
+    "digest": "0000000000000000000000000000000000000000000000000000000000000012",
     "platformVersion": "contract",
     "prompt": "contract frozen system prompt",
     "recorded": true,
@@ -1265,13 +1265,13 @@ export const getRunPrompt200: WorkerOperationResponse<"getRunPrompt", 200> = {
     "sections": [
       {
         "bytes": 29,
-        "digest": "0000000000000000000000000000000000000000000000000000000000000011",
+        "digest": "0000000000000000000000000000000000000000000000000000000000000012",
         "id": "base",
         "kind": "base",
         "source": "platform:base@1"
       }
     ],
-    "sectionsDigest": "0000000000000000000000000000000000000000000000000000000000000012",
+    "sectionsDigest": "0000000000000000000000000000000000000000000000000000000000000013",
     "skillCatalogDigest": "",
     "skillCatalogState": "disabled",
     "version": 1
@@ -1480,7 +1480,12 @@ export const getSessionGraphRun200: WorkerOperationResponse<"getSessionGraphRun"
         "handle": "audit",
         "runId": "00000000-0000-0000-0000-000000000015",
         "taskIndex": 3,
-        "terminalState": "pending"
+        "terminalState": "running",
+        "worktree": {
+          "baseCommit": "0000000000000008",
+          "branch": "ennote/qc-sample/audit/task",
+          "root": "/home/u/.ennote/runtime/worktrees/qc-sample/audit"
+        }
       },
       {
         "attempts": 2,
@@ -2033,7 +2038,7 @@ export const listMCPBundledCatalog200: WorkerOperationResponse<"listMCPBundledCa
 export const listMCPCandidates200: WorkerOperationResponse<"listMCPCandidates", 200> = {
   "data": [
     {
-      "configDigest": "0000000000000000000000000000000000000000000000000000000000000014",
+      "configDigest": "0000000000000000000000000000000000000000000000000000000000000015",
       "displayName": "contract-file-mcp",
       "executable": "/usr/bin/contract-file-mcp",
       "slug": "contract-file-mcp",
@@ -2044,7 +2049,7 @@ export const listMCPCandidates200: WorkerOperationResponse<"listMCPCandidates", 
     {
       "alreadyBound": true,
       "boundVersionId": "contract-mcp-version",
-      "configDigest": "0000000000000000000000000000000000000000000000000000000000000013",
+      "configDigest": "0000000000000000000000000000000000000000000000000000000000000014",
       "displayName": "Contract MCP Server",
       "executable": "/usr/bin/contract-mcp",
       "slug": "contract-mcp",
@@ -2061,7 +2066,7 @@ export const listMCPProfileVersions200: WorkerOperationResponse<"listMCPProfileV
       "argv": [
         "--serve"
       ],
-      "configDigest": "0000000000000000000000000000000000000000000000000000000000000013",
+      "configDigest": "0000000000000000000000000000000000000000000000000000000000000014",
       "createdAt": "2026-01-01T00:00:58Z",
       "envLiterals": {
         "CONTRACT_MODE": "sample"
@@ -2584,7 +2589,7 @@ export const listRunChildren200: WorkerOperationResponse<"listRunChildren", 200>
 /** listRunMessages answering 200. */
 export const listRunMessages200: WorkerOperationResponse<"listRunMessages", 200> = {
   "data": {
-    "digest": "0000000000000000000000000000000000000000000000000000000000000008",
+    "digest": "0000000000000000000000000000000000000000000000000000000000000009",
     "formatVersion": 1,
     "hasMore": false,
     "messages": [
@@ -2933,7 +2938,7 @@ export const refreshMCPBindingCatalog502: WorkerOperationResponse<"refreshMCPBin
   "error": {
     "code": "mcp_catalog_failed",
     "message": "start mcp server: fork/exec /usr/bin/contract-mcp: no such file or directory",
-    "requestId": "00000000000000000000000000000018",
+    "requestId": "00000000000000000000000000000019",
     "retryable": false
   }
 };
@@ -2942,7 +2947,7 @@ export const refreshMCPBindingCatalog502: WorkerOperationResponse<"refreshMCPBin
 export const refreshMCPDiscovery200: WorkerOperationResponse<"refreshMCPDiscovery", 200> = {
   "data": [
     {
-      "configDigest": "0000000000000000000000000000000000000000000000000000000000000014",
+      "configDigest": "0000000000000000000000000000000000000000000000000000000000000015",
       "displayName": "contract-file-mcp",
       "executable": "/usr/bin/contract-file-mcp",
       "slug": "contract-file-mcp",
@@ -2953,7 +2958,7 @@ export const refreshMCPDiscovery200: WorkerOperationResponse<"refreshMCPDiscover
     {
       "alreadyBound": true,
       "boundVersionId": "contract-mcp-version",
-      "configDigest": "0000000000000000000000000000000000000000000000000000000000000013",
+      "configDigest": "0000000000000000000000000000000000000000000000000000000000000014",
       "displayName": "Contract MCP Server",
       "executable": "/usr/bin/contract-mcp",
       "slug": "contract-mcp",
@@ -3104,7 +3109,7 @@ export const runGraph201: WorkerOperationResponse<"runGraph", 201> = {
     "createdAt": "2026-01-01T00:01:11Z",
     "flowVersionId": "qc@v000001",
     "inputs": {},
-    "manifestDigest": "0000000000000000000000000000000000000000000000000000000000000019",
+    "manifestDigest": "0000000000000000000000000000000000000000000000000000000000000020",
     "projectId": "00000000-0000-0000-0000-000000000002",
     "runId": "00000000-0000-0000-0000-000000000076",
     "sessionId": "00000000-0000-0000-0000-000000000059",
@@ -3263,7 +3268,7 @@ export const testMCPBinding502: WorkerOperationResponse<"testMCPBinding", 502> =
   "error": {
     "code": "mcp_connect_failed",
     "message": "start mcp server: fork/exec /usr/bin/contract-mcp: no such file or directory",
-    "requestId": "00000000000000000000000000000016",
+    "requestId": "00000000000000000000000000000017",
     "retryable": false
   }
 };
@@ -3556,7 +3561,7 @@ export const uploadImageAttachment201: WorkerOperationResponse<"uploadImageAttac
     "projectId": "00000000-0000-0000-0000-000000000002",
     "retentionClass": "project",
     "sessionId": "00000000-0000-0000-0000-000000000059",
-    "sha256": "0000000000000000000000000000000000000000000000000000000000000015",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000016",
     "sizeBytes": 70,
     "sourceKind": "upload",
     "width": 1

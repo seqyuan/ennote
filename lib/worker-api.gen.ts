@@ -2895,6 +2895,7 @@ export interface components {
             readOnly?: boolean;
             /** @description Frozen declared write scopes (scheduling only, not isolation) */
             writes?: string[];
+            worktree?: components["schemas"]["FlowWorktree"];
             errorCode?: string;
             /**
              * Format: date-time
@@ -2910,6 +2911,31 @@ export interface components {
             holdCount?: number;
             createdAt?: string;
             finishedAt?: string;
+        };
+        /**
+         * @description The isolated git worktree a writer task executes in under
+         *     `parallelism.isolation: worktree`. Recorded on the node at dispatch and
+         *     carried to the child Run; the settlement that completes or discards the
+         *     task clears it, while a merge-conflict failure keeps it as evidence.
+         */
+        FlowWorktree: {
+            root: string;
+            branch: string;
+            baseCommit: string;
+        };
+        /**
+         * @description Flow-level ready-set dispatch settings. `isolation: worktree` is the opt-in
+         *     per-task git worktree isolation: a writer runs on its own branch and, on
+         *     success, Ennote merges it into the canonical workspace's current HEAD,
+         *     creating real commits in the user's repository (see the manual). A
+         *     mutation carries a complete, valid object; publish additionally requires
+         *     every writer to declare a writes scope when isolation is on.
+         */
+        FlowParallelism: {
+            max: number;
+            allowDisjointWriters?: boolean;
+            /** @enum {string} */
+            isolation?: "" | "worktree";
         };
         /** @description One fan-out instance's durable checkpoint; a completed instance keeps its output across a retry of its siblings */
         FlowFanOutInstance: {
@@ -3904,6 +3930,7 @@ export interface components {
             expectedDigest: string;
             name?: string;
             description?: string;
+            parallelism?: components["schemas"]["FlowParallelism"];
             task?: {
                 id: string;
                 value?: components["schemas"]["GraphTask"];
