@@ -249,9 +249,9 @@ func (s *Server) updateGlobalGraph(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		ExpectedDigest string  `json:"expectedDigest"`
-		Name           *string `json:"name"`
-		Description    *string `json:"description"`
+		ExpectedDigest string                  `json:"expectedDigest"`
+		Name           *string                 `json:"name"`
+		Description    *string                 `json:"description"`
 		Parallelism    *domain.FlowParallelism `json:"parallelism"`
 		Task           *struct {
 			ID    string           `json:"id"`

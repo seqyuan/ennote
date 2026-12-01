@@ -43,7 +43,7 @@ type Orchestrator struct {
 	// scheduler must use. Every child the orchestrator creates is batch: a Graph
 	// task must never take the slot reserved for a person's next turn, and the
 	// class is passed explicitly so the coordinator never has to guess.
-	Enqueue      func(ctx context.Context, runID string, class domain.RunClass) error
+	Enqueue func(ctx context.Context, runID string, class domain.RunClass) error
 	// ProvisionWorktree prepares an isolated linked worktree for one writer task
 	// when the flow opts into parallelism.isolation=worktree. A nil result means
 	// the runtime cannot isolate this task (non-git workspace, degraded sandbox,

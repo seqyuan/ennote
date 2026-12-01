@@ -940,7 +940,7 @@ func TestContractSamples(t *testing.T) {
 			acceptance: `[{"check":"non-empty","file":"outputs/report.md"}]`,
 			verdict:    `{"result":"does_not_hold","checks":[{"check":"non-empty","verdict":"does_not_hold","code":"file_empty","detail":"\"outputs/report.md\" is empty"}]}`},
 		{index: 3, handle: "audit", state: "running",
-			acceptance: `[{"check":"exists","file":"outputs/audit.log"}]`,
+			acceptance:   `[{"check":"exists","file":"outputs/audit.log"}]`,
 			worktreeJSON: `{"root":"/home/u/.ennote/runtime/worktrees/qc-sample/audit","branch":"ennote/qc-sample/audit/task","baseCommit":"1a2b3c4d5e6f7890"}`},
 		{index: 4, handle: "summarize", state: "completed", acceptance: `[]`,
 			writesJSON: `["outputs/report.md"]`, childRunIDs: `["child-a","child-b"]`,
