@@ -15,11 +15,21 @@ import (
 // does (ReadOnly == no writes scope).
 func isolationDef(t *testing.T) (*domain.FlowDefinition, *fakeStore) {
 	t.Helper()
+	return isolationDefWith(t, nil)
+}
+
+// isolationDefWith applies mutate BEFORE the freeze: the orchestrator decodes
+// the frozen version, so a mutation after newFakeStore never reaches it.
+func isolationDefWith(t *testing.T, mutate func(*domain.FlowDefinition)) (*domain.FlowDefinition, *fakeStore) {
+	t.Helper()
 	def := threeTaskDef()
 	def.Parallelism = &domain.FlowParallelism{Isolation: domain.FlowIsolationWorktree}
 	producer := def.Tasks["producer"]
 	producer.Writes = []string{"src/**"}
 	def.Tasks["producer"] = producer
+	if mutate != nil {
+		mutate(def)
+	}
 	fake, err := newFakeStore(def)
 	require.NoError(t, err)
 	for _, node := range fake.nodes {
@@ -58,7 +68,9 @@ func TestDispatchProvisionsWorktreeAndCarriesIt(t *testing.T) {
 	require.Len(t, children.created, 2)
 	assert.Equal(t, want, children.created[0].Worktree, "the assignment must reach child materialization")
 	assert.Nil(t, children.created[1].Worktree, "the read-only reviewer stays canonical")
-	assert.Equal(t, want, nodeByHandle(t, fake, "producer").Worktree, "the node checkpoint records the same fact")
+	// Settlement clears the fact in the completed CAS: a settled node must not
+	// still claim a worktree that merge/remove already took away.
+	assert.Nil(t, nodeByHandle(t, fake, "producer").Worktree, "the completed checkpoint clears the worktree fact")
 	assert.Nil(t, nodeByHandle(t, fake, "reviewer").Worktree)
 }
 

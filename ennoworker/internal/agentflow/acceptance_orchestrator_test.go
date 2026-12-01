@@ -58,7 +58,7 @@ func acceptanceOrchestrator(t *testing.T, fake *fakeStore, children *fakeChildre
 	evidence AcceptanceEvidence) *Orchestrator {
 	t.Helper()
 	orch := newOrchestrator(fake, children, events)
-	orch.AcceptanceEvidence = func(context.Context, string) (AcceptanceEvidence, error) {
+	orch.AcceptanceEvidence = func(context.Context, string, *domain.FlowWorktree) (AcceptanceEvidence, error) {
 		return evidence, nil
 	}
 	return orch
@@ -276,7 +276,7 @@ func TestAcceptanceEvidenceFactoryFailureIsUnverified(t *testing.T) {
 	events := &fakeEvents{}
 
 	orch := newOrchestrator(fake, children, events)
-	orch.AcceptanceEvidence = func(context.Context, string) (AcceptanceEvidence, error) {
+	orch.AcceptanceEvidence = func(context.Context, string, *domain.FlowWorktree) (AcceptanceEvidence, error) {
 		return nil, errors.New("workspace unavailable")
 	}
 	orch.Start(context.Background(), "flow-run-1")
@@ -591,7 +591,7 @@ func TestAcceptanceArtifactPublishedHolds(t *testing.T) {
 	orch := newOrchestrator(fake, children, events)
 	// An artifact-only clause never opens the workspace jail: the factory is
 	// wired but must not be asked.
-	orch.AcceptanceEvidence = func(context.Context, string) (AcceptanceEvidence, error) {
+	orch.AcceptanceEvidence = func(context.Context, string, *domain.FlowWorktree) (AcceptanceEvidence, error) {
 		t.Error("an artifact-only clause must not read workspace evidence")
 		return newFakeEvidence(), nil
 	}

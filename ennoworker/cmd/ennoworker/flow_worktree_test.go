@@ -115,3 +115,128 @@ func TestFlowWorktreeProvisionerRejectsUnsafeHandle(t *testing.T) {
 		assert.True(t, strings.Contains(err.Error(), "branch") || strings.Contains(err.Error(), "ref"), handle)
 	}
 }
+
+func commitInFlowWorktree(t *testing.T, wt *domain.FlowWorktree, name, content string) {
+	t.Helper()
+	require.NoError(t, os.WriteFile(filepath.Join(wt.Root, name), []byte(content), 0o644))
+	run := func(args ...string) {
+		t.Helper()
+		full := append([]string{"-C", wt.Root}, args...)
+		out, err := exec.Command("git", full...).CombinedOutput()
+		require.NoError(t, err, string(out))
+	}
+	run("add", name)
+	run("-c", "user.name=iso", "-c", "user.email=iso@local", "-c", "commit.gpgsign=false", "commit", "-qm", "task "+name)
+}
+
+// Settlement merges the writer's branch into canonical HEAD and removes the
+// worktree directory; the merged branch survives until reconciliation deletes
+// it, so a crash between merge and checkpoint replays as a no-op merge.
+func TestFlowWorktreeSettlerMergesAndRemoves(t *testing.T) {
+	sessions, projects, session, canonical := initGitProject(t, true)
+	ctx := context.Background()
+	provision := flowWorktreeProvisioner(sessions, projects, t.TempDir(), "bwrap")
+	settle := flowWorktreeSettler(sessions, projects)
+	reconcile := flowWorktreeReconciler(sessions, projects)
+
+	wt, err := provision(ctx, session.ID, "flow-run-1", &domain.RunAgentFlowNode{Handle: "producer"})
+	require.NoError(t, err)
+	commitInFlowWorktree(t, wt, "out.txt", "writer output\n")
+
+	require.NoError(t, settle(ctx, session.ID, wt, true))
+	data, err := os.ReadFile(filepath.Join(canonical, "out.txt"))
+	require.NoError(t, err, "the merge must land the writer's file in canonical")
+	assert.Equal(t, "writer output\n", string(data))
+	_, err = os.Stat(wt.Root)
+	assert.True(t, os.IsNotExist(err), "the worktree directory must be removed")
+	exists, err := workspace.BranchExists(canonical, wt.Branch)
+	require.NoError(t, err)
+	assert.True(t, exists, "the merged branch stays for reconciliation to delete")
+
+	// Crash replay: merge is idempotent and the gone directory is pruned, not
+	// an error that would fail a task whose work already landed.
+	require.NoError(t, settle(ctx, session.ID, wt, true))
+
+	require.NoError(t, reconcile(ctx, session.ID, "flow-run-1", nil))
+	exists, err = workspace.BranchExists(canonical, wt.Branch)
+	require.NoError(t, err)
+	assert.False(t, exists, "reconciliation deletes the unclaimed merged branch")
+}
+
+// A discard removes the worktree and branch WITHOUT merging: a failed task's
+// work never lands in the user's history.
+func TestFlowWorktreeSettlerDiscardsWithoutMerge(t *testing.T) {
+	sessions, projects, session, canonical := initGitProject(t, true)
+	ctx := context.Background()
+	provision := flowWorktreeProvisioner(sessions, projects, t.TempDir(), "bwrap")
+	settle := flowWorktreeSettler(sessions, projects)
+
+	wt, err := provision(ctx, session.ID, "flow-run-1", &domain.RunAgentFlowNode{Handle: "producer"})
+	require.NoError(t, err)
+	commitInFlowWorktree(t, wt, "out.txt", "failed attempt\n")
+
+	require.NoError(t, settle(ctx, session.ID, wt, false))
+	_, err = os.Stat(filepath.Join(canonical, "out.txt"))
+	assert.True(t, os.IsNotExist(err), "a discard must not land the file")
+	_, err = os.Stat(wt.Root)
+	assert.True(t, os.IsNotExist(err))
+	exists, err := workspace.BranchExists(canonical, wt.Branch)
+	require.NoError(t, err)
+	assert.False(t, exists, "a discard deletes the unmerged branch")
+}
+
+// A merge conflict surfaces as an error so the orchestrator settles the node
+// failed instead of claiming completion.
+func TestFlowWorktreeSettlerMergeConflictErrors(t *testing.T) {
+	sessions, projects, session, _ := initGitProject(t, true)
+	ctx := context.Background()
+	provision := flowWorktreeProvisioner(sessions, projects, t.TempDir(), "bwrap")
+	settle := flowWorktreeSettler(sessions, projects)
+
+	wtA, err := provision(ctx, session.ID, "flow-run-1", &domain.RunAgentFlowNode{Handle: "a"})
+	require.NoError(t, err)
+	wtB, err := provision(ctx, session.ID, "flow-run-1", &domain.RunAgentFlowNode{Handle: "b"})
+	require.NoError(t, err)
+	commitInFlowWorktree(t, wtA, "base.txt", "A line\n")
+	commitInFlowWorktree(t, wtB, "base.txt", "B line\n")
+
+	require.NoError(t, settle(ctx, session.ID, wtA, true))
+	require.Error(t, settle(ctx, session.ID, wtB, true), "overlapping edits must surface the conflict")
+}
+
+// Reconciliation removes only the run's unclaimed worktrees and branches: a
+// node fact keeps its worktree, another run's namespace is untouched, and a
+// crash leftover (directory gone, branch alive) is still pruned.
+func TestFlowWorktreeReconcilerPrunesOrphansOnly(t *testing.T) {
+	sessions, projects, session, canonical := initGitProject(t, true)
+	ctx := context.Background()
+	provision := flowWorktreeProvisioner(sessions, projects, t.TempDir(), "bwrap")
+	reconcile := flowWorktreeReconciler(sessions, projects)
+
+	claimed, err := provision(ctx, session.ID, "flow-run-1", &domain.RunAgentFlowNode{Handle: "claimed"})
+	require.NoError(t, err)
+	orphan, err := provision(ctx, session.ID, "flow-run-1", &domain.RunAgentFlowNode{Handle: "orphan"})
+	require.NoError(t, err)
+	otherRun, err := provision(ctx, session.ID, "flow-run-2", &domain.RunAgentFlowNode{Handle: "other"})
+	require.NoError(t, err)
+	// Crash leftover: the directory is gone but the branch survives.
+	crashed, err := provision(ctx, session.ID, "flow-run-1", &domain.RunAgentFlowNode{Handle: "crashed"})
+	require.NoError(t, err)
+	require.NoError(t, os.RemoveAll(crashed.Root))
+
+	require.NoError(t, reconcile(ctx, session.ID, "flow-run-1", []string{claimed.Branch}))
+
+	assert.True(t, workspace.IsGitRepo(claimed.Root), "a claimed worktree survives")
+	_, err = os.Stat(orphan.Root)
+	assert.True(t, os.IsNotExist(err), "an unclaimed worktree is removed")
+	exists, err := workspace.BranchExists(canonical, orphan.Branch)
+	require.NoError(t, err)
+	assert.False(t, exists)
+	exists, err = workspace.BranchExists(canonical, crashed.Branch)
+	require.NoError(t, err)
+	assert.False(t, exists, "a crash leftover branch is pruned")
+	assert.True(t, workspace.IsGitRepo(otherRun.Root), "another run's namespace is untouched")
+	exists, err = workspace.BranchExists(canonical, claimed.Branch)
+	require.NoError(t, err)
+	assert.True(t, exists)
+}

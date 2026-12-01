@@ -616,7 +616,7 @@ func (o *Orchestrator) cancelNodes(ctx context.Context, runID string, targets []
 		if unconfirmedTargets[index] {
 			code = cancelCleanupIncompleteCode
 		}
-		_ = o.Store.UpdateNode(writeCtx, runID, NodeUpdate{
+		err := o.Store.UpdateNode(writeCtx, runID, NodeUpdate{
 			// The CAS is the observation that matters: pending/running is "not
 			// settled yet", every other state is somebody else's terminal fact
 			// (completed, failed, blocked, interrupted, already cancelled) and is
@@ -625,7 +625,14 @@ func (o *Orchestrator) cancelNodes(ctx context.Context, runID string, targets []
 			ExpectedStates: []domain.FlowNodeState{domain.FlowNodePending, domain.FlowNodeRunning},
 			SetState:       domain.FlowNodeCancelled,
 			ErrorCode:      code,
+			ClearWorktree:  target.node.Worktree != nil,
 		})
+		// Discard only a cancel THIS write landed: a lost CAS means another fold
+		// settled the node (possibly completed and merged), and its worktree is
+		// not this cancel's to remove.
+		if err == nil {
+			o.discardNodeWorktree(writeCtx, runID, target.node, code)
+		}
 	}
 
 	// Classify each child exactly once: nothing unconfirmed, a folded outcome, a
@@ -741,9 +748,20 @@ func (o *Orchestrator) foldCompletedCancelTarget(ctx context.Context, runID stri
 		_ = o.foldAcceptance(ctx, runID, flow, node, target.childIDs[0], payloads[0], results[0])
 		return
 	}
+	// completed ⇒ merged, even for a target the cancel found already succeeded:
+	// its result is recorded, so its files land too. A merge failure degrades the
+	// way an unreadable flow does: the checkpoint stays completed with the child's
+	// payload, the code says the merge did not land, and the worktree is kept.
+	mergeErr := o.mergeNodeWorktree(ctx, runID, node)
+	mergeCode := ""
+	if mergeErr != nil {
+		mergeCode = worktreeMergeFailedCode
+	}
 	_ = o.Store.UpdateNode(ctx, runID, NodeUpdate{
 		TaskIndex: node.TaskIndex, ExpectedStates: []domain.FlowNodeState{domain.FlowNodeRunning},
 		SetState: domain.FlowNodeCompleted, OutputRef: output,
+		ErrorCode:     mergeCode,
+		ClearWorktree: node.Worktree != nil && mergeErr == nil,
 	})
 	payload := map[string]any{"flowRunId": runID, "task": node.Handle, "outputRef": string(output)}
 	if len(target.childIDs) > 1 {
@@ -984,9 +1002,21 @@ func (o *Orchestrator) reconcileCrashedNodes(ctx context.Context, runID string, 
 			}
 			continue
 		}
+		// Recovery merges the same fact the live fold merges: MergeBack is
+		// idempotent, so a crash between the merge and the checkpoint replays as
+		// a no-op merge, never a double merge. A merge failure settles the
+		// attempt failed (the worktree stays as evidence) like the live path.
+		if err := o.mergeNodeWorktree(ctx, runID, node); err != nil {
+			// The ledger total is the one the fold loop already accumulated; a
+			// zero increment reads it back without spending anything.
+			ledger, _ := o.Store.AddTokenUsage(ctx, runID, 0)
+			o.settleAttemptFailure(ctx, runID, def, node, worktreeMergeFailedCode, ledger, nil)
+			continue
+		}
 		_ = o.Store.UpdateNode(ctx, runID, NodeUpdate{
 			TaskIndex: node.TaskIndex, ExpectedStates: []domain.FlowNodeState{domain.FlowNodeRunning},
 			SetState: domain.FlowNodeCompleted, OutputRef: output,
+			ClearWorktree: node.Worktree != nil,
 		})
 		_ = o.Events.PublishFlow(ctx, runID, "flow_task_completed", map[string]any{
 			"flowRunId": runID, "task": node.Handle, "outputRef": string(output), "childRunIds": childIDs,
@@ -1129,10 +1159,18 @@ func (o *Orchestrator) resolveGoalForTask(ctx context.Context, runID, handle, te
 }
 
 func (o *Orchestrator) failTask(ctx context.Context, runID string, node *domain.RunAgentFlowNode, code string) {
-	_ = o.Store.UpdateNode(ctx, runID, NodeUpdate{
+	err := o.Store.UpdateNode(ctx, runID, NodeUpdate{
 		TaskIndex: node.TaskIndex, ExpectedStates: []domain.FlowNodeState{domain.FlowNodeRunning},
 		SetState: domain.FlowNodeFailed, ErrorCode: code,
+		// A merge failure keeps its worktree fact: the branch is the conflict
+		// evidence, and reconciliation must not prune it as an orphan.
+		ClearWorktree: node.Worktree != nil && code != worktreeMergeFailedCode,
 	})
+	// Discard only a failure THIS write landed: a lost CAS means another fold
+	// settled the node first, and its worktree is not this failure's to remove.
+	if err == nil {
+		o.discardNodeWorktree(ctx, runID, node, code)
+	}
 	_ = o.Events.PublishFlow(ctx, runID, "flow_task_failed", map[string]any{
 		"flowRunId": runID, "task": node.Handle, "childRunId": node.ChildRunID, "reason": code,
 	})

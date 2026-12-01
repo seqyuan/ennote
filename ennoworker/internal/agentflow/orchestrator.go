@@ -28,9 +28,11 @@ type Orchestrator struct {
 	Events   EventSink
 	Checker  CheckRunner
 	// AcceptanceEvidence resolves the workspace evidence reader for one session.
+	// A non-nil worktree reads the isolated writer's linked worktree (its files
+	// are not merged into the canonical workspace until the fold settles it).
 	// nil means the runtime cannot read evidence: every declared check is then
 	// UNVERIFIED, never silently absent.
-	AcceptanceEvidence func(ctx context.Context, sessionID string) (AcceptanceEvidence, error)
+	AcceptanceEvidence func(ctx context.Context, sessionID string, worktree *domain.FlowWorktree) (AcceptanceEvidence, error)
 	// ArtifactPresent reports whether a published artifact is retrievable with
 	// the digest a child Run recorded; nil leaves artifact leaves UNVERIFIED.
 	ArtifactPresent func(ctx context.Context, artifactID, sha256 string) (bool, error)
@@ -50,7 +52,22 @@ type Orchestrator struct {
 	// the node settles failed rather than silently running unisolated while
 	// claiming isolation.
 	ProvisionWorktree func(ctx context.Context, sessionID, flowRunID string, node *domain.RunAgentFlowNode) (*domain.FlowWorktree, error)
-	PollInterval time.Duration
+	// SettleWorktree settles one writer's isolated worktree on the host side.
+	// merge=true merges its branch into the canonical HEAD (idempotent) and
+	// removes the worktree directory; a merge error is fail-closed and the
+	// caller settles the node failed instead of completed. The merged branch is
+	// left for the run-exit reconciliation to delete, so a crash between the
+	// merge and the checkpoint replays as a no-op merge instead of failing on a
+	// branch that is already gone. merge=false discards without merging (a
+	// failed/cancelled task's work is not landed), removing directory and branch.
+	// nil disables settlement (the runtime has no host-side git authority wired).
+	SettleWorktree func(ctx context.Context, sessionID string, worktree *domain.FlowWorktree, merge bool) error
+	// ReconcileWorktrees prunes this flow run's worktrees that no node fact
+	// claims: the host lists the run's branch namespace and removes + deletes
+	// every branch outside keepBranches, then prunes stale admin entries. It is
+	// idempotent and best effort; nil disables reconciliation.
+	ReconcileWorktrees func(ctx context.Context, sessionID, flowRunID string, keepBranches []string) error
+	PollInterval       time.Duration
 	// CancelCleanupTimeout bounds how long a cancellation waits for its stop to
 	// become observable. It is a field, not a package var, so two orchestrators
 	// (and two parallel tests) never share one knob. Start defaults it.
@@ -137,6 +154,11 @@ func (o *Orchestrator) run(ctx context.Context, runID string) {
 	if err != nil || manifestDigest != run.ManifestDigest {
 		o.fail(ctx, runID, "flow manifest identity mismatch (fail-closed)")
 		return
+	}
+	// Isolation hygiene: whatever exit this run takes (completion, failure,
+	// cancel, recovery, shutdown), prune the worktrees no node fact claims.
+	if def.WorktreeIsolationEnabled() && o.ReconcileWorktrees != nil {
+		defer o.reconcileRunWorktrees(context.WithoutCancel(ctx), runID, run.SessionID)
 	}
 	if err := o.Store.SetAnchorRunning(ctx, runID); err != nil {
 		o.fail(ctx, runID, "anchor recovery failed: "+err.Error())
@@ -563,9 +585,17 @@ func (o *Orchestrator) foldHeroChild(ctx context.Context, runID string, flow *do
 	if len(node.Acceptance) > 0 {
 		return o.foldAcceptance(ctx, runID, flow, node, childID, payload, result)
 	}
+	// completed ⇒ merged: the writer's branch lands in the canonical HEAD before
+	// the checkpoint claims the task is done. A merge failure settles the attempt
+	// failed (non-retryable) and keeps the worktree as the conflict evidence.
+	if err := o.mergeNodeWorktree(ctx, runID, node); err != nil {
+		o.settleAttemptFailure(ctx, runID, def, node, worktreeMergeFailedCode, total, remaining)
+		return nil
+	}
 	if err := o.Store.UpdateNode(ctx, runID, NodeUpdate{
 		TaskIndex: node.TaskIndex, ExpectedStates: []domain.FlowNodeState{domain.FlowNodeRunning},
 		SetState: domain.FlowNodeCompleted, OutputRef: payload,
+		ClearWorktree: node.Worktree != nil,
 	}); err != nil {
 		return err
 	}

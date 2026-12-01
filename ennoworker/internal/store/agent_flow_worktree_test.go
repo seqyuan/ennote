@@ -47,6 +47,31 @@ func TestNodeWorktreeRoundTrip(t *testing.T) {
 	}
 }
 
+// The terminal CAS clears the assignment: a settled node must not still claim
+// a worktree that settlement removed, while a non-terminal write leaves it.
+func TestNodeWorktreeClearOnSettlement(t *testing.T) {
+	flowRuns, runID, handle := acceptanceRunFixture(t)
+	ctx := context.Background()
+	node := nodeByHandle(t, flowRuns, runID, handle)
+	want := &domain.FlowWorktree{Root: "/home/u/.ennote/runtime/worktrees/run-1/producer",
+		Branch: "ennote/run-1/producer/task", BaseCommit: "abc123"}
+	_, err := flowRuns.UpdateNode(ctx, runID, store.NodeUpdate{
+		TaskIndex: node.TaskIndex, ExpectedStates: []domain.FlowNodeState{domain.FlowNodePending},
+		SetState: domain.FlowNodeRunning, ChildRunID: "child-1", Worktree: want,
+	})
+	require.NoError(t, err)
+
+	updated, err := flowRuns.UpdateNode(ctx, runID, store.NodeUpdate{
+		TaskIndex: node.TaskIndex, ExpectedStates: []domain.FlowNodeState{domain.FlowNodeRunning},
+		SetState: domain.FlowNodeCompleted, ClearWorktree: true,
+	})
+	require.NoError(t, err)
+	assert.Nil(t, updated.Worktree, "the completed CAS clears the worktree fact")
+	got, err := flowRuns.GetNode(ctx, runID, node.TaskIndex)
+	require.NoError(t, err)
+	assert.Nil(t, got.Worktree)
+}
+
 func TestWorktreeForChildCarriesFrozenAssignment(t *testing.T) {
 	delegations, _, submission := setupDelegationParent(t)
 	ctx := context.Background()

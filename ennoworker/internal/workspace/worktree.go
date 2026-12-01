@@ -174,6 +174,26 @@ func CheckRefFormat(canonicalRoot, branch string) error {
 	return err
 }
 
+// BranchesUnder lists the short branch names under refs/heads/<prefix>, so
+// reconciliation can find a run's leftover branches even after their worktree
+// directories are gone (a crash between the checkpoint and the cleanup).
+func BranchesUnder(canonicalRoot, prefix string) ([]string, error) {
+	if prefix == "" || strings.HasPrefix(prefix, "-") || strings.Contains(prefix, "..") {
+		return nil, fmt.Errorf("invalid branch prefix %q", prefix)
+	}
+	out, err := runGit(canonicalRoot, "for-each-ref", "--format=%(refname:short)", "refs/heads/"+prefix)
+	if err != nil {
+		return nil, err
+	}
+	var branches []string
+	for _, line := range strings.Split(out, "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			branches = append(branches, line)
+		}
+	}
+	return branches, nil
+}
+
 // WorktreeMountFor derives the narrowed git-directory bind set for a linked
 // worktree at root whose task branch is branch. RefPrefixDir is the branch's
 // parent directory under the common refs/heads (git ref locks need the parent

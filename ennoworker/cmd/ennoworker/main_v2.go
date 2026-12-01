@@ -506,7 +506,7 @@ func startFlowOrchestrator(db *sql.DB, runID string,
 		DB: db, PolicyResolver: store.FlowCheckPolicyResolver(policyFiles),
 		MaxOutputBytes: 32 << 10, DefaultTimeoutSeconds: 120,
 		ManagerBuilder: func(ctx context.Context, sessionID string) (*workspace.Manager, error) {
-			return flowWorkspaceManager(ctx, sessions, projectFiles, homeDir, sandbox, "checks", sessionID)
+			return flowWorkspaceManager(ctx, sessions, projectFiles, homeDir, sandbox, "checks", sessionID, nil)
 		},
 	}
 	orchestrator := &agentflow.Orchestrator{
@@ -525,9 +525,11 @@ func startFlowOrchestrator(db *sql.DB, runID string,
 		Checker: checkRunner,
 		// Acceptance evidence resolves through the same per-Session workspace
 		// jail the check runner uses, so one jail rule decides both what a check
-		// task may execute against and what a verdict may read.
-		AcceptanceEvidence: func(ctx context.Context, sessionID string) (agentflow.AcceptanceEvidence, error) {
-			manager, err := flowWorkspaceManager(ctx, sessions, projectFiles, homeDir, sandbox, "acceptance", sessionID)
+		// task may execute against and what a verdict may read. An isolated
+		// writer's evidence reads its worktree: the files it produced are there,
+		// not yet in the canonical workspace the settlement merge lands them in.
+		AcceptanceEvidence: func(ctx context.Context, sessionID string, worktree *domain.FlowWorktree) (agentflow.AcceptanceEvidence, error) {
+			manager, err := flowWorkspaceManager(ctx, sessions, projectFiles, homeDir, sandbox, "acceptance", sessionID, worktree)
 			if err != nil {
 				return nil, err
 			}
@@ -553,6 +555,11 @@ func startFlowOrchestrator(db *sql.DB, runID string,
 		// workspace chain the check runner uses; nil falls back to the shared
 		// canonical root (non-git / degraded sandbox), an error fails the task.
 		ProvisionWorktree: flowWorktreeProvisioner(sessions, projectFiles, homeDir, sandbox),
+		// Settlement merges a succeeded writer's branch into the canonical HEAD
+		// (D9-a) and removes its worktree; failure/cancel discards without merging.
+		// The run-exit reconciliation prunes whatever no node fact claims.
+		SettleWorktree:     flowWorktreeSettler(sessions, projectFiles),
+		ReconcileWorktrees: flowWorktreeReconciler(sessions, projectFiles),
 		// An infrastructure hold projects an Attention item so a delayed task is
 		// visible (auth_required is actionable: the user must fix a credential).
 		// The item is keyed by run + task and resolved when the node settles terminal.
@@ -592,8 +599,12 @@ func artifactPresent(ctx context.Context, db *sql.DB, artifactID, sha256 string)
 // workspace record → canonical root → sandboxed Manager. It is the single
 // session→manager lookup shared by the check runner and acceptance evidence; a
 // copy per consumer is how the two would drift on what counts as the workspace.
+// A non-nil worktree swaps the execution root to the isolated writer's linked
+// worktree (its files are not merged into canonical until settlement), with the
+// narrowed git binds; the canonical record still anchors the lookup.
 func flowWorkspaceManager(ctx context.Context, sessions *sessionstore.Manager,
-	projectFiles *projectstore.Store, homeDir, sandbox, runtimeKind, sessionID string) (*workspace.Manager, error) {
+	projectFiles *projectstore.Store, homeDir, sandbox, runtimeKind, sessionID string,
+	worktree *domain.FlowWorktree) (*workspace.Manager, error) {
 	session, err := sessions.FindByID(ctx, sessionID)
 	if err != nil {
 		return nil, fmt.Errorf("load flow session: %w", err)
@@ -606,11 +617,20 @@ func flowWorkspaceManager(ctx context.Context, sessions *sessionstore.Manager,
 	if err != nil {
 		return nil, err
 	}
+	var worktreeMount *workspace.WorktreeMount
+	if worktree != nil {
+		mount, mountErr := workspace.WorktreeMountFor(worktree.Root, worktree.Branch)
+		if mountErr != nil {
+			return nil, fmt.Errorf("resolve worktree git binds: %w", mountErr)
+		}
+		root, worktreeMount = worktree.Root, mount
+	}
 	manager, err := workspace.NewManager(root,
 		filepath.Join(homeDir, "runtime", runtimeKind, sessionID), "", workspace.SandboxMode(sandbox))
 	if err != nil {
 		return nil, err
 	}
+	manager.Worktree = worktreeMount
 	manager.ProtectHome(homeDir)
 	return manager, nil
 }

@@ -74,9 +74,11 @@ func (o *Orchestrator) foldOutputSchemaViolation(ctx context.Context, runID stri
 	if err := o.Store.UpdateNode(ctx, runID, NodeUpdate{
 		TaskIndex: node.TaskIndex, ExpectedStates: []domain.FlowNodeState{domain.FlowNodeRunning},
 		SetState: domain.FlowNodeFailed, ErrorCode: outputSchemaViolationCode, OutputRef: payload,
+		ClearWorktree: node.Worktree != nil,
 	}); err != nil {
 		return err
 	}
+	o.discardNodeWorktree(ctx, runID, node, outputSchemaViolationCode)
 	return o.Events.PublishFlow(ctx, runID, "flow_task_output_schema_violation", map[string]any{
 		"flowRunId": runID, "task": node.Handle, "childRunId": childID,
 		"reason": outputSchemaViolationCode, "message": violation.Error(), "outputRef": string(payload),

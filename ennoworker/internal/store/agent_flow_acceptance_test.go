@@ -219,7 +219,7 @@ func TestOrchestratorVerifiesAcceptanceFromFrozenSpecs(t *testing.T) {
 		Store: &store.OrchestratorStore{Runs: flowRuns}, Children: children,
 		Events:       &store.FlowEventSink{Writer: writer},
 		PollInterval: 5 * time.Millisecond,
-		AcceptanceEvidence: func(context.Context, string) (agentflow.AcceptanceEvidence, error) {
+		AcceptanceEvidence: func(context.Context, string, *domain.FlowWorktree) (agentflow.AcceptanceEvidence, error) {
 			return acceptanceEvidenceStub{}, nil
 		},
 	}

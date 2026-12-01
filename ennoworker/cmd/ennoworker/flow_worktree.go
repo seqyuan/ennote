@@ -13,6 +13,22 @@ import (
 	"github.com/seqyuan/ennote/ennoworker/internal/workspace"
 )
 
+// flowCanonicalRoot resolves the session→project→canonical workspace chain the
+// provisioner, settler and reconciler share: one lookup decides what counts as
+// the canonical repository for every host-side worktree operation.
+func flowCanonicalRoot(ctx context.Context, sessions *sessionstore.Manager,
+	projectFiles *projectstore.Store, sessionID string) (string, error) {
+	session, err := sessions.FindByID(ctx, sessionID)
+	if err != nil {
+		return "", fmt.Errorf("load flow session: %w", err)
+	}
+	record, err := projectFiles.FindWorkspaceByProjectID(ctx, session.ProjectID)
+	if err != nil {
+		return "", fmt.Errorf("load flow workspace: %w", err)
+	}
+	return workspace.CanonicalWorkspaceRoot(record.HostPath)
+}
+
 // flowWorktreeProvisioner builds the orchestrator's ProvisionWorktree injection
 // for parallelism.isolation=worktree. A nil result is the documented fallback to
 // the shared canonical workspace (degraded sandbox or non-git project); an error
@@ -23,15 +39,7 @@ func flowWorktreeProvisioner(sessions *sessionstore.Manager, projectFiles *proje
 		if workspace.SandboxMode(sandbox) != workspace.SandboxBubblewrap {
 			return nil, nil
 		}
-		session, err := sessions.FindByID(ctx, sessionID)
-		if err != nil {
-			return nil, fmt.Errorf("load flow session: %w", err)
-		}
-		record, err := projectFiles.FindWorkspaceByProjectID(ctx, session.ProjectID)
-		if err != nil {
-			return nil, fmt.Errorf("load flow workspace: %w", err)
-		}
-		canonicalRoot, err := workspace.CanonicalWorkspaceRoot(record.HostPath)
+		canonicalRoot, err := flowCanonicalRoot(ctx, sessions, projectFiles, sessionID)
 		if err != nil {
 			return nil, err
 		}
@@ -76,6 +84,87 @@ func flowWorktreeProvisioner(sessions *sessionstore.Manager, projectFiles *proje
 			return nil, err
 		}
 		return &domain.FlowWorktree{Root: wtRoot, Branch: branch, BaseCommit: base}, nil
+	}
+}
+
+// flowWorktreeSettler builds the orchestrator's SettleWorktree injection. A
+// merge lands the writer's branch in the canonical HEAD (idempotent) and removes
+// the worktree directory; the merged branch is left for the run-exit
+// reconciliation to delete, so a crash between the merge and the checkpoint
+// replays as a no-op merge. Cleanup after a landed merge is best effort — a
+// leftover directory is an orphan the reconciler prunes, not a reason to fail a
+// task whose work is already in the user's history. A discard removes directory
+// and branch without merging.
+func flowWorktreeSettler(sessions *sessionstore.Manager, projectFiles *projectstore.Store) func(context.Context, string, *domain.FlowWorktree, bool) error {
+	return func(ctx context.Context, sessionID string, worktree *domain.FlowWorktree, merge bool) error {
+		canonicalRoot, err := flowCanonicalRoot(ctx, sessions, projectFiles, sessionID)
+		if err != nil {
+			return err
+		}
+		if merge {
+			if err := workspace.MergeBack(canonicalRoot, worktree.Branch); err != nil {
+				return err
+			}
+		}
+		if info, statErr := os.Stat(worktree.Root); statErr == nil && info.IsDir() {
+			removeErr := workspace.RemoveWorktree(canonicalRoot, worktree.Root)
+			if removeErr != nil && !merge {
+				return removeErr
+			}
+		} else {
+			// The directory is already gone (a crash replay): reconcile the stale
+			// admin entry instead of failing on a worktree git cannot find.
+			_ = workspace.PruneWorktrees(canonicalRoot)
+		}
+		if !merge {
+			if exists, branchErr := workspace.BranchExists(canonicalRoot, worktree.Branch); branchErr != nil {
+				return branchErr
+			} else if exists {
+				return workspace.DeleteBranch(canonicalRoot, worktree.Branch)
+			}
+		}
+		return nil
+	}
+}
+
+// flowWorktreeReconciler builds the orchestrator's ReconcileWorktrees injection:
+// at the run loop's exit, remove every worktree and branch in the run's namespace
+// that no node fact claims. Per-item failures are best effort (the next exit
+// retries); a listing failure is returned so the caller's log carries it.
+func flowWorktreeReconciler(sessions *sessionstore.Manager, projectFiles *projectstore.Store) func(context.Context, string, string, []string) error {
+	return func(ctx context.Context, sessionID, flowRunID string, keepBranches []string) error {
+		canonicalRoot, err := flowCanonicalRoot(ctx, sessions, projectFiles, sessionID)
+		if err != nil {
+			return err
+		}
+		if !workspace.IsGitRepo(canonicalRoot) {
+			return nil
+		}
+		keep := make(map[string]bool, len(keepBranches))
+		for _, branch := range keepBranches {
+			keep[branch] = true
+		}
+		prefix := "ennote/" + flowRunID + "/"
+		_ = workspace.PruneWorktrees(canonicalRoot)
+		infos, err := workspace.ListWorktrees(canonicalRoot)
+		if err != nil {
+			return err
+		}
+		for _, info := range infos {
+			if strings.HasPrefix(info.Branch, prefix) && !keep[info.Branch] {
+				_ = workspace.RemoveWorktree(canonicalRoot, info.Path)
+			}
+		}
+		branches, err := workspace.BranchesUnder(canonicalRoot, prefix)
+		if err != nil {
+			return err
+		}
+		for _, branch := range branches {
+			if !keep[branch] {
+				_ = workspace.DeleteBranch(canonicalRoot, branch)
+			}
+		}
+		return nil
 	}
 }
 

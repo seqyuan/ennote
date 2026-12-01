@@ -116,4 +116,8 @@ type NodeUpdate struct {
 	// CAS that records its child id. nil leaves the column alone; a non-nil
 	// value writes it. Dispatch sets it when isolation provisions a worktree.
 	Worktree *domain.FlowWorktree
+	// ClearWorktree un-records the assignment in the terminal CAS (settled
+	// merged / discarded): a settled node must not still claim a worktree that
+	// settlement removed. A retry or hold keeps it for the provisioner to reuse.
+	ClearWorktree bool
 }

@@ -63,10 +63,13 @@ func blockedChildCode(result *domain.SubmitResult) (string, bool) {
 // into a completed node.
 func (o *Orchestrator) foldBlockedChild(ctx context.Context, runID string, node *domain.RunAgentFlowNode,
 	code string, total int64) {
-	_ = o.Store.UpdateNode(ctx, runID, NodeUpdate{
+	if err := o.Store.UpdateNode(ctx, runID, NodeUpdate{
 		TaskIndex: node.TaskIndex, ExpectedStates: []domain.FlowNodeState{domain.FlowNodeRunning},
 		SetState: domain.FlowNodeBlocked, ErrorCode: code,
-	})
+		ClearWorktree: node.Worktree != nil,
+	}); err == nil {
+		o.discardNodeWorktree(ctx, runID, node, code)
+	}
 	_ = o.Events.PublishFlow(ctx, runID, "flow_task_blocked", map[string]any{
 		"flowRunId": runID, "task": node.Handle, "childRunId": node.ChildRunID,
 		"reason": code, "blocker": strings.TrimPrefix(code, blockedBlockerPrefix),
@@ -167,9 +170,11 @@ func (o *Orchestrator) foldReportContractViolation(ctx context.Context, runID st
 	if err := o.Store.UpdateNode(ctx, runID, NodeUpdate{
 		TaskIndex: node.TaskIndex, ExpectedStates: []domain.FlowNodeState{domain.FlowNodeRunning},
 		SetState: domain.FlowNodeFailed, ErrorCode: reportContractViolationCode, OutputRef: payload,
+		ClearWorktree: node.Worktree != nil,
 	}); err != nil {
 		return err
 	}
+	o.discardNodeWorktree(ctx, runID, node, reportContractViolationCode)
 	return o.Events.PublishFlow(ctx, runID, "flow_task_report_contract_violation", map[string]any{
 		"flowRunId": runID, "task": node.Handle, "childRunId": childID,
 		"reason": reportContractViolationCode, "message": violation.Error(), "outputRef": string(payload),
@@ -178,9 +183,9 @@ func (o *Orchestrator) foldReportContractViolation(ctx context.Context, runID st
 
 // settlementFailureNode returns the first checkpoint whose recorded verdict must
 // fail the flow once the in-flight siblings drain. Acceptance verification,
-// report contract enforcement and output-schema verification all record their
-// verdict as a failed checkpoint with a code, so they share one settlement path
-// in the dispatch loop.
+// report contract enforcement, output-schema verification and a failed worktree
+// merge all record their outcome as a failed checkpoint with a code, so they
+// share one settlement path in the dispatch loop.
 //
 // A failed-but-optional node is skipped: `optional` means "this task's failure
 // does not fail the flow", and a verdict against the product is exactly a
@@ -193,7 +198,7 @@ func settlementFailureNode(nodes []*domain.RunAgentFlowNode) *domain.RunAgentFlo
 			continue
 		}
 		switch node.ErrorCode {
-		case acceptanceFailedCode, reportContractViolationCode, outputSchemaViolationCode:
+		case acceptanceFailedCode, reportContractViolationCode, outputSchemaViolationCode, worktreeMergeFailedCode:
 			return node
 		}
 	}
@@ -266,12 +271,12 @@ func (o *Orchestrator) childExecutionsOf(ctx context.Context, specs []domain.Flo
 // deadline. It is read-only: crash recovery may fold the same node twice, so it
 // must not publish, notify or count anything.
 func (o *Orchestrator) evaluateAcceptance(ctx context.Context, sessionID, childID string,
-	specs []domain.FlowAcceptance, artifacts AcceptanceArtifacts) AcceptanceVerdictValue {
+	specs []domain.FlowAcceptance, artifacts AcceptanceArtifacts, worktree *domain.FlowWorktree) AcceptanceVerdictValue {
 	evalCtx, cancel := context.WithTimeout(ctx, acceptanceTaskTimeout)
 	defer cancel()
 	facts := AcceptanceFacts{Artifacts: artifacts, Executions: o.childExecutionsOf(evalCtx, specs, childID)}
 	if needsWorkspaceEvidence(specs) {
-		facts.Evidence = o.acceptanceEvidence(evalCtx, sessionID)
+		facts.Evidence = o.acceptanceEvidence(evalCtx, sessionID, worktree)
 	}
 	return EvaluateAcceptance(evalCtx, specs, facts)
 }
@@ -280,11 +285,13 @@ func (o *Orchestrator) evaluateAcceptance(ctx context.Context, sessionID, childI
 // cannot be built yields nil, which makes every FILE leaf
 // unverified/evidence_unavailable: never a pass, never a silent skip. Artifact
 // leaves do not depend on it, so they are still decided on their own evidence.
-func (o *Orchestrator) acceptanceEvidence(ctx context.Context, sessionID string) AcceptanceEvidence {
+// An isolated writer's evidence reads its worktree: the files it produced are
+// there, not yet in the canonical workspace the merge at settlement lands them in.
+func (o *Orchestrator) acceptanceEvidence(ctx context.Context, sessionID string, worktree *domain.FlowWorktree) AcceptanceEvidence {
 	if o.AcceptanceEvidence == nil {
 		return nil
 	}
-	evidence, err := o.AcceptanceEvidence(ctx, sessionID)
+	evidence, err := o.AcceptanceEvidence(ctx, sessionID, worktree)
 	if err != nil {
 		return nil
 	}
@@ -302,7 +309,7 @@ func (o *Orchestrator) acceptanceEvidence(ctx context.Context, sessionID string)
 func (o *Orchestrator) foldAcceptance(ctx context.Context, runID string, flow *domain.RunAgentFlow,
 	node *domain.RunAgentFlowNode, childID string, payload json.RawMessage,
 	result *domain.SubmitResult) error {
-	verdict := o.evaluateAcceptance(ctx, flow.SessionID, childID, node.Acceptance, o.childArtifacts(result))
+	verdict := o.evaluateAcceptance(ctx, flow.SessionID, childID, node.Acceptance, o.childArtifacts(result), node.Worktree)
 	encoded, err := json.Marshal(verdict)
 	if err != nil {
 		// Unreachable for the closed verdict shape, but a checkpoint written
@@ -318,18 +325,39 @@ func (o *Orchestrator) foldAcceptance(ctx context.Context, runID string, flow *d
 			TaskIndex: node.TaskIndex, ExpectedStates: []domain.FlowNodeState{domain.FlowNodeRunning},
 			SetState: domain.FlowNodeFailed, ErrorCode: acceptanceFailedCode,
 			OutputRef: payload, AcceptanceVerdict: &raw,
+			ClearWorktree: node.Worktree != nil,
 		}); err != nil {
 			return err
 		}
+		o.discardNodeWorktree(ctx, runID, node, acceptanceFailedCode)
 		return o.Events.PublishFlow(ctx, runID, "flow_task_acceptance_failed", map[string]any{
 			"flowRunId": runID, "task": node.Handle, "childRunId": childID,
 			"reason": acceptanceFailedCode, "verdict": verdict,
 		})
 	}
 
+	// completed ⇒ merged: the verdict held against the worktree's files, so the
+	// branch lands in the canonical HEAD before the checkpoint claims completion.
+	// A merge failure is recorded like does_not_hold (a failed checkpoint the run
+	// loop terminalizes after the siblings drain), but the worktree and branch are
+	// KEPT: they are the evidence of the conflict, not garbage to discard.
+	if mergeErr := o.mergeNodeWorktree(ctx, runID, node); mergeErr != nil {
+		if err := o.Store.UpdateNode(ctx, runID, NodeUpdate{
+			TaskIndex: node.TaskIndex, ExpectedStates: []domain.FlowNodeState{domain.FlowNodeRunning},
+			SetState: domain.FlowNodeFailed, ErrorCode: worktreeMergeFailedCode,
+			OutputRef: payload, AcceptanceVerdict: &raw,
+		}); err != nil {
+			return err
+		}
+		return o.Events.PublishFlow(ctx, runID, "flow_task_failed", map[string]any{
+			"flowRunId": runID, "task": node.Handle, "childRunId": childID,
+			"reason": worktreeMergeFailedCode, "message": mergeErr.Error(),
+		})
+	}
 	if err := o.Store.UpdateNode(ctx, runID, NodeUpdate{
 		TaskIndex: node.TaskIndex, ExpectedStates: []domain.FlowNodeState{domain.FlowNodeRunning},
 		SetState: domain.FlowNodeCompleted, OutputRef: payload, AcceptanceVerdict: &raw,
+		ClearWorktree: node.Worktree != nil,
 	}); err != nil {
 		return err
 	}

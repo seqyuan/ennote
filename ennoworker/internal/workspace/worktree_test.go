@@ -172,6 +172,32 @@ func TestWorktreeMountFor(t *testing.T) {
 	require.Error(t, err)
 }
 
+func TestBranchesUnder(t *testing.T) {
+	canonical := initCanonical(t)
+	base, err := HeadCommit(canonical)
+	require.NoError(t, err)
+	require.NoError(t, AddWorktree(canonical, filepath.Join(t.TempDir(), "wtA"), "ennote/run-1/a/task", base))
+	require.NoError(t, AddWorktree(canonical, filepath.Join(t.TempDir(), "wtB"), "ennote/run-1/b/task", base))
+	require.NoError(t, AddWorktree(canonical, filepath.Join(t.TempDir(), "wtC"), "ennote/run-2/a/task", base))
+
+	branches, err := BranchesUnder(canonical, "ennote/run-1/")
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []string{"ennote/run-1/a/task", "ennote/run-1/b/task"}, branches)
+
+	// A directory gone without remove still leaves the branch findable: this is
+	// how reconciliation prunes a crash leftover after PruneWorktrees.
+	require.NoError(t, os.RemoveAll(filepath.Join(canonical, ".git", "worktrees", "wtA")))
+	require.NoError(t, PruneWorktrees(canonical))
+	branches, err = BranchesUnder(canonical, "ennote/run-1/")
+	require.NoError(t, err)
+	assert.Contains(t, branches, "ennote/run-1/a/task")
+
+	_, err = BranchesUnder(canonical, "-flag")
+	require.Error(t, err)
+	_, err = BranchesUnder(canonical, "ennote/../escape")
+	require.Error(t, err)
+}
+
 func TestBranchExistsAndCheckRefFormat(t *testing.T) {
 	canonical := initCanonical(t)
 	base, err := HeadCommit(canonical)

@@ -236,6 +236,9 @@ func (f *fakeStore) UpdateNode(ctx context.Context, runID string, upd NodeUpdate
 			wt := *upd.Worktree
 			f.nodes[i].Worktree = &wt
 		}
+		if upd.ClearWorktree {
+			f.nodes[i].Worktree = nil
+		}
 		if upd.SetState == domain.FlowNodeCancelled {
 			f.cancelWrites[upd.TaskIndex]++
 		}
