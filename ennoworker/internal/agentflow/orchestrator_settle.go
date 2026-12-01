@@ -738,10 +738,21 @@ func (o *Orchestrator) foldCompletedCancelTarget(ctx context.Context, runID stri
 		}
 		flow, err := o.Store.GetRun(ctx, runID)
 		if err != nil {
+			// completed ⇒ merged still holds for a writer: attempt the merge even
+			// though the flow row is unreadable (the merge resolves the session
+			// itself). When it cannot land, the node keeps its worktree evidence
+			// and says worktree_merge_failed — the same degradation the ordinary
+			// completed path below uses — instead of silently completing unmerged.
+			mergeErr := o.mergeNodeWorktree(ctx, runID, node)
+			code := cancelChildCompletedUnfoldedCode
+			if mergeErr != nil {
+				code = worktreeMergeFailedCode
+			}
 			_ = o.Store.UpdateNode(ctx, runID, NodeUpdate{
 				TaskIndex: node.TaskIndex, ExpectedStates: []domain.FlowNodeState{domain.FlowNodeRunning},
 				SetState: domain.FlowNodeCompleted, OutputRef: output,
-				ErrorCode: cancelChildCompletedUnfoldedCode,
+				ErrorCode:     code,
+				ClearWorktree: node.Worktree != nil && mergeErr == nil,
 			})
 			return
 		}

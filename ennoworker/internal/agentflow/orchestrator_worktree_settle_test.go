@@ -311,3 +311,63 @@ func TestRecoveryMergeFailureKeepsEvidence(t *testing.T) {
 	assert.Equal(t, want, node.Worktree)
 	assert.Equal(t, domain.FlowStateFailed, fake.run.State)
 }
+
+// cancelFoldUnreadableFlowFixture drives foldCompletedCancelTarget into its
+// degraded acceptance branch: the writer's child already succeeded when the
+// cancel arrives, and the flow row becomes unreadable after cancelRemaining's
+// own read (GetRun call 1 succeeds, the fold's call 2 fails).
+func cancelFoldUnreadableFlowFixture(t *testing.T, withWorktree bool) (*fakeStore, *Orchestrator, *[]settleCall) {
+	t.Helper()
+	_, fake := isolationDefWith(t, func(def *domain.FlowDefinition) {
+		producer := def.Tasks["producer"]
+		producer.Acceptance = []domain.FlowAcceptance{{File: "outputs/qc.csv", Check: "non-empty"}}
+		def.Tasks["producer"] = producer
+	})
+	children := newFakeChildren()
+	orch := newOrchestrator(fake, children, &fakeEvents{})
+	calls := settleRecorder(orch, nil)
+
+	producer := nodeByHandle(t, fake, "producer")
+	upd := NodeUpdate{
+		TaskIndex: producer.TaskIndex, ExpectedStates: []domain.FlowNodeState{domain.FlowNodePending},
+		SetState: domain.FlowNodeRunning, ChildRunID: "child-producer",
+	}
+	if withWorktree {
+		upd.Worktree = testWorktree()
+	}
+	require.NoError(t, fake.UpdateNode(context.Background(), "flow-run-1", upd))
+	children.status["child-producer"] = domain.RunSucceeded
+	fake.getRunFailFrom = 2
+	return fake, orch, calls
+}
+
+// The cancel-fold degradation (flow row unreadable) must still honor
+// completed ⇒ merged for a writer: the merge is attempted, and when it cannot
+// land the node says worktree_merge_failed and keeps its worktree evidence
+// instead of silently completing unmerged.
+func TestCancelFoldUnreadableFlowStillMergesWriterWorktree(t *testing.T) {
+	fake, orch, calls := cancelFoldUnreadableFlowFixture(t, true)
+
+	require.NoError(t, orch.cancelRemaining(context.Background(), "flow-run-1"))
+
+	node := nodeByHandle(t, fake, "producer")
+	assert.Equal(t, domain.FlowNodeCompleted, node.TerminalState)
+	assert.Equal(t, worktreeMergeFailedCode, node.ErrorCode,
+		"an unmerged writer must not silently complete under the unfolded code")
+	assert.Equal(t, testWorktree(), node.Worktree, "the worktree evidence is kept")
+	assert.Empty(t, settledCalls(t, calls), "the session is unresolvable, so the seam is not reached")
+}
+
+// A node WITHOUT a worktree keeps the existing degradation unchanged: the
+// result survives as completed with cancel_child_completed_unfolded.
+func TestCancelFoldUnreadableFlowWithoutWorktreeKeepsUnfoldedCode(t *testing.T) {
+	fake, orch, calls := cancelFoldUnreadableFlowFixture(t, false)
+
+	require.NoError(t, orch.cancelRemaining(context.Background(), "flow-run-1"))
+
+	node := nodeByHandle(t, fake, "producer")
+	assert.Equal(t, domain.FlowNodeCompleted, node.TerminalState)
+	assert.Equal(t, cancelChildCompletedUnfoldedCode, node.ErrorCode)
+	assert.Nil(t, node.Worktree)
+	assert.Empty(t, settledCalls(t, calls))
+}

@@ -52,6 +52,11 @@ type fakeStore struct {
 	// is the pre-competitor snapshot a concurrent UPDATE leaves behind. A
 	// read-modify-write of total_tokens_used clobbers that increment.
 	concurrentUsage int64
+	// getRunFailFrom makes GetRun fail from the Nth call onward (0 = never).
+	// It models a flow row that becomes unreadable mid-cancel: cancelRemaining's
+	// own read succeeds, the fold's read does not.
+	getRunFailFrom int
+	getRunCalls    int
 }
 
 // ctxErr models database/sql's behaviour on a cancelled context: the statement
@@ -111,6 +116,10 @@ func (f *fakeStore) GetRun(ctx context.Context, runID string) (*domain.RunAgentF
 	defer f.mu.Unlock()
 	if err := f.ctxErr(ctx); err != nil {
 		return nil, err
+	}
+	f.getRunCalls++
+	if f.getRunFailFrom > 0 && f.getRunCalls >= f.getRunFailFrom {
+		return nil, errors.New("flow row unreadable")
 	}
 	clone := *f.run
 	return &clone, nil
