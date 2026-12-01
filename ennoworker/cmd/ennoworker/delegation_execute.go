@@ -76,26 +76,10 @@ func (e *agentExecutor) executeDelegatedChild(ctx context.Context, run *domain.A
 	}
 	// A flow writer task may carry an isolated linked-worktree assignment frozen
 	// on its delegation item. The canonical root above still anchors trust and
-	// digests (the parent froze them); only the execution root swaps. A degraded
-	// (SandboxNone) runtime cannot narrow the shared git directory binds, so an
-	// isolated assignment fails closed instead of running against canonical.
-	managerRoot := canonicalRoot
-	var worktreeMount *workspace.WorktreeMount
-	worktree, err := (&store.DelegationRepo{DB: e.db}).WorktreeForChild(ctx, run.ID)
+	// digests (the parent froze them); only the execution root swaps.
+	managerRoot, worktreeMount, err := childWorktreeRoot(ctx, e.db, e.sandbox, run.ID, canonicalRoot)
 	if err != nil {
-		return domain.RunOutput{}, fmt.Errorf("load child worktree assignment: %w", err)
-	}
-	if worktree != nil {
-		if workspace.SandboxMode(e.sandbox) != workspace.SandboxBubblewrap {
-			return domain.RunOutput{}, domain.NewCodedError(domain.ErrorInvocationTargetInvalid,
-				errors.New("worktree isolation requires the bubblewrap sandbox"))
-		}
-		mount, mountErr := workspace.WorktreeMountFor(worktree.Root, worktree.Branch)
-		if mountErr != nil {
-			return domain.RunOutput{}, domain.NewCodedError(domain.ErrorInvocationTargetInvalid,
-				fmt.Errorf("resolve worktree git binds: %w", mountErr))
-		}
-		managerRoot, worktreeMount = worktree.Root, mount
+		return domain.RunOutput{}, err
 	}
 
 	provider, err := e.resolveProvider(resolved)
@@ -749,4 +733,30 @@ func (e *agentExecutor) delegatedChildSegments(hero *domain.FrozenHeroExecution,
 	segments = append(segments, heroSegments...)
 	segments = append(segments, taskSegments...)
 	return segments, nil
+}
+
+// childWorktreeRoot resolves a delegated child's execution root and narrowed
+// git binds from the worktree assignment frozen on its delegation item. The
+// canonical root stays the trust/digest anchor (the parent froze those); only
+// the execution root swaps. A degraded (SandboxNone) runtime cannot narrow the
+// shared git directory binds, so an isolated assignment fails closed instead
+// of running against canonical. No assignment keeps the canonical root.
+func childWorktreeRoot(ctx context.Context, db *sql.DB, sandbox, runID, canonicalRoot string) (string, *workspace.WorktreeMount, error) {
+	worktree, err := (&store.DelegationRepo{DB: db}).WorktreeForChild(ctx, runID)
+	if err != nil {
+		return "", nil, fmt.Errorf("load child worktree assignment: %w", err)
+	}
+	if worktree == nil {
+		return canonicalRoot, nil, nil
+	}
+	if workspace.SandboxMode(sandbox) != workspace.SandboxBubblewrap {
+		return "", nil, domain.NewCodedError(domain.ErrorInvocationTargetInvalid,
+			errors.New("worktree isolation requires the bubblewrap sandbox"))
+	}
+	mount, mountErr := workspace.WorktreeMountFor(worktree.Root, worktree.Branch)
+	if mountErr != nil {
+		return "", nil, domain.NewCodedError(domain.ErrorInvocationTargetInvalid,
+			fmt.Errorf("resolve worktree git binds: %w", mountErr))
+	}
+	return worktree.Root, mount, nil
 }
