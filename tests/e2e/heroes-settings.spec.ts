@@ -20,9 +20,9 @@ function fulfill(route: Route, data: unknown, status = 200) {
   return route.fulfill({ status, contentType: "application/json", body: JSON.stringify({ data }) });
 }
 
-async function mockHeroes(page: Page, onPatch?: (body: Record<string, unknown>) => void, onPublish?: () => void) {
+async function mockHeroes(page: Page, onPatch?: (body: Record<string, unknown>) => void, onPublish?: () => void, initialDocument?: ReturnType<typeof documentFixture>) {
   let digest = "sha256:" + "a".repeat(64);
-  let document = documentFixture();
+  let document = initialDocument ?? documentFixture();
   await page.route("**/api/worker/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname.replace("/api/worker", "");
     if (await tryFulfillHarnessRoutes(route)) return;
@@ -69,17 +69,87 @@ test("global file Role authors the context modes delegation and reply need", asy
   await mockHeroes(page, (body) => { patches.push(body); });
   await page.goto("/heroes");
   await expect(page.getByRole("option", { name: /Security Reviewer/ })).toBeVisible();
-  await expect(page.getByLabel("Default context mode")).toHaveValue("room");
+  // The default-mode select was removed: the default is derived (first allowed
+  // mode in canonical order) and marked with a badge on that mode. Room is first
+  // in the fixture, so the badge is present and there is no select to assert.
+  await expect(page.getByLabel("Default context mode")).toHaveCount(0);
+  await expect(page.getByText("Default", { exact: true })).toBeVisible();
   // task_only is what lets the Hero run as a delegated child; without a UI
   // control for it a Hero created here could never be delegated to.
   await page.getByRole("checkbox", { name: "Task only" }).check();
   await expect.poll(() => patches.length).toBeGreaterThan(0);
-  const document = patches.at(-1)?.document as { context: { allowedModes: string[] } };
+  const document = patches.at(-1)?.document as { context: { allowedModes: string[]; defaultMode: string } };
   expect(document.context.allowedModes).toContain("task_only");
+  // The derived default is written back, not just badged on screen.
+  expect(document.context.defaultMode).toBe("room");
   await page.getByRole("checkbox", { name: "Reply" }).check();
   await expect.poll(() => patches.length).toBeGreaterThan(1);
   const replied = patches.at(-1)?.document as { context: { allowedModes: string[] } };
   expect(replied.context.allowedModes).toEqual(expect.arrayContaining(["reply", "task_only"]));
+});
+
+test("opening a Hero with a legacy default mode normalises it to the canonical first mode", async ({ page }) => {
+  const patches: Array<Record<string, unknown>> = [];
+  const legacy = documentFixture();
+  // The old free dropdown could persist any allowed mode as the default; the
+  // derived-default UI must not badge Room while the file still says task_only.
+  legacy.context = { defaultMode: "task_only", allowedModes: ["room", "fresh", "task_only"], ownExecutionContinuity: "none" };
+  await mockHeroes(page, (body) => { patches.push(body); }, undefined, legacy);
+  await page.goto("/heroes");
+  await expect(page.getByRole("option", { name: /Security Reviewer/ })).toBeVisible();
+  await expect.poll(() => patches.length).toBe(1);
+  const document = patches[0].document as { context: { defaultMode: string } };
+  expect(document.context.defaultMode).toBe("room");
+  // The badge sits on Room, matching what was persisted.
+  await expect(page.locator(".global-hero-mode-wrap", { has: page.getByRole("checkbox", { name: "Room" }) }).getByText("Default", { exact: true })).toBeVisible();
+});
+
+test("creating a Hero opens a draft, derives the handle from the name, and POSTs on Create", async ({ page }) => {
+  let created: Record<string, unknown> | undefined;
+  const digest = "sha256:" + "c".repeat(64);
+  await page.route("**/api/worker/v1/**", async (route) => {
+    const path = new URL(route.request().url()).pathname.replace("/api/worker", "");
+    if (await tryFulfillHarnessRoutes(route)) return;
+    const method = route.request().method();
+    if (path === "/v1/projects") return fulfill(route, []);
+    if (path === "/v1/provider-profiles") return fulfill(route, [provider]);
+    if (path === "/v1/model-profiles") return fulfill(route, [model]);
+    if (path === "/v1/policy-profiles") return fulfill(route, []);
+    if (path === "/v1/skills") return fulfill(route, { skills: [], diagnostics: [] });
+    if (path === "/v1/global-heroes" && method === "GET") {
+      return fulfill(route, created ? [{ id: "report-writer", name: "Report Writer", path: "/home/heroes/report-writer/hero.md", digest }] : []);
+    }
+    if (path === "/v1/global-heroes" && method === "POST") {
+      const body = JSON.parse(route.request().postData() ?? "{}");
+      const doc = body.document as Record<string, unknown>;
+      created = doc;
+      return fulfill(route, { id: doc.handle, name: doc.name, path: `/home/heroes/${doc.handle}/hero.md`, digest, document: doc }, 201);
+    }
+    return route.abort();
+  });
+  await page.goto("/heroes");
+  // The inline id/name strip is gone: an empty catalog offers only the Add button.
+  await expect(page.getByText("No global Heroes")).toBeVisible();
+  await page.getByRole("button", { name: "Add Hero" }).click();
+  // Fail loudly here if the draft never opened (e.g. models had not landed yet).
+  await expect(page.getByRole("button", { name: "Create", exact: true })).toBeDisabled();
+  // The draft opens in the detail pane; the handle is derived from the name.
+  await page.getByLabel("Name", { exact: true }).fill("Report Writer");
+  await expect(page.getByLabel("Handle", { exact: true })).toHaveValue("report-writer");
+  // Draft edits stay local: toggling a context mode issues no POST or PATCH.
+  await page.getByRole("checkbox", { name: "Task only" }).uncheck();
+  await expect(page.getByRole("checkbox", { name: "Task only" })).not.toBeChecked();
+  expect(created).toBeUndefined();
+  // A hand-typed invalid handle disables Create and explains why inline.
+  await page.getByLabel("Handle", { exact: true }).fill("Bad Handle");
+  await expect(page.getByRole("button", { name: "Create", exact: true })).toBeDisabled();
+  await expect(page.getByText("A name and a valid handle", { exact: false })).toBeVisible();
+  expect(created).toBeUndefined();
+  await page.getByLabel("Handle", { exact: true }).fill("report-writer");
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await expect.poll(() => created).toBeTruthy();
+  expect((created as { handle: string }).handle).toBe("report-writer");
+  expect((created as { name: string }).name).toBe("Report Writer");
 });
 
 for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {

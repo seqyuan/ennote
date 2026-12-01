@@ -8,135 +8,21 @@ import { useOverlayLayer } from "@/hooks/useOverlayLayer";
 import { SettingsLoading } from "@/components/settings/SettingsPrimitives";
 import type { ModelProfile } from "@/components/settings/types";
 import { apiFetch, isSourceDigestConflict } from "@/lib/worker-api.client";
+import {
+  ROLE_CONTEXT_MODES, ROLE_CONTEXT_LABELS, PERMISSION_CEILINGS,
+  isValidHandle, slugifyHandle, nextDefaultMode, defaultHero, mergeSkillBindings,
+  createSaveGate, mergeSavedDetail, heroSaveState, dirtyAfterRefusal,
+  type HeroContextMode, type HeroDocument, type HeroDetail, type HeroSummary,
+  type CatalogSkill, type SkillBinding, type ThinkingEffort,
+} from "./hero-model";
 
-type ThinkingEffort = "default" | "low" | "medium" | "high";
-
-// The frozen HeroContextPolicy vocabulary. task_only is required for a Hero to
-// run as a delegated child; reply enables reply_to addressing.
-const ROLE_CONTEXT_MODES = ["room", "reply", "fresh", "task_only"] as const;
-type HeroContextMode = (typeof ROLE_CONTEXT_MODES)[number];
-const ROLE_CONTEXT_LABELS: Record<HeroContextMode, string> = {
-  room: "Room", reply: "Reply", fresh: "Fresh", task_only: "Task only",
-};
-
-// A Hero's permission ceiling is the same three modes a Run runs under, ordered
-// by strictness so the tightest option is the first one read.
-const PERMISSION_CEILINGS = ["discuss", "ask", "auto"] as const;
-
-export type SkillBinding = { id: string; mode: "preload" | "available" };
-
-interface HeroDocument {
-  schemaVersion: number;
-  handle: string;
-  name: string;
-  description: string;
-  positioning: string;
-  icon: string;
-  color: string;
-  model: { ref: string; thinkingEffort: ThinkingEffort; fallbacks: string[] };
-  skills: SkillBinding[];
-  authority: "read_only" | "write_workspace";
-  permissionCeiling: "discuss" | "auto" | "ask";
-  allowedTools: string[];
-  context: { defaultMode: HeroContextMode; allowedModes: HeroContextMode[]; ownExecutionContinuity: "none" };
-  delegation: {
-    admission: "auto_within_budget" | "approval_required" | "deny";
-    allowedCallerKinds: string[];
-    allowedStrategies: string[];
-    maxInvocationsPerParentRun: number;
-    maxConcurrentInstances: number;
-    budgetCeiling: { maxModelCalls: number; maxToolCalls: number; maxTotalTokens: number; maxOutputTokens: number; maxCostUsdMicros: number; maxWallTimeMs: number };
-  };
-  outputContract: string;
-  maxLoopIterations: number;
-  prompt: string;
-}
-
-interface HeroSummary { id: string; name: string; path: string; digest?: string; error?: string }
-interface HeroDetail { id: string; name: string; path: string; digest: string; document: HeroDocument }
-
-function defaultHero(handle: string, name: string, model: string): HeroDocument {
-  return {
-    schemaVersion: 1, handle, name, description: "", positioning: "", icon: "bot", color: "neutral",
-    model: { ref: model, thinkingEffort: "default", fallbacks: [] }, skills: [],
-    authority: "read_only", permissionCeiling: "discuss", allowedTools: ["read", "ls", "grep", "find"],
-    context: { defaultMode: "room", allowedModes: ["room", "fresh", "task_only"], ownExecutionContinuity: "none" },
-    delegation: {
-      admission: "auto_within_budget", allowedCallerKinds: ["host"], allowedStrategies: ["single", "parallel"],
-      maxInvocationsPerParentRun: 16, maxConcurrentInstances: 16,
-      budgetCeiling: { maxModelCalls: 4, maxToolCalls: 8, maxTotalTokens: 20000, maxOutputTokens: 4000, maxCostUsdMicros: 100000, maxWallTimeMs: 120000 },
-    },
-    outputContract: "text-v1", maxLoopIterations: 8,
-    prompt: "Perform the requested work independently. Distinguish evidence from assumptions and report a concise result.",
-  };
-}
-
-// Merges a re-typed skill list back onto the existing bindings so that editing
-// the Skills field keeps each skill's mode. Ids the user kept take their previous
-// mode; ids that are genuinely new default to "available"; removed ids disappear.
-export function mergeSkillBindings(next: string[], previous: SkillBinding[]): SkillBinding[] {
-  const previousById = new Map(previous.map((binding) => [binding.id, binding]));
-  return next.map((id) => previousById.get(id) ?? { id, mode: "available" as const });
-}
-
-// One save at a time, plus a "the user edited again while it was in flight"
-// flag. The previous code returned early when a save was running, which threw
-// the edit away while the header still said Saved.
-export function createSaveGate() {
-  let running = false;
-  let editedWhileSaving = false;
-  return {
-    /** false means a save is already in flight; the caller should just mark dirty. */
-    enter(): boolean {
-      if (running) return false;
-      running = true;
-      editedWhileSaving = false;
-      return true;
-    },
-    markEdited(): void {
-      if (running) editedWhileSaving = true;
-    },
-    /** Consumes the flag: true means another round is needed. */
-    takeEdited(): boolean {
-      const edited = editedWhileSaving;
-      editedWhileSaving = false;
-      return edited;
-    },
-    leave(): void {
-      running = false;
-      editedWhileSaving = false;
-    },
-    get running(): boolean {
-      return running;
-    },
-  };
-}
-
-// A save answers with the document the Worker normalised. When the user typed
-// during that round trip their text wins and only the new digest is adopted, so
-// the next round submits what they actually see.
-export function mergeSavedDetail(updated: HeroDetail, editedWhileSaving: HeroDocument | null): HeroDetail {
-  return editedWhileSaving ? { ...updated, document: editedWhileSaving } : updated;
-}
-
-// Text fields update locally and only save on blur. Between those two events the
-// file on disk is older than the screen, and the header must say so instead of
-// showing the same green "Saved" as a settled document. A counter of local edits
-// (reset when a save lands) is enough: no per-keystroke document comparison.
-export type HeroSaveState = "saving" | "unsaved" | "saved";
-
-export function heroSaveState(saving: boolean, dirtyTick: number): HeroSaveState {
-  if (saving) return "saving";
-  return dirtyTick > 0 ? "unsaved" : "saved";
-}
-
-// A refused save leaves the screen showing a value the Worker does not hold. The
-// select and checkbox controls save without touching the edit counter, so the
-// failure itself has to raise it — otherwise the header falls back to the green
-// "Saved" the next render while the form still shows the rejected value.
-export function dirtyAfterRefusal(dirtyTick: number): number {
-  return Math.max(dirtyTick, 1);
-}
+// Re-export the model surface so existing importers (SettingsView and the unit
+// tests) keep resolving these from HeroesSettings after the model split.
+export {
+  isValidHandle, slugifyHandle, nextDefaultMode, mergeSkillBindings,
+  createSaveGate, mergeSavedDetail, heroSaveState, dirtyAfterRefusal,
+} from "./hero-model";
+export type { SkillBinding, HeroSaveState } from "./hero-model";
 
 export function HeroesSettings({ models, setError }: {
   models: ModelProfile[];
@@ -147,12 +33,16 @@ export function HeroesSettings({ models, setError }: {
   const [heroes, setHeroes] = useState<HeroSummary[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [detail, setDetail] = useState<HeroDetail | null>(null);
+  // An unsaved new Hero. The "+" button opens this draft in the detail pane; the
+  // first save POSTs it (creation), after which it becomes a normal detail. The
+  // handle is derived from the name until the author overrides it by hand.
+  const [draft, setDraft] = useState<HeroDocument | null>(null);
+  const [handleTouched, setHandleTouched] = useState(false);
+  const [skills, setSkills] = useState<CatalogSkill[]>([]);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState<"loading" | "saving" | "creating" | "publishing" | null>(null);
   // Counts local-only text edits since the last accepted save; see heroSaveState.
   const [dirtyTick, setDirtyTick] = useState(0);
-  const [createOpen, setCreateOpen] = useState(false);
-  const [newHero, setNewHero] = useState({ id: "", name: "" });
   const [conflict, setConflict] = useState(false);
   const [diskDetail, setDiskDetail] = useState<HeroDetail | null>(null);
   // What the user currently sees. A save round trip adopts the Worker's digest but
@@ -161,6 +51,9 @@ export function HeroesSettings({ models, setError }: {
   const saveGate = useRef(createSaveGate());
 
   useOverlayLayer(diskDetail !== null, () => setDiskDetail(null));
+
+  const isDraft = draft !== null;
+  const activeDoc = draft ?? detail?.document ?? null;
 
   const refresh = useCallback(async () => {
     const next = await apiFetch<HeroSummary[]>("/v1/global-heroes");
@@ -171,8 +64,24 @@ export function HeroesSettings({ models, setError }: {
   const openHero = useCallback(async (id: string) => {
     setBusy("loading");
     setSelected(id);
+    setDraft(null);
     try {
-      const loaded = await apiFetch<HeroDetail>(`/v1/global-heroes/${encodeURIComponent(id)}`);
+      let loaded = await apiFetch<HeroDetail>(`/v1/global-heroes/${encodeURIComponent(id)}`);
+      // The default mode is derived (first allowed mode in canonical order), but
+      // an existing file may carry a default from the old free dropdown. Normalise
+      // it once on open so the "Default" badge never contradicts where Runs
+      // actually start. Best-effort: a refused PATCH keeps the loaded file and
+      // the next mode toggle normalises it.
+      const canonical = nextDefaultMode(loaded.document.context.allowedModes);
+      if (loaded.document.context.defaultMode !== canonical) {
+        try {
+          const document = { ...loaded.document, context: { ...loaded.document.context, defaultMode: canonical } };
+          loaded = await apiFetch<HeroDetail>(`/v1/global-heroes/${encodeURIComponent(id)}`, {
+            method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ expectedDigest: loaded.digest, document }),
+          });
+          setHeroes((current) => current.map((hero) => hero.id === loaded.id ? { ...hero, digest: loaded.digest } : hero));
+        } catch { /* keep the loaded file as-is */ }
+      }
       latestDocument.current = loaded.document;
       saveGate.current = createSaveGate();
       setDetail(loaded);
@@ -195,22 +104,39 @@ export function HeroesSettings({ models, setError }: {
         const first = items.find((hero) => !hero.error);
         if (!cancelled && first) void openHero(first.id);
       }).catch((reason: unknown) => { if (!cancelled) setError((reason as Error).message); });
+      void apiFetch<{ skills: CatalogSkill[] }>("/v1/skills")
+        .then((result) => { if (!cancelled) setSkills(result.skills ?? []); })
+        .catch(() => { if (!cancelled) setSkills([]); });
     }, 0);
     return () => { cancelled = true; window.clearTimeout(timer); };
   }, [openHero, refresh, setError]);
 
+  // "+" opens an unsaved draft rather than an inline id/name strip: the name is
+  // typed in the detail pane and the handle is derived from it.
+  const startDraft = () => {
+    if (!options[0]) { setError(t("settings.heroes.needModel")); return; }
+    setDraft(defaultHero("", "", options[0].ref));
+    setHandleTouched(false);
+    setSelected(null);
+    setDetail(null);
+    setDirtyTick(0);
+    setConflict(false);
+    setDiskDetail(null);
+    setError(null);
+  };
+
   const createHero = async () => {
-    if (!options[0]) { setError("Create an active model before creating a Hero."); return; }
-    const id = newHero.id.trim();
-    const name = newHero.name.trim();
-    if (!id || !name) return;
+    if (!draft) return;
+    const name = draft.name.trim();
+    const handle = draft.handle.trim();
+    if (!name || !isValidHandle(handle)) { setError(t("settings.heroes.createInvalid")); return; }
     setBusy("creating");
     try {
       const created = await apiFetch<HeroDetail>("/v1/global-heroes", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ document: defaultHero(id, name, options[0].ref) }),
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ document: { ...draft, name, handle } }),
       });
-      setCreateOpen(false);
-      setNewHero({ id: "", name: "" });
+      setDraft(null);
+      setHandleTouched(false);
       latestDocument.current = created.document;
       saveGate.current = createSaveGate();
       setDetail(created);
@@ -291,6 +217,13 @@ export function HeroesSettings({ models, setError }: {
   };
 
   const updateLocal = (update: (document: HeroDocument) => HeroDocument) => {
+    if (draft) {
+      const document = update(draft);
+      latestDocument.current = document;
+      setDraft(document);
+      setDirtyTick((tick) => tick + 1);
+      return;
+    }
     if (!detail) return;
     const document = update(detail.document);
     latestDocument.current = document;
@@ -300,6 +233,9 @@ export function HeroesSettings({ models, setError }: {
     setDirtyTick((tick) => tick + 1);
   };
   const updateAndSave = (update: (document: HeroDocument) => HeroDocument) => {
+    // A draft is not POSTed on every select change; creation is the explicit
+    // "Create" action. Only an existing Hero auto-saves on select/checkbox.
+    if (draft) { updateLocal(update); return; }
     if (!detail) return;
     const document = update(detail.document);
     latestDocument.current = document;
@@ -307,26 +243,63 @@ export function HeroesSettings({ models, setError }: {
     setDetail({ ...detail, document });
     void save(document);
   };
+  // Text fields commit on blur for an existing Hero; a draft stays local until
+  // the author presses Create.
+  const commitText = () => { if (!isDraft && detail) void save(detail.document); };
+
+  const updateName = (name: string) => {
+    if (draft) {
+      const handle = handleTouched ? draft.handle : slugifyHandle(name);
+      updateLocal((document) => ({ ...document, name, handle }));
+      return;
+    }
+    updateLocal((document) => ({ ...document, name }));
+  };
+  const updateHandle = (handle: string) => {
+    setHandleTouched(true);
+    updateLocal((document) => ({ ...document, handle }));
+  };
   const toggleContextMode = (mode: HeroContextMode, checked: boolean) => {
     updateAndSave((document) => {
       const allowedModes = checked
         ? ROLE_CONTEXT_MODES.filter((candidate) => candidate === mode || document.context.allowedModes.includes(candidate))
         : document.context.allowedModes.filter((candidate) => candidate !== mode);
       if (allowedModes.length === 0) return document;
-      const defaultMode = allowedModes.includes(document.context.defaultMode)
-        ? document.context.defaultMode : allowedModes[0];
+      const defaultMode = nextDefaultMode(allowedModes);
       return { ...document, context: { ...document.context, allowedModes, defaultMode } };
     });
+  };
+  const toggleSkill = (id: string, checked: boolean) => {
+    updateAndSave((document) => ({
+      ...document,
+      skills: checked
+        ? mergeSkillBindings([...document.skills.map((binding) => binding.id), id], document.skills)
+        : document.skills.filter((binding) => binding.id !== id),
+    }));
+  };
+  const setSkillMode = (id: string, mode: SkillBinding["mode"]) => {
+    updateAndSave((document) => ({
+      ...document,
+      skills: document.skills.map((binding) => binding.id === id ? { ...binding, mode } : binding),
+    }));
   };
 
   const visible = heroes.filter((hero) => `${hero.name} ${hero.id}`.toLowerCase().includes(query.trim().toLowerCase()));
   const saveState = heroSaveState(busy === "saving", dirtyTick);
+  // Bound skills the catalog no longer lists still render, so a binding is never
+  // silently dropped from the screen.
+  const skillRows: CatalogSkill[] = [
+    ...skills,
+    ...(activeDoc?.skills ?? [])
+      .filter((binding) => !skills.some((skill) => skill.skillId === binding.id))
+      .map((binding) => ({ skillId: binding.id, name: binding.id, description: "" })),
+  ];
+  const canCreate = Boolean(draft && draft.name.trim() && isValidHandle(draft.handle.trim()));
 
   return (
-    <div className={`global-heroes ${selected ? "has-selection" : ""}`}>
+    <div className={`global-heroes ${selected || isDraft ? "has-selection" : ""}`}>
       <aside className="global-heroes-list">
-        <header><div><strong>{t("settings.heroes.catalog")}</strong><span>{t("settings.heroes.globalCount", { count: heroes.length })}</span></div><button type="button" onClick={() => setCreateOpen((value) => !value)} aria-label={t("settings.heroes.addAria")}><Plus size={18} /></button></header>
-        {createOpen && <div className="global-hero-create"><input value={newHero.id} onChange={(event) => setNewHero((value) => ({ ...value, id: event.target.value }))} placeholder={t("settings.heroes.idPlaceholder")} /><input value={newHero.name} onChange={(event) => setNewHero((value) => ({ ...value, name: event.target.value }))} placeholder={t("settings.heroes.namePlaceholder")} /><button type="button" onClick={() => void createHero()} disabled={busy === "creating"}>{busy === "creating" ? t("settings.heroes.creating") : t("settings.heroes.create")}</button></div>}
+        <header><div><strong>{t("settings.heroes.catalog")}</strong><span>{t("settings.heroes.globalCount", { count: heroes.length })}</span></div><button type="button" onClick={startDraft} aria-label={t("settings.heroes.addAria")}><Plus size={18} /></button></header>
         <label className="global-hero-search"><Search size={15} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("settings.heroes.searchPlaceholder")} /></label>
         <div role="listbox" aria-label={t("settings.heroes.listAria")}>
           {visible.map((hero) => <button key={hero.id} type="button" role="option" aria-selected={selected === hero.id} onClick={() => void openHero(hero.id)}><Bot size={17} /><span><strong>{hero.name}</strong><code>{hero.id}</code>{hero.error && <small>{hero.error}</small>}</span><FileText size={14} /></button>)}
@@ -335,54 +308,84 @@ export function HeroesSettings({ models, setError }: {
       </aside>
 
       <section className="global-hero-detail">
-        {!detail && busy === "loading" && <div className="heroes-detail-empty"><SettingsLoading label="Loading Hero…" /></div>}
-        {!detail && busy !== "loading" && <div className="heroes-detail-empty"><Bot size={26} /> {t("settings.heroes.selectOrCreate")}</div>}
-        {detail && <>
+        {!activeDoc && busy === "loading" && <div className="heroes-detail-empty"><SettingsLoading label={t("settings.heroes.loading")} /></div>}
+        {!activeDoc && busy !== "loading" && <div className="heroes-detail-empty"><Bot size={26} /> {t("settings.heroes.selectOrCreate")}</div>}
+        {activeDoc && <>
           <header className="global-hero-commandbar">
-            <button type="button" className="global-hero-back" onClick={() => { setSelected(null); setDetail(null); }}><ArrowLeft size={17} /> {t("settings.heroes.back")}</button>
-            <div><strong>{detail.document.name}</strong><code>{detail.path}</code></div>
+            <button type="button" className="global-hero-back" onClick={() => { setSelected(null); setDetail(null); setDraft(null); }}><ArrowLeft size={17} /> {t("settings.heroes.back")}</button>
+            <div><strong>{activeDoc.name || t("settings.heroes.newHero")}</strong>{!isDraft && detail && <code>{detail.path}</code>}</div>
             <div className="global-hero-command-actions">
-              {conflict ? <>
+              {isDraft ? <>
+                <span className="is-dirty"><Pencil size={14} /> {t("settings.heroes.unsaved")}</span>
+                <button type="button" onClick={() => void createHero()} disabled={busy === "creating" || !canCreate}>{busy === "creating" ? t("settings.heroes.creating") : t("settings.heroes.create")}</button>
+              </> : conflict ? <>
                 <span className="hero-conflict-state">{t("settings.heroes.fileChanged")}</span>
                 <button type="button" onClick={() => void showDiff()}>{t("settings.heroes.diff")}</button>
-                <button type="button" onClick={() => void openHero(detail.id)}>{t("settings.heroes.reload")}</button>
+                <button type="button" onClick={() => detail && void openHero(detail.id)}>{t("settings.heroes.reload")}</button>
               </> : saveState === "saving" ? <span className="is-saving"><Loader2 className="spin" size={14} /> {t("settings.heroes.saving")}</span>
                 : saveState === "unsaved" ? <span className="is-dirty"><Pencil size={14} /> {t("settings.heroes.unsaved")}</span>
                 : <span><Check size={14} /> {t("settings.heroes.saved")}</span>}
-              <button type="button" onClick={() => void publish()} disabled={Boolean(busy) || conflict}>{busy === "publishing" ? t("settings.heroes.publishing") : t("settings.heroes.publish")}</button>
+              {!isDraft && <button type="button" onClick={() => void publish()} disabled={Boolean(busy) || conflict}>{busy === "publishing" ? t("settings.heroes.publishing") : t("settings.heroes.publish")}</button>}
             </div>
           </header>
           <div className="global-hero-form">
-            <section><h3>{t("settings.heroes.identity")}</h3><div className="global-hero-grid">
-              <label>{t("settings.heroes.name")}<input value={detail.document.name} onChange={(event) => updateLocal((document) => ({ ...document, name: event.target.value }))} onBlur={() => void save(detail.document)} /></label>
-              <label>{t("settings.heroes.handle")}<input value={detail.document.handle} disabled /></label>
-              <label className="wide">{t("settings.heroes.description")}<input value={detail.document.description} onChange={(event) => updateLocal((document) => ({ ...document, description: event.target.value }))} onBlur={() => void save(detail.document)} /></label>
+            <section><h3>{t("settings.heroes.identity")}</h3><div className="global-hero-identity">
+              <label>{t("settings.heroes.name")}<input value={activeDoc.name} onChange={(event) => updateName(event.target.value)} onBlur={commitText} placeholder={t("settings.heroes.namePlaceholder")} /></label>
+              <label>{t("settings.heroes.description")}<input value={activeDoc.description} onChange={(event) => updateLocal((document) => ({ ...document, description: event.target.value }))} onBlur={commitText} placeholder={t("settings.heroes.descriptionPlaceholder")} /></label>
+              <label>{t("settings.heroes.handle")}
+                {isDraft
+                  ? <input value={activeDoc.handle} onChange={(event) => updateHandle(event.target.value)} placeholder={t("settings.heroes.handlePlaceholder")} aria-describedby={canCreate ? "hero-handle-hint" : "hero-handle-hint hero-create-hint"} />
+                  : <input value={activeDoc.handle} disabled aria-describedby="hero-handle-hint" />}
+              </label>
+              <span id="hero-handle-hint" className="global-hero-hint">{t("settings.heroes.handleHint")}</span>
+              {/* Explains the disabled Create button instead of leaving it dead. */}
+              {isDraft && !canCreate && <span id="hero-create-hint" className="global-hero-hint is-invalid">{t("settings.heroes.createInvalid")}</span>}
             </div></section>
             <section><h3>{t("settings.heroes.runtime")}</h3><div className="global-hero-grid">
-              <label className="wide">{t("settings.heroes.model")}<select value={detail.document.model.ref} onChange={(event) => updateAndSave((document) => ({ ...document, model: { ...document.model, ref: event.target.value } }))}>{options.map((option) => <option key={option.ref} value={option.ref}>{option.label} · {option.ref}</option>)}</select></label>
-              <label>{t("settings.heroes.thinking")}<select value={detail.document.model.thinkingEffort} onChange={(event) => updateAndSave((document) => ({ ...document, model: { ...document.model, thinkingEffort: event.target.value as ThinkingEffort } }))}>{(["default", "low", "medium", "high"] as const).map((effort) => <option key={effort}>{effort}</option>)}</select></label>
+              <label className="wide">{t("settings.heroes.model")}<select value={activeDoc.model.ref} onChange={(event) => updateAndSave((document) => ({ ...document, model: { ...document.model, ref: event.target.value } }))}>{options.map((option) => <option key={option.ref} value={option.ref}>{option.label} · {option.ref}</option>)}</select></label>
+              <label>{t("settings.heroes.thinking")}<select value={activeDoc.model.thinkingEffort} onChange={(event) => updateAndSave((document) => ({ ...document, model: { ...document.model, thinkingEffort: event.target.value as ThinkingEffort } }))}>{(["default", "low", "medium", "high"] as const).map((effort) => <option key={effort}>{effort}</option>)}</select></label>
               {/* Ordered by strictness, and labelled with the same names the composer chip uses:
                 a Hero's ceiling and a Run's mode are the same three values. */}
-              <label>{t("settings.heroes.permissionCeiling")}<select value={detail.document.permissionCeiling} onChange={(event) => updateAndSave((document) => ({ ...document, permissionCeiling: event.target.value as HeroDocument["permissionCeiling"] }))}>{PERMISSION_CEILINGS.map((mode) => <option key={mode} value={mode}>{t(`permission.${mode}`)}</option>)}</select></label>
-              <label className="wide">{t("settings.heroes.skills")}<input value={detail.document.skills.map((skill) => skill.id).join(", ")} onChange={(event) => updateLocal((document) => ({ ...document, skills: mergeSkillBindings(event.target.value.split(",").map((id) => id.trim()).filter(Boolean), document.skills) }))} onBlur={() => void save(detail.document)} placeholder="report-writing, code-review" /></label>
+              <label>{t("settings.heroes.permissionCeiling")}<select value={activeDoc.permissionCeiling} onChange={(event) => updateAndSave((document) => ({ ...document, permissionCeiling: event.target.value as HeroDocument["permissionCeiling"] }))}>{PERMISSION_CEILINGS.map((mode) => <option key={mode} value={mode}>{t(`permission.${mode}`)}</option>)}</select></label>
+              <div className="global-hero-skills wide">
+                <span>{t("settings.heroes.skills")}</span>
+                {skillRows.length === 0 ? <p className="global-hero-hint">{t("settings.heroes.skillsEmpty")}</p> : (
+                  <div className="global-hero-skill-list" role="group" aria-label={t("settings.heroes.skills")}>
+                    {skillRows.map((skill) => {
+                      const binding = activeDoc.skills.find((candidate) => candidate.id === skill.skillId);
+                      const checked = Boolean(binding);
+                      return <div key={skill.skillId} className="global-hero-skill">
+                        <label className="global-hero-mode"><input type="checkbox" checked={checked} onChange={(event) => toggleSkill(skill.skillId, event.target.checked)} />{skill.name || skill.skillId}</label>
+                        {checked && binding && <select value={binding.mode} aria-label={`${skill.name || skill.skillId} — ${t("settings.heroes.skillModeAria")}`} onChange={(event) => setSkillMode(skill.skillId, event.target.value as SkillBinding["mode"])}>
+                          <option value="available">{t("settings.heroes.skillAvailable")}</option>
+                          <option value="preload">{t("settings.heroes.skillPreload")}</option>
+                        </select>}
+                      </div>;
+                    })}
+                  </div>
+                )}
+              </div>
             </div></section>
             <section><h3>{t("settings.heroes.executionContext")}</h3><div className="global-hero-grid">
-              <label>{t("settings.heroes.defaultMode")}<select aria-label={t("settings.heroes.defaultModeAria")} value={detail.document.context.defaultMode} onChange={(event) => updateAndSave((document) => ({ ...document, context: { ...document.context, defaultMode: event.target.value as HeroContextMode } }))}>{detail.document.context.allowedModes.map((mode) => <option key={mode} value={mode}>{ROLE_CONTEXT_LABELS[mode]}</option>)}</select></label>
               <div className="global-hero-modes wide">
                 <span>{t("settings.heroes.allowedModes")}</span>
                 <div role="group" aria-label={t("settings.heroes.allowedModesAria")}>
                   {ROLE_CONTEXT_MODES.map((mode) => {
-                    const checked = detail.document.context.allowedModes.includes(mode);
-                    return <label key={mode} className="global-hero-mode"><input type="checkbox" checked={checked} disabled={checked && detail.document.context.allowedModes.length === 1} onChange={(event) => toggleContextMode(mode, event.target.checked)} />{ROLE_CONTEXT_LABELS[mode]}</label>;
+                    const checked = activeDoc.context.allowedModes.includes(mode);
+                    const isDefault = checked && mode === nextDefaultMode(activeDoc.context.allowedModes);
+                    return <span key={mode} className="global-hero-mode-wrap">
+                      <label className="global-hero-mode"><input type="checkbox" checked={checked} disabled={checked && activeDoc.context.allowedModes.length === 1} onChange={(event) => toggleContextMode(mode, event.target.checked)} />{ROLE_CONTEXT_LABELS[mode]}</label>
+                      {isDefault && <span className="global-hero-default-badge">{t("settings.heroes.defaultBadge")}</span>}
+                    </span>;
                   })}
                 </div>
                 <p className="global-hero-hint">{t("settings.heroes.modesHint")}</p>
               </div>
             </div></section>
-            <section><h3>{t("settings.heroes.prompt")}</h3><label className="global-hero-prompt"><textarea aria-label={t("settings.heroes.promptAria")} value={detail.document.prompt} onChange={(event) => updateLocal((document) => ({ ...document, prompt: event.target.value }))} onBlur={() => void save(detail.document)} /></label></section>
+            <section><h3>{t("settings.heroes.prompt")}</h3><label className="global-hero-prompt"><textarea aria-label={t("settings.heroes.promptAria")} value={activeDoc.prompt} onChange={(event) => updateLocal((document) => ({ ...document, prompt: event.target.value }))} onBlur={commitText} /></label></section>
           </div>
           {diskDetail && <div className="hero-conflict-dialog" role="dialog" aria-modal="true" aria-label={t("settings.heroes.diffDialogAria")}>
-            <div><header><strong>{t("settings.heroes.localEdits")}</strong><button type="button" onClick={() => setDiskDetail(null)}>{t("settings.heroes.close")}</button></header><pre>{JSON.stringify(detail.document, null, 2)}</pre></div>
+            <div><header><strong>{t("settings.heroes.localEdits")}</strong><button type="button" onClick={() => setDiskDetail(null)}>{t("settings.heroes.close")}</button></header><pre>{JSON.stringify(activeDoc, null, 2)}</pre></div>
             <div><header><strong>{t("settings.heroes.fileOnDisk")}</strong></header><pre>{JSON.stringify(diskDetail.document, null, 2)}</pre></div>
           </div>}
         </>}
