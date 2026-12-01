@@ -73,15 +73,26 @@ func AddWorktree(canonicalRoot, wtRoot, branch, baseCommit string) error {
 // left exactly as it was before the call: a half-finished merge (MERGE_HEAD,
 // conflict markers) would pollute the user's working tree and chain-fail
 // every later merge. Conflict evidence is preserved by the caller in the
-// retained worktree and branch (plan §15), not in the canonical repo.
+// retained worktree and branch (plan §15), not in the canonical repo. A merge
+// the USER already left in progress is not ours to abort: git refuses to
+// start a second merge, and that refusal must leave the user's state intact.
 func MergeBack(canonicalRoot, branch string) error {
 	if err := validateBranch(branch); err != nil {
 		return err
 	}
+	// rev-parse succeeds only when MERGE_HEAD exists, i.e. a merge is already
+	// in progress before this call. It is git-native, so it works for any
+	// gitdir layout.
+	_, preMergeErr := runGit(canonicalRoot, "rev-parse", "-q", "--verify", "MERGE_HEAD")
+	userMergeInProgress := preMergeErr == nil
 	if _, err := runGit(canonicalRoot, "merge", "--no-edit", branch); err != nil {
-		// Best effort: when the merge never started (e.g. dirty tree refusal)
-		// there is nothing to abort and this errors harmlessly.
-		_, _ = runGit(canonicalRoot, "merge", "--abort")
+		// Best effort, and only for a merge THIS call started: when the merge
+		// never began (dirty tree refusal) there is nothing to abort and the
+		// command errors harmlessly; when the user's own merge is in progress,
+		// aborting would destroy their conflict-resolution state.
+		if !userMergeInProgress {
+			_, _ = runGit(canonicalRoot, "merge", "--abort")
+		}
 		return err
 	}
 	return nil

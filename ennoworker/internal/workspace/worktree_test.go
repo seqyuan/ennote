@@ -125,6 +125,34 @@ func TestMergeBackConflictReturnsError(t *testing.T) {
 		"a prior conflict must not block subsequent merges")
 }
 
+// A merge the USER left in progress in the canonical repo is not ours to
+// abort: MergeBack fails (git refuses to start a second merge) but must leave
+// the user's MERGE_HEAD and conflict-resolution state untouched.
+func TestMergeBackDoesNotAbortAPreExistingUserMerge(t *testing.T) {
+	canonical := initCanonical(t)
+	base, err := HeadCommit(canonical)
+	require.NoError(t, err)
+	wtA := filepath.Join(t.TempDir(), "wtA")
+	wtB := filepath.Join(t.TempDir(), "wtB")
+	require.NoError(t, AddWorktree(canonical, wtA, "ennote/flow/a/x", base))
+	require.NoError(t, AddWorktree(canonical, wtB, "ennote/flow/b/x", base))
+	commitInWorktree(t, wtA, "base.txt", "A line\n")
+	commitInWorktree(t, wtB, "base.txt", "B line\n")
+	// Canonical diverges so the user's own merge genuinely conflicts.
+	commitInWorktree(t, canonical, "base.txt", "canonical line\n")
+
+	// The user starts their own merge and leaves it conflicted (in progress).
+	out, mergeErr := exec.Command("git", "-C", canonical, "merge", "--no-edit", "ennote/flow/a/x").CombinedOutput()
+	require.Error(t, mergeErr, "the user's merge must conflict: %s", out)
+	require.FileExists(t, filepath.Join(canonical, ".git", "MERGE_HEAD"))
+
+	// Our merge cannot start; it must fail WITHOUT aborting the user's merge.
+	err = MergeBack(canonical, "ennote/flow/b/x")
+	require.Error(t, err)
+	assert.FileExists(t, filepath.Join(canonical, ".git", "MERGE_HEAD"),
+		"a pre-existing user merge must not be aborted by MergeBack")
+}
+
 func TestRemoveWorktreeDeleteBranchAndPrune(t *testing.T) {
 	canonical := initCanonical(t)
 	base, err := HeadCommit(canonical)
