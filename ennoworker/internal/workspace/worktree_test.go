@@ -28,6 +28,12 @@ func initCanonical(t *testing.T) string {
 		require.NoError(t, err, string(out))
 	}
 	run("init", "-q", "-b", "main")
+	// A real user repository has a committer identity; CI runners have no
+	// global git config, and a non-fast-forward MergeBack needs one. Set it
+	// repo-locally so the fixture does not depend on the host's git config.
+	run("config", "user.name", "spike")
+	run("config", "user.email", "spike@local")
+	run("config", "commit.gpgsign", "false")
 	require.NoError(t, os.WriteFile(filepath.Join(root, "base.txt"), []byte("base\n"), 0o644))
 	run("add", "base.txt")
 	run(append(gitIdentity(), "commit", "-qm", "base")...)
