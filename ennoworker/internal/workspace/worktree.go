@@ -68,12 +68,20 @@ func AddWorktree(canonicalRoot, wtRoot, branch, baseCommit string) error {
 // MergeBack merges branch into the canonical current HEAD (D9-a). It is
 // idempotent: an already-merged branch yields "Already up to date." and
 // succeeds. A conflict or dirty canonical tree returns an error so the caller
-// can settle the node failed rather than silently losing the merge.
+// can settle the node failed rather than silently losing the merge. On
+// failure the merge is aborted best-effort so the canonical repository is
+// left exactly as it was before the call: a half-finished merge (MERGE_HEAD,
+// conflict markers) would pollute the user's working tree and chain-fail
+// every later merge. Conflict evidence is preserved by the caller in the
+// retained worktree and branch (plan §15), not in the canonical repo.
 func MergeBack(canonicalRoot, branch string) error {
 	if err := validateBranch(branch); err != nil {
 		return err
 	}
 	if _, err := runGit(canonicalRoot, "merge", "--no-edit", branch); err != nil {
+		// Best effort: when the merge never started (e.g. dirty tree refusal)
+		// there is nothing to abort and this errors harmlessly.
+		_, _ = runGit(canonicalRoot, "merge", "--abort")
 		return err
 	}
 	return nil

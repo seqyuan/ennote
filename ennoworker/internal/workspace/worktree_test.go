@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -93,14 +94,35 @@ func TestMergeBackConflictReturnsError(t *testing.T) {
 	require.NoError(t, err)
 	wtA := filepath.Join(t.TempDir(), "wtA")
 	wtB := filepath.Join(t.TempDir(), "wtB")
+	wtC := filepath.Join(t.TempDir(), "wtC")
 	require.NoError(t, AddWorktree(canonical, wtA, "ennote/flow/a/x", base))
 	require.NoError(t, AddWorktree(canonical, wtB, "ennote/flow/b/x", base))
+	require.NoError(t, AddWorktree(canonical, wtC, "ennote/flow/c/x", base))
 	commitInWorktree(t, wtA, "base.txt", "A line\n")
 	commitInWorktree(t, wtB, "base.txt", "B line\n")
+	commitInWorktree(t, wtC, "c.txt", "C wrote\n")
 
 	require.NoError(t, MergeBack(canonical, "ennote/flow/a/x"))
 	err = MergeBack(canonical, "ennote/flow/b/x")
 	require.Error(t, err, "overlapping edit must surface a merge conflict")
+
+	// A failed merge must leave the canonical repository exactly as it was
+	// before the call: no in-progress merge state, no conflict markers in the
+	// user's working tree. Conflict evidence lives in the retained worktree
+	// and branch (plan §15), not as a half-finished merge in the user's repo.
+	assert.NoFileExists(t, filepath.Join(canonical, ".git", "MERGE_HEAD"),
+		"conflicted merge must be aborted, not left in progress")
+	status, err := runGit(canonical, "status", "--porcelain")
+	require.NoError(t, err)
+	assert.Empty(t, strings.TrimSpace(status), "canonical tree must be clean after a conflicted merge")
+	data, err := os.ReadFile(filepath.Join(canonical, "base.txt"))
+	require.NoError(t, err)
+	assert.Equal(t, "A line\n", string(data), "conflict markers must not leak into the user's file")
+
+	// A later, non-conflicting merge must not be poisoned by the earlier
+	// conflict ("You have not concluded your merge" chain failure).
+	require.NoError(t, MergeBack(canonical, "ennote/flow/c/x"),
+		"a prior conflict must not block subsequent merges")
 }
 
 func TestRemoveWorktreeDeleteBranchAndPrune(t *testing.T) {
