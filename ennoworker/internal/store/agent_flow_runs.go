@@ -272,6 +272,27 @@ func scanFlowRuns(rows *sql.Rows) ([]*domain.RunAgentFlow, error) {
 	return runs, rows.Err()
 }
 
+// ListRunStates returns every meta-Run of this Session database with its state,
+// keyed by run id. A host-side maintenance pass uses it to tell a worktree whose
+// run already settled (its cleanup failed and it will never resume) from one
+// whose run may still be executing.
+func (r *AgentFlowRunRepo) ListRunStates(ctx context.Context) (map[string]domain.FlowState, error) {
+	rows, err := r.DB.QueryContext(ctx, `SELECT run_id, state FROM run_agent_flow`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	states := make(map[string]domain.FlowState)
+	for rows.Next() {
+		var runID, state string
+		if err := rows.Scan(&runID, &state); err != nil {
+			return nil, err
+		}
+		states[runID] = domain.FlowState(state)
+	}
+	return states, rows.Err()
+}
+
 // ListNodes returns all task checkpoints of a flow run ordered by task index.
 func (r *AgentFlowRunRepo) ListNodes(ctx context.Context, runID string) ([]*domain.RunAgentFlowNode, error) {
 	rows, err := r.DB.QueryContext(ctx, `SELECT run_id, task_index, handle, hero_version_id, skill_digests_json,

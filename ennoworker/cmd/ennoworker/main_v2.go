@@ -250,6 +250,17 @@ func run() error {
 		return err
 	}
 
+	// Worktrees outlive their run when the exit reconciliation never ran again
+	// (plan §15 known limitation). Collect at startup, before this process owns
+	// any run, so a settled run's leftover directory and branch do not outlive
+	// the install. Best effort: a failed pass reports instead of blocking startup.
+	if collected, gcErr := gcStaleWorktrees(context.Background(), sessionRunStates{sessionManager},
+		sessionManager, projectFiles, cfg.HomeDir, time.Now(), staleWorktreeGrace); gcErr != nil {
+		slog.Warn("collect stale worktrees", "error", gcErr)
+	} else if collected.Removed > 0 || collected.Branches > 0 || collected.Failed > 0 {
+		slog.Info("collected stale worktrees", "summary", collected.describe())
+	}
+
 	// Spill files hold full tool output for the Run that produced it; nothing
 	// reads them once that Run is over. Reclaim on startup so a long-lived
 	// install does not grow the home directory forever, and never block startup

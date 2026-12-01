@@ -280,3 +280,38 @@ func WorktreeMountFor(root, branch string) (*WorktreeMount, error) {
 		AdminDir:     admin,
 	}, nil
 }
+
+// WorktreeClean reports whether a linked worktree has no local modifications,
+// including untracked files. A dirty worktree may be the only surviving
+// evidence of a failed task, so a host-side cleanup keeps it.
+func WorktreeClean(root string) (bool, error) {
+	out, err := runGit(root, "status", "--porcelain", "--untracked-files=normal")
+	if err != nil {
+		return false, err
+	}
+	return strings.TrimSpace(out) == "", nil
+}
+
+// BranchMergedInto reports whether branch is an ancestor of commit, i.e. its
+// work is already in the canonical history. `merge-base --is-ancestor` exits 1
+// for "no", so that exact code is a false answer, not a failure.
+func BranchMergedInto(canonicalRoot, branch, commit string) (bool, error) {
+	if err := validateBranch(branch); err != nil {
+		return false, err
+	}
+	if strings.TrimSpace(commit) == "" {
+		return false, fmt.Errorf("merge target commit is required")
+	}
+	cmd, err := gitCmd(canonicalRoot, "merge-base", "--is-ancestor", branch, commit)
+	if err != nil {
+		return false, err
+	}
+	if err := cmd.Run(); err != nil {
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && exit.ExitCode() == 1 {
+			return false, nil
+		}
+		return false, fmt.Errorf("git merge-base --is-ancestor %s %s: %w", branch, commit, err)
+	}
+	return true, nil
+}
