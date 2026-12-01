@@ -221,6 +221,11 @@ func TestWorktreeMountFor(t *testing.T) {
 	// An unnamespaced branch would widen the writable bind to all of refs/heads.
 	_, err = WorktreeMountFor(wt, "task")
 	require.Error(t, err)
+	// One level under the worker namespace would make the whole namespace
+	// writable (refs/heads/ennote), including other runs' branches.
+	_, err = WorktreeMountFor(wt, WorktreeNamespace+"/task")
+	require.Error(t, err)
+	require.ErrorContains(t, err, "must live under")
 	// Path-traversal segments must never reach the bind set.
 	_, err = WorktreeMountFor(wt, "ennote/../../escape/task")
 	require.Error(t, err)
@@ -271,4 +276,19 @@ func TestBranchExistsAndCheckRefFormat(t *testing.T) {
 	require.NoError(t, CheckRefFormat(canonical, branch))
 	require.Error(t, CheckRefFormat(canonical, "ennote/../escape"))
 	require.Error(t, CheckRefFormat(canonical, "-flag"))
+}
+
+// F8: a host without git must produce a diagnosable error at the resolution
+// point, not exec's "executable file not found" from an argv deep inside a
+// provisioner. PATH is cleared for this test only.
+func TestGitExecutableReportsMissingGit(t *testing.T) {
+	t.Setenv("PATH", "")
+	_, err := GitExecutable()
+	require.Error(t, err)
+	require.ErrorContains(t, err, "git executable not found on PATH")
+
+	// Every host-side git operation fails closed with the same diagnosable error.
+	_, err = HeadCommit(t.TempDir())
+	require.Error(t, err)
+	require.ErrorContains(t, err, "git executable not found on PATH")
 }

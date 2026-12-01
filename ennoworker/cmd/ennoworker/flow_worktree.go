@@ -54,7 +54,7 @@ func flowWorktreeProvisioner(sessions *sessionstore.Manager, projectFiles *proje
 				return node.Worktree, nil
 			}
 		}
-		branch := "ennote/" + flowRunID + "/" + node.Handle + "/task"
+		branch := workspace.WorktreeNamespace + "/" + flowRunID + "/" + node.Handle + "/task"
 		if err := workspace.CheckRefFormat(canonicalRoot, branch); err != nil {
 			return nil, fmt.Errorf("worktree branch name: %w", err)
 		}
@@ -144,7 +144,7 @@ func flowWorktreeReconciler(sessions *sessionstore.Manager, projectFiles *projec
 		for _, branch := range keepBranches {
 			keep[branch] = true
 		}
-		prefix := "ennote/" + flowRunID + "/"
+		prefix := workspace.WorktreeNamespace + "/" + flowRunID + "/"
 		_ = workspace.PruneWorktrees(canonicalRoot)
 		infos, err := workspace.ListWorktrees(canonicalRoot)
 		if err != nil {

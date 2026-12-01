@@ -24,13 +24,38 @@ type WorktreeInfo struct {
 	Branch string // short branch name (refs/heads/ stripped); "" when detached
 }
 
-func gitCmd(canonicalRoot string, args ...string) *exec.Cmd {
+// WorktreeNamespace is the ref namespace worker worktree branches live under:
+// ennote/<flowRunID>/<handle>/task. It is exported so provisioners, reconcilers
+// and the mount narrowing all derive from one constant instead of a format
+// string each.
+const WorktreeNamespace = "ennote"
+
+// GitExecutable resolves the git binary host-side worktree operations run. It is
+// the single detection point (plan §2 D14): a missing git yields a diagnosable
+// error here instead of exec's "executable file not found" surfacing from the
+// first argv. Not cached, so a test can make git absent by clearing PATH.
+func GitExecutable() (string, error) {
+	binary, err := exec.LookPath("git")
+	if err != nil {
+		return "", fmt.Errorf("git executable not found on PATH (required for worktree isolation): %w", err)
+	}
+	return binary, nil
+}
+
+func gitCmd(canonicalRoot string, args ...string) (*exec.Cmd, error) {
+	binary, err := GitExecutable()
+	if err != nil {
+		return nil, err
+	}
 	full := append([]string{"-C", canonicalRoot}, args...)
-	return exec.Command("git", full...)
+	return exec.Command(binary, full...), nil
 }
 
 func runGit(canonicalRoot string, args ...string) (string, error) {
-	cmd := gitCmd(canonicalRoot, args...)
+	cmd, err := gitCmd(canonicalRoot, args...)
+	if err != nil {
+		return "", err
+	}
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return string(out), fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(string(out)))
@@ -172,7 +197,11 @@ func BranchExists(canonicalRoot, branch string) (bool, error) {
 	if err := validateBranch(branch); err != nil {
 		return false, err
 	}
-	err := gitCmd(canonicalRoot, "show-ref", "--verify", "--quiet", "refs/heads/"+branch).Run()
+	cmd, err := gitCmd(canonicalRoot, "show-ref", "--verify", "--quiet", "refs/heads/"+branch)
+	if err != nil {
+		return false, err
+	}
+	err = cmd.Run()
 	if err == nil {
 		return true, nil
 	}
@@ -217,9 +246,12 @@ func BranchesUnder(canonicalRoot, prefix string) ([]string, error) {
 // worktree at root whose task branch is branch. RefPrefixDir is the branch's
 // parent directory under the common refs/heads (git ref locks need the parent
 // directory writable, so a file-level bind is not enough). The branch must be
-// namespaced: an unnamespaced branch would widen the writable bind to all of
-// refs/heads, recreating the shared-gitdir write hole the narrowing exists to
-// close. Resolution is filesystem-only (no git binary), like CommonGitDir.
+// namespaced UNDER WorktreeNamespace with at least one more segment: an
+// unnamespaced branch would widen the writable bind to all of refs/heads, and a
+// branch one level under the namespace (ennote/x) would make the whole worker
+// namespace writable, both recreating the shared-gitdir write hole the
+// narrowing exists to close. Resolution is filesystem-only (no git binary),
+// like CommonGitDir.
 func WorktreeMountFor(root, branch string) (*WorktreeMount, error) {
 	if err := validateBranch(branch); err != nil {
 		return nil, err
@@ -228,6 +260,12 @@ func WorktreeMountFor(root, branch string) (*WorktreeMount, error) {
 	if parent == "." || parent == "/" || strings.HasPrefix(parent, "../") ||
 		strings.Contains(branch, "..") || strings.HasPrefix(branch, "/") {
 		return nil, fmt.Errorf("worktree branch %q must be namespaced under a ref prefix directory", branch)
+	}
+	// Require ennote/<run>/...: the writable ref prefix is then at most
+	// refs/heads/ennote/<run>, never the whole worker namespace.
+	segments := strings.Split(parent, "/")
+	if len(segments) < 2 || segments[0] != WorktreeNamespace {
+		return nil, fmt.Errorf("worktree branch %q must live under %s/<flowRunID>/", branch, WorktreeNamespace)
 	}
 	admin, common, err := resolveGitDirs(root)
 	if err != nil {
