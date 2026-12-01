@@ -407,6 +407,11 @@ export const settingsZhCN: Record<string, string> = {
   "settings.heroes.permissionCeiling": "权限上限",
   "settings.heroes.executionContext": "执行上下文",
   "settings.heroes.allowedModes": "允许的模式",
+  // 上下文模式名是协议词汇，与下方 modesHint 中的用法保持一致，暂不翻译。
+  "settings.heroes.mode.room": "Room",
+  "settings.heroes.mode.reply": "Reply",
+  "settings.heroes.mode.fresh": "Fresh",
+  "settings.heroes.mode.task_only": "Task only",
   "settings.heroes.allowedModesAria": "允许的上下文模式",
   "settings.heroes.modesHint": "作为委派子代理运行的英雄必需 Task only。Reply 允许针对某条消息回应；Room 共享会话线程；Fresh 从被寻址的请求重新开始。",
   "settings.heroes.prompt": "英雄提示词",

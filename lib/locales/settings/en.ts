@@ -407,6 +407,11 @@ export const settingsEn: Record<string, string> = {
   "settings.heroes.permissionCeiling": "Permission ceiling",
   "settings.heroes.executionContext": "Execution context",
   "settings.heroes.allowedModes": "Allowed modes",
+  // Context-mode names are protocol vocabulary, shared with modesHint below.
+  "settings.heroes.mode.room": "Room",
+  "settings.heroes.mode.reply": "Reply",
+  "settings.heroes.mode.fresh": "Fresh",
+  "settings.heroes.mode.task_only": "Task only",
   "settings.heroes.allowedModesAria": "Allowed context modes",
   "settings.heroes.modesHint": "Task only is required for Heroes that run as delegated children. Reply enables addressing a specific message; Room shares the session lineage; Fresh starts from the addressed request.",
   "settings.heroes.prompt": "Hero prompt",

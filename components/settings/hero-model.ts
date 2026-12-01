@@ -9,9 +9,8 @@ export type ThinkingEffort = "default" | "low" | "medium" | "high";
 // run as a delegated child; reply enables reply_to addressing.
 export const ROLE_CONTEXT_MODES = ["room", "reply", "fresh", "task_only"] as const;
 export type HeroContextMode = (typeof ROLE_CONTEXT_MODES)[number];
-export const ROLE_CONTEXT_LABELS: Record<HeroContextMode, string> = {
-  room: "Room", reply: "Reply", fresh: "Fresh", task_only: "Task only",
-};
+// The display labels live in the locales (settings.heroes.mode.*): they are
+// reader-facing copy, and this module is scanned by the hardcoded-copy guard.
 
 // A Hero's permission ceiling is the same three modes a Run runs under, ordered
 // by strictness so the tightest option is the first one read.

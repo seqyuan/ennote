@@ -29,6 +29,7 @@ import { join } from "node:path";
 const ALLOWLIST_PATH = "scripts/hardcoded-copy-allowlist.json";
 const SCAN_ROOTS = [
   { dir: "components", ext: ".tsx" },
+  { dir: "components", ext: ".ts" },
   { dir: "app", ext: ".tsx" },
   { dir: "hooks", ext: ".ts" },
   { dir: "lib", ext: ".ts" },

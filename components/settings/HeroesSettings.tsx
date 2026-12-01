@@ -9,7 +9,7 @@ import { SettingsLoading } from "@/components/settings/SettingsPrimitives";
 import type { ModelProfile } from "@/components/settings/types";
 import { apiFetch, isSourceDigestConflict } from "@/lib/worker-api.client";
 import {
-  ROLE_CONTEXT_MODES, ROLE_CONTEXT_LABELS, PERMISSION_CEILINGS,
+  ROLE_CONTEXT_MODES, PERMISSION_CEILINGS,
   isValidHandle, slugifyHandle, nextDefaultMode, defaultHero, mergeSkillBindings,
   createSaveGate, mergeSavedDetail, heroSaveState, dirtyAfterRefusal,
   type HeroContextMode, type HeroDocument, type HeroDetail, type HeroSummary,
@@ -374,7 +374,7 @@ export function HeroesSettings({ models, setError }: {
                     const checked = activeDoc.context.allowedModes.includes(mode);
                     const isDefault = checked && mode === nextDefaultMode(activeDoc.context.allowedModes);
                     return <span key={mode} className="global-hero-mode-wrap">
-                      <label className="global-hero-mode"><input type="checkbox" checked={checked} disabled={checked && activeDoc.context.allowedModes.length === 1} onChange={(event) => toggleContextMode(mode, event.target.checked)} />{ROLE_CONTEXT_LABELS[mode]}</label>
+                      <label className="global-hero-mode"><input type="checkbox" checked={checked} disabled={checked && activeDoc.context.allowedModes.length === 1} onChange={(event) => toggleContextMode(mode, event.target.checked)} />{t(`settings.heroes.mode.${mode}`)}</label>
                       {isDefault && <span className="global-hero-default-badge">{t("settings.heroes.defaultBadge")}</span>}
                     </span>;
                   })}
