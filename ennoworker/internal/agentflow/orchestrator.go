@@ -42,6 +42,14 @@ type Orchestrator struct {
 	// task must never take the slot reserved for a person's next turn, and the
 	// class is passed explicitly so the coordinator never has to guess.
 	Enqueue      func(ctx context.Context, runID string, class domain.RunClass) error
+	// ProvisionWorktree prepares an isolated linked worktree for one writer task
+	// when the flow opts into parallelism.isolation=worktree. A nil result means
+	// the runtime cannot isolate this task (non-git workspace, degraded sandbox,
+	// or no provisioner wired): the task then runs in the shared canonical
+	// workspace, exactly as it does without the opt-in. An error is fail-closed:
+	// the node settles failed rather than silently running unisolated while
+	// claiming isolation.
+	ProvisionWorktree func(ctx context.Context, sessionID, flowRunID string, node *domain.RunAgentFlowNode) (*domain.FlowWorktree, error)
 	PollInterval time.Duration
 	// CancelCleanupTimeout bounds how long a cancellation waits for its stop to
 	// become observable. It is a field, not a package var, so two orchestrators
@@ -371,7 +379,7 @@ func (o *Orchestrator) run(ctx context.Context, runID string) {
 			if !ok {
 				return
 			}
-			child, err := o.dispatchHeroChild(ctx, runID, state, node, task, goal, taskOutputs)
+			child, err := o.dispatchHeroChild(ctx, runID, state, &def, node, task, goal, taskOutputs)
 			if err != nil {
 				return
 			}
@@ -416,8 +424,12 @@ func frozenSkillRefs(node *domain.RunAgentFlowNode) domain.FrozenSkillRefs {
 // taskOutputs is the checkpoint map the caller already holds; only a snapshot
 // task reads it, to append the bounded upstream section to the assignment. The
 // frozen goalText on the node stays the resolved goal in both modes.
+//
+// def carries the frozen isolation opt-in: a writer task under
+// parallelism.isolation=worktree gets a provisioned linked worktree before its
+// child is created, and the assignment rides the child spec + node checkpoint.
 func (o *Orchestrator) dispatchHeroChild(ctx context.Context, runID string, flow *domain.RunAgentFlow,
-	node *domain.RunAgentFlowNode, task domain.FlowTask, goal string, taskOutputs map[string]json.RawMessage) (ChildInfo, error) {
+	def *domain.FlowDefinition, node *domain.RunAgentFlowNode, task domain.FlowTask, goal string, taskOutputs map[string]json.RawMessage) (ChildInfo, error) {
 	budget := taskBudgetCeiling(node)
 	// Claim the node before dispatching (CAS pending -> running) so two
 	// orchestrators (restart race) never dispatch the same task twice.
@@ -427,10 +439,24 @@ func (o *Orchestrator) dispatchHeroChild(ctx context.Context, runID string, flow
 	}); err != nil {
 		return ChildInfo{}, err
 	}
+	// Isolation provisioning happens after the claim and before the child
+	// exists: a failure settles the claimed node failed (fail-closed) instead
+	// of running unisolated while the flow claims isolation. A nil assignment
+	// is the documented fallback (non-git / degraded / no provisioner).
+	if def.WorktreeIsolationEnabled() && !node.ReadOnly && o.ProvisionWorktree != nil {
+		worktree, err := o.ProvisionWorktree(ctx, flow.SessionID, runID, node)
+		if err != nil {
+			o.failTask(ctx, runID, node, "worktree_provision_failed")
+			o.fail(ctx, runID, fmt.Sprintf("task %q worktree isolation failed: %v", node.Handle, err))
+			return ChildInfo{}, nil
+		}
+		node.Worktree = worktree
+	}
 	child, err := o.Children.CreateTaskChild(ctx, runID, flow.SessionID, ChildSpec{
 		Handle: node.Handle, HeroVersionID: node.HeroVersionID,
 		Skills: frozenSkillRefs(node), Assignment: renderTaskAssignment(goal, node.Acceptance, task, taskOutputs), Budget: budget,
 		HeroDefinitionJSON: node.HeroDefinitionJSON,
+		Worktree:           node.Worktree,
 	})
 	if err != nil {
 		code := "hero_child_create_failed"
@@ -444,6 +470,7 @@ func (o *Orchestrator) dispatchHeroChild(ctx context.Context, runID string, flow
 	if err := o.Store.UpdateNode(ctx, runID, NodeUpdate{
 		TaskIndex: node.TaskIndex, ExpectedStates: []domain.FlowNodeState{domain.FlowNodeRunning},
 		SetState: domain.FlowNodeRunning, ChildRunID: child.RunID, GoalText: goal,
+		Worktree: node.Worktree,
 	}); err != nil {
 		return ChildInfo{}, err
 	}

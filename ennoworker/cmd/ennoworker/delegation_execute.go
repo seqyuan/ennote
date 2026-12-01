@@ -74,6 +74,29 @@ func (e *agentExecutor) executeDelegatedChild(ctx context.Context, run *domain.A
 	if err != nil {
 		return domain.RunOutput{}, fmt.Errorf("canonical workspace root: %w", err)
 	}
+	// A flow writer task may carry an isolated linked-worktree assignment frozen
+	// on its delegation item. The canonical root above still anchors trust and
+	// digests (the parent froze them); only the execution root swaps. A degraded
+	// (SandboxNone) runtime cannot narrow the shared git directory binds, so an
+	// isolated assignment fails closed instead of running against canonical.
+	managerRoot := canonicalRoot
+	var worktreeMount *workspace.WorktreeMount
+	worktree, err := (&store.DelegationRepo{DB: e.db}).WorktreeForChild(ctx, run.ID)
+	if err != nil {
+		return domain.RunOutput{}, fmt.Errorf("load child worktree assignment: %w", err)
+	}
+	if worktree != nil {
+		if workspace.SandboxMode(e.sandbox) != workspace.SandboxBubblewrap {
+			return domain.RunOutput{}, domain.NewCodedError(domain.ErrorInvocationTargetInvalid,
+				errors.New("worktree isolation requires the bubblewrap sandbox"))
+		}
+		mount, mountErr := workspace.WorktreeMountFor(worktree.Root, worktree.Branch)
+		if mountErr != nil {
+			return domain.RunOutput{}, domain.NewCodedError(domain.ErrorInvocationTargetInvalid,
+				fmt.Errorf("resolve worktree git binds: %w", mountErr))
+		}
+		managerRoot, worktreeMount = worktree.Root, mount
+	}
 
 	provider, err := e.resolveProvider(resolved)
 	if err != nil {
@@ -88,11 +111,13 @@ func (e *agentExecutor) executeDelegatedChild(ctx context.Context, run *domain.A
 	}
 	// A delegated child runs in the same workspace as its parent: the trust
 	// decision was already made and frozen when the parent resolved its config,
-	// so there is nothing to branch on here.
-	wManager, err := workspace.NewManager(canonicalRoot, ioDir, "", workspace.SandboxMode(e.sandbox))
+	// so there is nothing to branch on here. An isolated writer swaps only the
+	// execution root to its worktree; the trust anchor stays canonical.
+	wManager, err := workspace.NewManager(managerRoot, ioDir, "", workspace.SandboxMode(e.sandbox))
 	if err != nil {
 		return domain.RunOutput{}, fmt.Errorf("create workspace: %w", err)
 	}
+	wManager.Worktree = worktreeMount
 	wManager.ProtectHome(e.homeDir)
 	artifactSink := &tools.ArtifactSink{Service: e.artifacts, ProjectID: session.ProjectID,
 		SessionID: run.SessionID, RunID: run.ID}

@@ -184,6 +184,45 @@ func TestWorktreeIsolationOptInValidation(t *testing.T) {
 	assertHasDiagnostic(t, result, "isolation_invalid")
 }
 
+func TestWorktreeIsolationRejectsFanOutWriter(t *testing.T) {
+	yaml := func(parallelism string) string {
+		return `schemaVersion: 1
+id: iso-fanout
+inputs:
+  target: {type: path, required: true}
+outputs:
+  final: {type: string}
+budget:
+  max_total_tokens: 120000
+` + parallelism + `tasks:
+  scan:
+    hero: writer@1
+    goal: "Write {inputs.target}"
+    writes: ["out/**"]
+    fan_out: {min: 2, max: 2}
+  accept:
+    terminal: {status: success, output: final}
+    depends: [scan]
+`
+	}
+	// A fan_out writer hero already violates the fan_out read-only rule; the
+	// isolation gate must ALSO name the fan_out writer explicitly, so relaxing
+	// the read-only rule in a later stage cannot silently admit it.
+	def, err := ParseDefinition([]byte(yaml("")))
+	require.NoError(t, err)
+	result := validator().Validate(context.Background(), def)
+	assert.False(t, result.Valid)
+	assertHasDiagnostic(t, result, "fan_out_not_read_only")
+
+	// isolation=worktree: fan_out instances dispatch through a separate path
+	// with no per-instance worktree, so the writer must be rejected at publish.
+	def, err = ParseDefinition([]byte(yaml("parallelism:\n  isolation: worktree\n")))
+	require.NoError(t, err)
+	result = validator().Validate(context.Background(), def)
+	assert.False(t, result.Valid)
+	assertHasDiagnostic(t, result, "isolation_fanout_writer")
+}
+
 func TestWorktreeIsolationRoundTripAndDigest(t *testing.T) {
 	base, err := ParseDefinition([]byte(parallelDefYAML("  max: 3", "    writes: [\".docs/plan/design-a2.md\"]")))
 	require.NoError(t, err)

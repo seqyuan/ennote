@@ -232,6 +232,10 @@ func (f *fakeStore) UpdateNode(ctx context.Context, runID string, upd NodeUpdate
 				f.nodes[i].HoldStartedAt = &t
 			}
 		}
+		if upd.Worktree != nil {
+			wt := *upd.Worktree
+			f.nodes[i].Worktree = &wt
+		}
 		if upd.SetState == domain.FlowNodeCancelled {
 			f.cancelWrites[upd.TaskIndex]++
 		}

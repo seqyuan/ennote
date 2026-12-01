@@ -1,9 +1,11 @@
 package workspace
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"strings"
 )
@@ -142,4 +144,62 @@ func HeadCommit(canonicalRoot string) (string, error) {
 		return "", err
 	}
 	return strings.TrimSpace(out), nil
+}
+
+// BranchExists reports whether refs/heads/<branch> exists in the canonical
+// repository, so a provisioner can reconcile a stale worker branch left by a
+// crashed attempt before re-creating it.
+func BranchExists(canonicalRoot, branch string) (bool, error) {
+	if err := validateBranch(branch); err != nil {
+		return false, err
+	}
+	err := gitCmd(canonicalRoot, "show-ref", "--verify", "--quiet", "refs/heads/"+branch).Run()
+	if err == nil {
+		return true, nil
+	}
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == 1 {
+		return false, nil
+	}
+	return false, fmt.Errorf("git show-ref refs/heads/%s: %w", branch, err)
+}
+
+// CheckRefFormat validates a branch name against git's own ref-format rules
+// (beyond the flag-injection guard validateBranch covers).
+func CheckRefFormat(canonicalRoot, branch string) error {
+	if err := validateBranch(branch); err != nil {
+		return err
+	}
+	_, err := runGit(canonicalRoot, "check-ref-format", "refs/heads/"+branch)
+	return err
+}
+
+// WorktreeMountFor derives the narrowed git-directory bind set for a linked
+// worktree at root whose task branch is branch. RefPrefixDir is the branch's
+// parent directory under the common refs/heads (git ref locks need the parent
+// directory writable, so a file-level bind is not enough). The branch must be
+// namespaced: an unnamespaced branch would widen the writable bind to all of
+// refs/heads, recreating the shared-gitdir write hole the narrowing exists to
+// close. Resolution is filesystem-only (no git binary), like CommonGitDir.
+func WorktreeMountFor(root, branch string) (*WorktreeMount, error) {
+	if err := validateBranch(branch); err != nil {
+		return nil, err
+	}
+	parent := path.Dir(branch)
+	if parent == "." || parent == "/" || strings.HasPrefix(parent, "../") ||
+		strings.Contains(branch, "..") || strings.HasPrefix(branch, "/") {
+		return nil, fmt.Errorf("worktree branch %q must be namespaced under a ref prefix directory", branch)
+	}
+	admin, common, err := resolveGitDirs(root)
+	if err != nil {
+		return nil, err
+	}
+	if admin == common {
+		return nil, fmt.Errorf("not a linked worktree: %s", root)
+	}
+	return &WorktreeMount{
+		CommonDir:    common,
+		RefPrefixDir: filepath.Join(common, "refs", "heads", filepath.FromSlash(parent)),
+		AdminDir:     admin,
+	}, nil
 }

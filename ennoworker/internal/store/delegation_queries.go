@@ -246,6 +246,30 @@ func (r *DelegationRepo) AssignmentForChild(ctx context.Context, childRunID stri
 	return json.RawMessage(assignment), nil
 }
 
+// WorktreeForChild returns the isolated linked-worktree assignment frozen on a
+// child Run's delegation item, or nil when the child runs in the shared
+// canonical workspace. The executor reads it to swap the workspace root; a
+// missing item is not an error here (the caller already loaded the assignment).
+func (r *DelegationRepo) WorktreeForChild(ctx context.Context, childRunID string) (*domain.FlowWorktree, error) {
+	var worktreeJSON string
+	if err := r.DB.QueryRowContext(ctx, `SELECT i.worktree_json FROM delegation_item_attempts a
+		JOIN delegation_items i ON i.id=a.item_id WHERE a.child_run_id=?`,
+		childRunID).Scan(&worktreeJSON); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	if worktreeJSON == "" {
+		return nil, nil
+	}
+	var worktree domain.FlowWorktree
+	if err := json.Unmarshal([]byte(worktreeJSON), &worktree); err != nil {
+		return nil, fmt.Errorf("decode worktree assignment for child %s: %w", childRunID, err)
+	}
+	return &worktree, nil
+}
+
 // ListOwnedChildren returns every non-terminal child Run of a parent.
 func (r *DelegationRepo) ListOwnedChildren(ctx context.Context, parentRunID string) ([]domain.AgentRun, error) {
 	rows, err := r.DB.QueryContext(ctx, runSelect+` WHERE parent_run_id=?

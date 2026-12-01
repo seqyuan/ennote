@@ -549,6 +549,10 @@ func startFlowOrchestrator(db *sql.DB, runID string,
 		Enqueue: func(ctx context.Context, childRunID string, class domain.RunClass) error {
 			return coordinator.EnqueueWithClass(ctx, childRunID, class)
 		},
+		// Isolation provisioning resolves the same session→project→canonical
+		// workspace chain the check runner uses; nil falls back to the shared
+		// canonical root (non-git / degraded sandbox), an error fails the task.
+		ProvisionWorktree: flowWorktreeProvisioner(sessions, projectFiles, homeDir, sandbox),
 		// An infrastructure hold projects an Attention item so a delayed task is
 		// visible (auth_required is actionable: the user must fix a credential).
 		// The item is keyed by run + task and resolved when the node settles terminal.

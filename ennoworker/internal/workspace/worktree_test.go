@@ -137,3 +137,56 @@ func TestValidateBranchRejectsFlagLike(t *testing.T) {
 	require.Error(t, MergeBack(canonical, "-x"))
 	require.Error(t, DeleteBranch(canonical, ""))
 }
+
+func TestWorktreeMountFor(t *testing.T) {
+	canonical := initCanonical(t)
+	base, err := HeadCommit(canonical)
+	require.NoError(t, err)
+	wt := filepath.Join(t.TempDir(), "wt")
+	branch := "ennote/flow-1/producer/task"
+	require.NoError(t, AddWorktree(canonical, wt, branch, base))
+
+	mount, err := WorktreeMountFor(wt, branch)
+	require.NoError(t, err)
+	common := filepath.Join(canonical, ".git")
+	assert.Equal(t, common, mount.CommonDir)
+	assert.Equal(t, filepath.Join(common, "refs", "heads", "ennote", "flow-1", "producer"), mount.RefPrefixDir)
+	assert.Equal(t, filepath.Join(common, "worktrees", "wt"), mount.AdminDir)
+	// The ref prefix directory must exist: git created it with the branch, and
+	// bwrap cannot bind a missing source.
+	info, err := os.Stat(mount.RefPrefixDir)
+	require.NoError(t, err)
+	assert.True(t, info.IsDir())
+
+	// The canonical repository is not a linked worktree.
+	_, err = WorktreeMountFor(canonical, branch)
+	require.Error(t, err)
+
+	// An unnamespaced branch would widen the writable bind to all of refs/heads.
+	_, err = WorktreeMountFor(wt, "task")
+	require.Error(t, err)
+	// Path-traversal segments must never reach the bind set.
+	_, err = WorktreeMountFor(wt, "ennote/../../escape/task")
+	require.Error(t, err)
+	_, err = WorktreeMountFor(wt, "-x/task")
+	require.Error(t, err)
+}
+
+func TestBranchExistsAndCheckRefFormat(t *testing.T) {
+	canonical := initCanonical(t)
+	base, err := HeadCommit(canonical)
+	require.NoError(t, err)
+	branch := "ennote/flow-1/producer/task"
+
+	exists, err := BranchExists(canonical, branch)
+	require.NoError(t, err)
+	assert.False(t, exists)
+	require.NoError(t, AddWorktree(canonical, filepath.Join(t.TempDir(), "wt"), branch, base))
+	exists, err = BranchExists(canonical, branch)
+	require.NoError(t, err)
+	assert.True(t, exists)
+
+	require.NoError(t, CheckRefFormat(canonical, branch))
+	require.Error(t, CheckRefFormat(canonical, "ennote/../escape"))
+	require.Error(t, CheckRefFormat(canonical, "-flag"))
+}

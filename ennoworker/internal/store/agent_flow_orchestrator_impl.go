@@ -60,7 +60,7 @@ func (s *OrchestratorStore) UpdateNode(ctx context.Context, runID string, upd ag
 		ClearErrorCode: upd.ClearErrorCode, ClearOutputRef: upd.ClearOutputRef,
 		IncrementAttempts: upd.IncrementAttempts, FanOutInstances: upd.FanOutInstances,
 		ResumeAt: upd.ResumeAt, HoldReason: upd.HoldReason, HoldCount: upd.HoldCount,
-		HoldStartedAt: upd.HoldStartedAt,
+		HoldStartedAt: upd.HoldStartedAt, Worktree: upd.Worktree,
 	})
 	if errors.Is(err, ErrFlowNodeStateConflict) {
 		return agentflow.ErrCheckpointConflict
@@ -147,6 +147,7 @@ func (c *OrchestratorChildren) CreateTaskChild(ctx context.Context, parentRunID,
 		// Hero's contract; the typed payload still flows through submit_result.
 		Budget:   spec.Budget,
 		HeroMeta: heroMeta,
+		Worktree: spec.Worktree,
 	}
 	toolCallID := "flow:" + parentRunID + ":" + spec.Handle + ":" + strconv.FormatInt(time.Now().UTC().UnixNano(), 10)
 	tx, err := c.DB.BeginTx(ctx, nil)
@@ -337,6 +338,10 @@ type NodeUpdate struct {
 	HoldCount *int
 	// HoldStartedAt is tri-state like ResumeAt (the first-hold wall-clock baseline).
 	HoldStartedAt *time.Time
+	// Worktree records the writer task's linked-worktree execution fact in the
+	// same CAS that records its child id. nil leaves the column alone; a non-nil
+	// value writes it (clearing is a later settlement concern).
+	Worktree *domain.FlowWorktree
 }
 
 // UpdateNode applies a checkpoint mutation and returns the node when the CAS
@@ -399,6 +404,14 @@ func (r *AgentFlowRunRepo) UpdateNode(ctx context.Context, runID string, upd Nod
 		setHoldCount = 1
 		holdCountVal = *upd.HoldCount
 	}
+	setWorktree := 0
+	worktreeJSON := ""
+	if upd.Worktree != nil {
+		setWorktree = 1
+		if encoded, err := json.Marshal(upd.Worktree); err == nil {
+			worktreeJSON = string(encoded)
+		}
+	}
 	res, err := r.DB.ExecContext(ctx, `UPDATE run_agent_flow_nodes SET
 		terminal_state=?, child_run_id=COALESCE(?, child_run_id),
 		child_run_ids_json=CASE WHEN ?='' THEN child_run_ids_json ELSE ? END,
@@ -412,6 +425,7 @@ func (r *AgentFlowRunRepo) UpdateNode(ctx context.Context, runID string, upd Nod
 		hold_reason=COALESCE(?, hold_reason),
 		hold_count=CASE WHEN ?=1 THEN ? ELSE hold_count END,
 		hold_started_at=CASE WHEN ?=1 THEN ? ELSE hold_started_at END,
+		worktree_json=CASE WHEN ?=1 THEN ? ELSE worktree_json END,
 		finished_at=CASE WHEN ? IS NULL THEN finished_at ELSE ? END
 		WHERE run_id=? AND task_index=?`+expected,
 		upd.SetState, nullableOrNil(upd.ChildRunID), childRunIDsJSON, childRunIDsJSON,
@@ -421,6 +435,7 @@ func (r *AgentFlowRunRepo) UpdateNode(ctx context.Context, runID string, upd Nod
 		setInstances, instancesJSON,
 		setResume, resumeVal, nullableOrNil(upd.HoldReason),
 		setHoldCount, holdCountVal, setHoldStarted, holdStartedVal,
+		setWorktree, worktreeJSON,
 		nullableOrNil(now), nullableOrNil(now), runID, upd.TaskIndex)
 	if err != nil {
 		return nil, err

@@ -672,6 +672,24 @@ type RunAgentFlowNode struct {
 	// digest frozen at Run start. It is internal (json:"-"): the public API
 	// keeps exposing the Skill ID list through SkillDigests.
 	FrozenSkills FrozenSkillRefs `json:"-"`
+	// Worktree is the isolated linked-worktree assignment of a writer task
+	// (parallelism.isolation=worktree). nil means the task runs in the shared
+	// canonical workspace. It is an execution fact recorded at dispatch, not a
+	// frozen declaration: settlement merges Branch back and recovery reconciles
+	// Root after a crash.
+	Worktree *FlowWorktree `json:"worktree,omitempty"`
+}
+
+// FlowWorktree is one writer task's linked-worktree execution fact. Root is the
+// canonical absolute worktree directory the child's Jail binds; Branch is the
+// worker-namespaced branch (ennote/<flowID>/<handle>/task) checked out there;
+// BaseCommit is the canonical HEAD the worktree was rooted at. The same fact is
+// carried to the child on its delegation item so the executor can swap the
+// workspace root without re-deriving it.
+type FlowWorktree struct {
+	Root       string `json:"root"`
+	Branch     string `json:"branch"`
+	BaseCommit string `json:"baseCommit"`
 }
 
 // FlowRunOutput is the folded flow output: the outputs port values plus the

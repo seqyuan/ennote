@@ -77,6 +77,11 @@ type CreateDelegationItemInput struct {
 	// present, delegation validation and child config resolution use the frozen
 	// copy and never touch global hero SQL or mutable files.
 	HeroMeta *DelegationHeroMeta
+	// Worktree, when set, is the isolated linked-worktree assignment frozen on
+	// the item so the child executor swaps its workspace root to Worktree.Root.
+	// It is an Agent Flow writer-task fact; model-authored delegations leave it
+	// nil and run in the shared canonical workspace.
+	Worktree *domain.FlowWorktree
 }
 
 type CreateDelegationGroupInput struct {
@@ -304,12 +309,20 @@ func createDelegationGroupTx(ctx context.Context, tx *sql.Tx,
 			}
 			dependsJSON = encoded
 		}
+		worktreeJSON := ""
+		if item.Worktree != nil {
+			encoded, marshalErr := json.Marshal(item.Worktree)
+			if marshalErr != nil {
+				return nil, nil, marshalErr
+			}
+			worktreeJSON = string(encoded)
+		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO delegation_items
-			(id,group_id,child_run_id,name,hero_version_id,assignment_json,output_contract,budget_json,result_json,status,ordinal,depends_json,skills_json,created_at,hero_meta_json)
-			VALUES(?,?,NULL,?,?,?,?,?,NULL,'pending',?,?,?,?,?)`,
+			(id,group_id,child_run_id,name,hero_version_id,assignment_json,output_contract,budget_json,result_json,status,ordinal,depends_json,skills_json,created_at,hero_meta_json,worktree_json)
+			VALUES(?,?,NULL,?,?,?,?,?,NULL,'pending',?,?,?,?,?,?)`,
 			itemID, groupID, name, item.HeroVersionID, string(item.AssignmentJSON),
 			outputContract, string(budgetJSON), ordinal, string(dependsJSON), string(skillsJSON),
-			timestamp, string(heroMetaJSON)); err != nil {
+			timestamp, string(heroMetaJSON), worktreeJSON); err != nil {
 			return nil, nil, fmt.Errorf("create delegation item %s: %w", name, err)
 		}
 		items = append(items, domain.DelegationItem{

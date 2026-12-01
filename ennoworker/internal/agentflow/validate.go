@@ -366,6 +366,15 @@ func (v *Validator) Validate(ctx context.Context, def *domain.FlowDefinition) *V
 						fmt.Sprintf("task %q is a writer but declares no writes scope; parallelism.isolation=worktree requires every writer to declare a non-empty writes scope", name),
 						"tasks."+name+".writes"))
 				}
+				// Stage 1 isolates a single writer per worktree. fan_out dispatches
+				// one child per instance through a separate path with no per-instance
+				// worktree, so a fan_out writer would silently share the canonical
+				// root while the flow claims isolation. Reject it at publish.
+				if def.Tasks[name].FanOut != nil {
+					add(v.fail("isolation_fanout_writer",
+						fmt.Sprintf("task %q is a fan_out writer; parallelism.isolation=worktree does not support fan_out writers (Stage 1 isolates a single writer)", name),
+						"tasks."+name+".fanOut"))
+				}
 			}
 		}
 	}

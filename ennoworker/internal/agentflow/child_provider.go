@@ -23,6 +23,11 @@ type ChildSpec struct {
 	HeroDefinitionJSON json.RawMessage
 	Assignment         string
 	Budget             domain.BudgetCeilingJSON
+	// Worktree, when set, is the isolated linked-worktree assignment the child
+	// must execute in. It is carried on the delegation item so the executor
+	// swaps the workspace root to Worktree.Root instead of the shared canonical
+	// workspace. nil keeps the canonical-workspace path.
+	Worktree *domain.FlowWorktree
 }
 
 // ChildInfo identifies the materialized child Run.
@@ -107,4 +112,8 @@ type NodeUpdate struct {
 	HoldReason    string
 	HoldCount     *int
 	HoldStartedAt *time.Time
+	// Worktree records the writer task's linked-worktree assignment in the same
+	// CAS that records its child id. nil leaves the column alone; a non-nil
+	// value writes it. Dispatch sets it when isolation provisions a worktree.
+	Worktree *domain.FlowWorktree
 }
