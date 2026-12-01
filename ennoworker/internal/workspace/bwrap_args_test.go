@@ -155,6 +155,37 @@ func TestBubblewrapWorktreeSkipsMissingGitSubdirs(t *testing.T) {
 	assert.Equal(t, "--bind", bindMode(args, admin))
 }
 
+// Read-only commands (git status/diff/log with --no-optional-locks) must not
+// receive writable git subpath binds: "read-only tool cannot write the repo"
+// has to hold at the sandbox boundary, not only via the tool-layer whitelist.
+func TestBubblewrapWorktreeReadOnlyDropsWritableGitBinds(t *testing.T) {
+	wtRoot := t.TempDir()
+	jail, err := NewJail(wtRoot)
+	require.NoError(t, err)
+	g := filepath.Join(t.TempDir(), ".git")
+	refPrefix := filepath.Join(g, "refs", "heads", "ennote", "flow", "task")
+	admin := filepath.Join(g, "worktrees", "flow-task")
+	for _, dir := range []string{filepath.Join(g, "objects"), filepath.Join(g, "logs"), refPrefix, admin} {
+		require.NoError(t, os.MkdirAll(dir, 0o755))
+	}
+	manager := &Manager{
+		Jail: jail,
+		Mode: SandboxBubblewrap,
+		Worktree: &WorktreeMount{
+			CommonDir:    g,
+			RefPrefixDir: refPrefix,
+			AdminDir:     admin,
+		},
+	}
+
+	args := buildBwrapArgsMode(manager, true)
+	assert.Equal(t, "--ro-bind", bindMode(args, "/workspace"))
+	assert.Equal(t, "--ro-bind", bindMode(args, g))
+	for _, dest := range []string{filepath.Join(g, "objects"), filepath.Join(g, "logs"), refPrefix, admin} {
+		assert.NotEqual(t, "--bind", bindMode(args, dest), "read-only mode must keep %s read-only", dest)
+	}
+}
+
 func TestBubblewrapNoWorktreeKeepsSingleBind(t *testing.T) {
 	manager, err := NewManager(t.TempDir(), t.TempDir(), "", SandboxBubblewrap)
 	require.NoError(t, err)
