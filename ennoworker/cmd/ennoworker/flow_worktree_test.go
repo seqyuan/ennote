@@ -87,6 +87,28 @@ func TestFlowWorktreeProvisionerGitWorkspace(t *testing.T) {
 	assert.True(t, workspace.IsGitRepo(rebuilt.Root))
 }
 
+// The acceptance/check workspace lookup must fail closed on the same
+// worktree+sandbox combination the executor rejects (delegation_execute.go):
+// a SandboxNone runtime cannot narrow the shared gitdir binds, so honoring a
+// worktree assignment there would silently run against an unisolated root.
+func TestFlowWorkspaceManagerRejectsWorktreeWithoutBwrap(t *testing.T) {
+	sessions, projects, session, _ := initGitProject(t, true)
+	ctx := context.Background()
+	homeDir := t.TempDir()
+	provision := flowWorktreeProvisioner(sessions, projects, homeDir, "bwrap")
+	wt, err := provision(ctx, session.ID, "flow-run-1", &domain.RunAgentFlowNode{Handle: "producer"})
+	require.NoError(t, err)
+	require.NotNil(t, wt)
+
+	_, err = flowWorkspaceManager(ctx, sessions, projects, homeDir, "none", "acceptance", session.ID, wt)
+	require.Error(t, err, "SandboxNone cannot honor a worktree assignment")
+
+	manager, err := flowWorkspaceManager(ctx, sessions, projects, homeDir, "bwrap", "acceptance", session.ID, wt)
+	require.NoError(t, err)
+	assert.Equal(t, wt.Root, manager.Jail.Root(), "the execution root is the worktree")
+	require.NotNil(t, manager.Worktree, "the narrowed git binds are set")
+}
+
 func TestFlowWorktreeProvisionerFallbacks(t *testing.T) {
 	ctx := context.Background()
 

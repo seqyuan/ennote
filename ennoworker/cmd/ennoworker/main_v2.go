@@ -619,6 +619,12 @@ func flowWorkspaceManager(ctx context.Context, sessions *sessionstore.Manager,
 	}
 	var worktreeMount *workspace.WorktreeMount
 	if worktree != nil {
+		// Same fail-closed rule as the executor (delegation_execute.go): a
+		// runtime without bubblewrap cannot narrow the shared gitdir binds, so
+		// a worktree assignment must not silently run against an unisolated root.
+		if workspace.SandboxMode(sandbox) != workspace.SandboxBubblewrap {
+			return nil, fmt.Errorf("worktree isolation requires the bubblewrap sandbox")
+		}
 		mount, mountErr := workspace.WorktreeMountFor(worktree.Root, worktree.Branch)
 		if mountErr != nil {
 			return nil, fmt.Errorf("resolve worktree git binds: %w", mountErr)
