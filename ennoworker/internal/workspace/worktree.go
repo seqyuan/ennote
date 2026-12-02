@@ -274,10 +274,23 @@ func WorktreeMountFor(root, branch string) (*WorktreeMount, error) {
 	if admin == common {
 		return nil, fmt.Errorf("not a linked worktree: %s", root)
 	}
+	// The empty mask file is created here rather than in a provisioner so every
+	// consumer of the mount (execution, acceptance, checks) gets it, and a
+	// sandboxed git that finds no alternates file reads an empty one instead of
+	// warning on an inaccessible path. Best effort: without it bwrap falls back
+	// to /dev/null, which still refuses the write.
+	mask := filepath.Join(admin, "info", "ennote-empty")
+	if err := os.MkdirAll(filepath.Dir(mask), 0o700); err == nil {
+		if f, err := os.OpenFile(mask, os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
+			_ = f.Close()
+		}
+	}
 	return &WorktreeMount{
-		CommonDir:    common,
-		RefPrefixDir: filepath.Join(common, "refs", "heads", filepath.FromSlash(parent)),
-		AdminDir:     admin,
+		CommonDir:       common,
+		RefPrefixDir:    filepath.Join(common, "refs", "heads", filepath.FromSlash(parent)),
+		RefLogPrefixDir: filepath.Join(common, "logs", "refs", "heads", filepath.FromSlash(parent)),
+		AlternatesMask:  mask,
+		AdminDir:        admin,
 	}, nil
 }
 

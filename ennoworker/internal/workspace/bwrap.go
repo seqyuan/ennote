@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 )
 
 func (m *Manager) Command(shell, command string) (*exec.Cmd, error) {
@@ -100,8 +101,9 @@ func buildBwrapArgsMode(m *Manager, readOnlyWorkspace bool) []string {
 	// git directory outside /workspace, so git needs it bound at its real host
 	// path. Bind it read-only and overlay writable only on the subpaths a
 	// commit must write: the object store, this task's ref prefix directory
-	// (ref locks need the parent dir writable), reflogs and this task's admin.
-	// Canonical config/hooks/packed-refs and other branches stay read-only.
+	// (ref locks need the parent dir writable), this task's reflog directory,
+	// and this task's admin dir. Canonical config/hooks/packed-refs, other
+	// branches and other branches' reflogs stay read-only.
 	if m.Worktree != nil {
 		g := m.Worktree.CommonDir
 		args = append(args, "--ro-bind", g, g)
@@ -116,11 +118,44 @@ func buildBwrapArgsMode(m *Manager, readOnlyWorkspace bool) []string {
 			// command with an opaque bwrap error. Skip absent subdirs; git
 			// works without reflogs, and a missing object store surfaces as a
 			// git error instead.
-			for _, sub := range []string{"objects", "logs"} {
-				p := filepath.Join(g, sub)
-				if _, err := os.Stat(p); err == nil {
-					args = append(args, "--bind", p, p)
+			objects := filepath.Join(g, "objects")
+			if _, err := os.Stat(objects); err == nil {
+				args = append(args, "--bind", objects, objects)
+				// The object store must stay writable (a commit creates loose
+				// objects there), but its control files must not be: points
+				// written into objects/info/alternates redirect object lookups
+				// for the whole canonical repository and persist on the host
+				// after the sandbox exits. Mask both alternates files read-only
+				// — an existing file is bound to itself so reads still resolve,
+				// an absent one is bound to /dev/null so git cannot create it
+				// from inside the sandbox.
+				infoDir := filepath.Join(objects, "info")
+				if info, err := os.Stat(infoDir); err == nil && info.IsDir() {
+					for _, name := range []string{"alternates", "http-alternates"} {
+						masked := filepath.Join(infoDir, name)
+						source := ""
+						switch {
+						case fileExists(masked):
+							// A repository that legitimately uses alternates keeps
+							// its reads; only the write is removed.
+							source = masked
+						case name == "alternates" && fileExists(m.Worktree.AlternatesMask):
+							// An empty file reads as "no alternates" and keeps git
+							// quiet, unlike a masked character device.
+							source = m.Worktree.AlternatesMask
+						default:
+							source = "/dev/null"
+						}
+						args = append(args, "--ro-bind", source, masked)
+					}
 				}
+			}
+			// Reflogs: a ref update is refused when its reflog cannot be
+			// appended, so the task branch's reflog directory must be
+			// writable. Everything else under logs/ (other branches' audit
+			// trail) inherits the read-only common bind.
+			if dir := writableRefLogDir(g, m.Worktree.RefLogPrefixDir); dir != "" {
+				args = append(args, "--bind", dir, dir)
 			}
 			if m.Worktree.RefPrefixDir != "" {
 				args = append(args, "--bind", m.Worktree.RefPrefixDir, m.Worktree.RefPrefixDir)
@@ -149,4 +184,44 @@ func buildBwrapArgsMode(m *Manager, readOnlyWorkspace bool) []string {
 
 	args = append(args, "--chdir", "/workspace")
 	return args
+}
+
+func fileExists(path string) bool {
+	if path == "" {
+		return false
+	}
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
+}
+
+// writableRefLogDir returns the narrowest existing directory that must be
+// writable for the task branch's reflog, or "" when the repository keeps no
+// reflogs at all (git then refuses nothing). The exact prefix directory exists
+// once the branch does; walking up to logs/refs/heads covers a repository whose
+// reflog was created without the branch's own directory (git creates missing
+// fan-out directories lazily, and the ref surface already confines which branch
+// may be written, so a wider reflog parent grants no extra ref reach).
+func writableRefLogDir(commonDir, refLogPrefixDir string) string {
+	if refLogPrefixDir == "" {
+		return ""
+	}
+	limit := filepath.Join(commonDir, "logs", "refs", "heads")
+	dir := filepath.Clean(refLogPrefixDir)
+	// Only a path INSIDE logs/refs/heads may be widened: anything else would put
+	// a writable bind outside the reflog tree.
+	if !strings.HasPrefix(dir, limit+string(os.PathSeparator)) {
+		return ""
+	}
+	for {
+		if info, err := os.Stat(dir); err == nil && info.IsDir() {
+			return dir
+		}
+		parent := filepath.Dir(dir)
+		// logs/refs/heads itself is the widest acceptable fallback: it grants no
+		// ref reach beyond the ref surface the same sandbox already allows.
+		if parent == dir || (parent != limit && !strings.HasPrefix(parent, limit+string(os.PathSeparator))) {
+			return ""
+		}
+		dir = parent
+	}
 }

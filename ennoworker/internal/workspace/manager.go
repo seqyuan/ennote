@@ -42,7 +42,19 @@ type Manager struct {
 type WorktreeMount struct {
 	CommonDir    string
 	RefPrefixDir string
-	AdminDir     string
+	// RefLogPrefixDir is the reflog directory for the task branch's parent
+	// (common/logs/refs/heads/<parent>). A ref update must append its reflog or
+	// git refuses the update outright, so this is the narrowest writable reflog
+	// surface that keeps commits working: other branches' reflogs keep the
+	// read-only common bind.
+	RefLogPrefixDir string
+	// AlternatesMask is a zero-byte file the sandbox binds over
+	// objects/info/alternates when the repository has none: an empty file reads
+	// as "no alternates" while no file means git cannot create one from inside
+	// the sandbox. It lives in the worktree's own admin dir, so the child cannot
+	// widen anything by touching it.
+	AlternatesMask string
+	AdminDir       string
 }
 
 // NewManager creates a Manager with workspace-only (backward compatible).

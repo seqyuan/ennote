@@ -88,18 +88,24 @@ func TestBubblewrapNarrowsWorktreeGitDirBinds(t *testing.T) {
 	jail, err := NewJail(wtRoot)
 	require.NoError(t, err)
 	g := filepath.Join(t.TempDir(), ".git")
-	refPrefix := filepath.Join(g, "refs", "heads", "ennote", "flow", "task")
+	flowRun := filepath.Join("ennote", "flow", "task")
+	refPrefix := filepath.Join(g, "refs", "heads", flowRun)
+	reflogPrefix := filepath.Join(g, "logs", "refs", "heads", flowRun)
 	admin := filepath.Join(g, "worktrees", "flow-task")
-	for _, dir := range []string{filepath.Join(g, "objects"), filepath.Join(g, "logs"), refPrefix, admin} {
+	for _, dir := range []string{
+		filepath.Join(g, "objects", "info"), filepath.Join(g, "logs", "refs", "heads"),
+		refPrefix, reflogPrefix, admin,
+	} {
 		require.NoError(t, os.MkdirAll(dir, 0o755))
 	}
 	manager := &Manager{
 		Jail: jail,
 		Mode: SandboxBubblewrap,
 		Worktree: &WorktreeMount{
-			CommonDir:    g,
-			RefPrefixDir: refPrefix,
-			AdminDir:     admin,
+			CommonDir:       g,
+			RefPrefixDir:    refPrefix,
+			RefLogPrefixDir: reflogPrefix,
+			AdminDir:        admin,
 		},
 	}
 
@@ -109,8 +115,19 @@ func TestBubblewrapNarrowsWorktreeGitDirBinds(t *testing.T) {
 	assert.Equal(t, "--bind", bindMode(args, filepath.Join(g, "objects")), "object store writable")
 	assert.Equal(t, "--ro-bind", bindMode(args, filepath.Join(g, "refs")), "refs read-only overall")
 	assert.Equal(t, "--bind", bindMode(args, refPrefix), "own ref prefix dir writable")
-	assert.Equal(t, "--bind", bindMode(args, filepath.Join(g, "logs")), "reflogs writable")
+	// Reflogs are narrowed to this task's branch: a ref update must append its
+	// reflog, but other branches' audit trail is not this run's to rewrite.
+	assert.Equal(t, "--bind", bindMode(args, reflogPrefix), "own reflog dir writable")
+	assert.Equal(t, "", bindMode(args, filepath.Join(g, "logs")), "the whole logs tree is NOT writable")
+	assert.Equal(t, "", bindMode(args, filepath.Join(g, "logs", "refs", "heads", "ennote")), "a sibling namespace is not writable")
 	assert.Equal(t, "--bind", bindMode(args, admin), "own worktree admin writable")
+	// The object store stays writable (a commit writes loose objects) but its
+	// control files do not: an alternates file redirects lookups for the whole
+	// canonical repository and would persist after the sandbox exits.
+	for _, name := range []string{"alternates", "http-alternates"} {
+		masked := filepath.Join(g, "objects", "info", name)
+		assert.Equal(t, "--ro-bind", bindMode(args, masked), "%s must be masked read-only", name)
+	}
 	// Canonical config/hooks/packed-refs and other branches must NOT be
 	// writable: they carry no rw overlay and inherit the read-only git dir.
 	assert.NotEqual(t, "--bind", bindMode(args, filepath.Join(g, "config")))
@@ -181,7 +198,10 @@ func TestBubblewrapWorktreeReadOnlyDropsWritableGitBinds(t *testing.T) {
 	args := buildBwrapArgsMode(manager, true)
 	assert.Equal(t, "--ro-bind", bindMode(args, "/workspace"))
 	assert.Equal(t, "--ro-bind", bindMode(args, g))
-	for _, dest := range []string{filepath.Join(g, "objects"), filepath.Join(g, "logs"), refPrefix, admin} {
+	for _, dest := range []string{
+		filepath.Join(g, "objects"), filepath.Join(g, "logs"),
+		filepath.Join(g, "objects", "info", "alternates"), refPrefix, admin,
+	} {
 		assert.NotEqual(t, "--bind", bindMode(args, dest), "read-only mode must keep %s read-only", dest)
 	}
 }
@@ -205,4 +225,30 @@ func bindModeTmpfs(args []string, dest string) string {
 		}
 	}
 	return ""
+}
+
+// The reflog dir is normally present (the branch that owns it exists), but a
+// repository whose reflog was created without the branch's fan-out directory
+// still needs a writable ancestor: narrowing must not turn a committable
+// worktree into one where every ref update is refused.
+func TestWritableRefLogDirWalksToExistingAncestor(t *testing.T) {
+	g := filepath.Join(t.TempDir(), ".git")
+	limit := filepath.Join(g, "logs", "refs", "heads")
+	prefix := filepath.Join(limit, "ennote", "flow", "task")
+	assert.Equal(t, "", writableRefLogDir(g, prefix), "no logs tree at all: no writable reflog dir")
+
+	require.NoError(t, os.MkdirAll(limit, 0o755))
+	assert.Equal(t, limit, writableRefLogDir(g, prefix), "falls back to logs/refs/heads, never to logs/ itself")
+
+	require.NoError(t, os.MkdirAll(filepath.Join(limit, "ennote", "flow"), 0o755))
+	assert.Equal(t, filepath.Join(limit, "ennote", "flow"), writableRefLogDir(g, prefix))
+
+	require.NoError(t, os.MkdirAll(prefix, 0o755))
+	assert.Equal(t, prefix, writableRefLogDir(g, prefix), "the exact branch dir wins")
+
+	// A path outside logs/refs/heads is never returned, whatever exists.
+	outside := filepath.Join(g, "refs", "heads", "ennote")
+	require.NoError(t, os.MkdirAll(outside, 0o755))
+	assert.Equal(t, "", writableRefLogDir(g, outside))
+	assert.Equal(t, "", writableRefLogDir(g, ""))
 }
