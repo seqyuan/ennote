@@ -26,7 +26,7 @@ const staleWorktreeGrace = time.Hour
 
 // worktreeGCResult reports one startup collection pass.
 type worktreeGCResult struct {
-	Removed  int // worktree directories removed
+	Removed  int // worktree directories (or leftover plain directories) removed
 	Branches int // worker branches deleted after their work was already merged
 	Kept     int // worktrees left in place (evidence, live run, or unknown)
 	Failed   int // removals attempted and refused
@@ -174,6 +174,10 @@ func collectRunDir(canonicalRoot, head, runID, runDir string) (removed, branches
 		return 0, 0, 1, 0
 	}
 	merged := namespaceMerged(canonicalRoot, head, prefix)
+	// Branches a kept worktree still has checked out: git itself refuses to
+	// delete them, and counting that refusal as a failure would report a
+	// problem on every startup for a deliberately retained worktree.
+	checkedOut := map[string]bool{}
 	live := 0
 	for _, name := range names {
 		wtDir := filepath.Join(runDir, name)
@@ -195,20 +199,30 @@ func collectRunDir(canonicalRoot, head, runID, runDir string) (removed, branches
 			live++
 			continue
 		}
+		branch, branchErr := workspace.WorktreeBranch(wtDir)
+		// A worktree this pass KEEPS still owns its branch: git refuses to delete
+		// a checked-out branch, and counting that refusal as a failure would
+		// report a problem on every startup for a deliberately retained worktree.
+		keepBranch := func() {
+			if branch != "" {
+				checkedOut[branch] = true
+			}
+		}
 		clean, err := workspace.WorktreeClean(wtDir)
 		if err != nil || !clean {
 			slog.Debug("worktree collection kept a worktree: local modifications or unreadable",
 				"run", runID, "dir", wtDir, "error", err)
+			keepBranch()
 			kept++ // unreadable or dirty: potential evidence
 			live++
 			continue
 		}
 		// Defense in depth: the merge gate reasons over branches in the run
 		// namespace, so the checkout itself must be one of them.
-		branch, branchErr := workspace.WorktreeBranch(wtDir)
 		if branchErr != nil || branch == "" || !strings.HasPrefix(branch, prefix) {
 			slog.Debug("worktree collection kept a worktree: checkout outside the run namespace",
 				"run", runID, "dir", wtDir, "branch", branch, "error", branchErr)
+			keepBranch()
 			kept++
 			live++
 			continue
@@ -216,12 +230,14 @@ func collectRunDir(canonicalRoot, head, runID, runDir string) (removed, branches
 		if !merged {
 			slog.Debug("worktree collection kept a worktree: branch not merged into HEAD",
 				"run", runID, "dir", wtDir, "branch", branch)
+			keepBranch()
 			kept++ // unmerged work must never be discarded by a background pass
 			live++
 			continue
 		}
 		if err := workspace.RemoveWorktree(canonicalRoot, wtDir); err != nil {
 			slog.Debug("worktree collection could not remove a worktree", "run", runID, "dir", wtDir, "error", err)
+			keepBranch()
 			kept++
 			failed++
 			live++
@@ -236,6 +252,9 @@ func collectRunDir(canonicalRoot, head, runID, runDir string) (removed, branches
 		return
 	}
 	for _, branch := range remaining {
+		if checkedOut[branch] {
+			continue
+		}
 		isMerged, mergeErr := workspace.BranchMergedInto(canonicalRoot, branch, head)
 		if mergeErr != nil || !isMerged {
 			kept++

@@ -135,6 +135,29 @@ func TestGCStaleWorktreesKeepsDirtyWorktree(t *testing.T) {
 	assert.GreaterOrEqual(t, result.Kept, 1)
 }
 
+// A dirty worktree on a MERGED branch is kept, and its branch is not even
+// attempted: git refuses to delete a checked-out branch, which would otherwise
+// report a failure on every startup for a deliberately retained worktree.
+func TestGCStaleWorktreesKeepsCheckedOutBranchOfDirtyWorktree(t *testing.T) {
+	f := newGCFixture(t)
+	wt := f.provisionRun(t, "run-dirty-merged", "producer")
+	commitInFlowWorktree(t, wt, "out.txt", "merged\n")
+	require.NoError(t, workspace.MergeBack(f.canonical, wt.Branch))
+	// Uncommitted edit after the merge: the directory must survive as evidence.
+	require.NoError(t, os.WriteFile(filepath.Join(wt.Root, "wip.txt"), []byte("wip\n"), 0o600))
+
+	runs := fakeRunStates{
+		stale: map[string]domain.FlowState{"run-dirty-merged": domain.FlowStateCompleted},
+		owned: map[string]string{"run-dirty-merged": f.sessionID},
+	}
+	result := f.collect(t, runs, time.Now(), staleWorktreeGrace)
+	assert.True(t, workspace.IsGitRepo(wt.Root), "a dirty worktree survives")
+	exists, err := workspace.BranchExists(f.canonical, wt.Branch)
+	require.NoError(t, err)
+	assert.True(t, exists, "the checked-out branch must survive with its worktree")
+	assert.Zero(t, result.Failed, "a refused delete must not be reported as a collection failure")
+}
+
 // A committed but never merged branch is user-visible work the canonical history
 // does not contain: a background pass must not discard it.
 func TestGCStaleWorktreesKeepsUnmergedBranch(t *testing.T) {
