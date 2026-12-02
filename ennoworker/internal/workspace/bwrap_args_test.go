@@ -252,3 +252,63 @@ func TestWritableRefLogDirWalksToExistingAncestor(t *testing.T) {
 	assert.Equal(t, "", writableRefLogDir(g, outside))
 	assert.Equal(t, "", writableRefLogDir(g, ""))
 }
+
+// A stale mask file with content must never be bound as alternates: it would
+// point the sandboxed git at another object store. Only a zero-byte file is a
+// valid mask; anything else falls back to /dev/null.
+func TestBubblewrapIgnoresNonEmptyAlternatesMask(t *testing.T) {
+	wtRoot := t.TempDir()
+	jail, err := NewJail(wtRoot)
+	require.NoError(t, err)
+	g := filepath.Join(t.TempDir(), ".git")
+	flowRun := filepath.Join("ennote", "flow", "task")
+	refPrefix := filepath.Join(g, "refs", "heads", flowRun)
+	reflogPrefix := filepath.Join(g, "logs", "refs", "heads", flowRun)
+	admin := filepath.Join(g, "worktrees", "flow-task")
+	for _, dir := range []string{filepath.Join(g, "objects", "info"), reflogPrefix, refPrefix, admin} {
+		require.NoError(t, os.MkdirAll(dir, 0o755))
+	}
+	mask := filepath.Join(admin, "info", "ennote-empty")
+	require.NoError(t, os.MkdirAll(filepath.Dir(mask), 0o755))
+	require.NoError(t, os.WriteFile(mask, []byte("/tmp/other-objects\n"), 0o600))
+
+	manager := &Manager{
+		Jail: jail, Mode: SandboxBubblewrap,
+		Worktree: &WorktreeMount{
+			CommonDir: g, RefPrefixDir: refPrefix, RefLogPrefixDir: reflogPrefix,
+			AlternatesMask: mask, AdminDir: admin,
+		},
+	}
+	args := buildBwrapArgs(manager)
+	masked := filepath.Join(g, "objects", "info", "alternates")
+	var source string
+	for i := 0; i+2 < len(args); i++ {
+		if args[i] == "--ro-bind" && args[i+2] == masked {
+			source = args[i+1]
+		}
+	}
+	require.NotEmpty(t, source, "alternates must be masked")
+	assert.Equal(t, "/dev/null", source, "a mask with content must not be used as the alternates source")
+}
+
+// WorktreeMountFor must truncate (not just create) the mask: a leftover from an
+// older release or a hand edit would otherwise inject alternates.
+func TestWorktreeMountForTruncatesStaleMask(t *testing.T) {
+	canonical := initCanonical(t)
+	base, err := HeadCommit(canonical)
+	require.NoError(t, err)
+	wt := filepath.Join(t.TempDir(), "wt")
+	branch := "ennote/flow-1/producer/task"
+	require.NoError(t, AddWorktree(canonical, wt, branch, base))
+	admin, _, err := resolveGitDirs(wt)
+	require.NoError(t, err)
+	require.NoError(t, os.MkdirAll(filepath.Join(admin, "info"), 0o700))
+	mask := filepath.Join(admin, "info", "ennote-empty")
+	require.NoError(t, os.WriteFile(mask, []byte("/etc/passwd\n"), 0o600))
+
+	mount, err := WorktreeMountFor(wt, branch)
+	require.NoError(t, err)
+	info, err := os.Stat(mount.AlternatesMask)
+	require.NoError(t, err)
+	assert.Equal(t, int64(0), info.Size(), "the mask must be emptied, not merely created")
+}

@@ -139,7 +139,7 @@ func buildBwrapArgsMode(m *Manager, readOnlyWorkspace bool) []string {
 							// A repository that legitimately uses alternates keeps
 							// its reads; only the write is removed.
 							source = masked
-						case name == "alternates" && fileExists(m.Worktree.AlternatesMask):
+						case name == "alternates" && isEmptyFile(m.Worktree.AlternatesMask):
 							// An empty file reads as "no alternates" and keeps git
 							// quiet, unlike a masked character device.
 							source = m.Worktree.AlternatesMask
@@ -201,6 +201,16 @@ func fileExists(path string) bool {
 	}
 	info, err := os.Stat(path)
 	return err == nil && info.Mode().IsRegular()
+}
+
+// isEmptyFile is the alternates-mask precondition: a non-empty file would be
+// read as alternates paths, so a mask with content is not usable as one.
+func isEmptyFile(path string) bool {
+	if path == "" {
+		return false
+	}
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular() && info.Size() == 0
 }
 
 // writableRefLogDir returns the narrowest existing directory that must be

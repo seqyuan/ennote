@@ -279,9 +279,12 @@ func WorktreeMountFor(root, branch string) (*WorktreeMount, error) {
 	// sandboxed git that finds no alternates file reads an empty one instead of
 	// warning on an inaccessible path. Best effort: without it bwrap falls back
 	// to /dev/null, which still refuses the write.
+	// O_TRUNC is load-bearing: the file is bound as alternates, so a leftover
+	// with content (an older Ennote, a hand-edited file) must never survive as
+	// the mask — it would inject an object-store redirect on the next sandbox.
 	mask := filepath.Join(admin, "info", "ennote-empty")
 	if err := os.MkdirAll(filepath.Dir(mask), 0o700); err == nil {
-		if f, err := os.OpenFile(mask, os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
+		if f, err := os.OpenFile(mask, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600); err == nil {
 			_ = f.Close()
 		}
 	}
