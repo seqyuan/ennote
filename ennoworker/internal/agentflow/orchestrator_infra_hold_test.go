@@ -248,3 +248,32 @@ func TestInfraHoldCancelledFlowCancelsHeldNode(t *testing.T) {
 	require.Equal(t, domain.FlowStateCancelled, waitTerminal(t, fake))
 	assert.Equal(t, domain.FlowNodeCancelled, nodesByHandle(t, fake)["producer"].TerminalState)
 }
+
+// A hold budget that runs out decides to fail the node, but the write can still
+// lose its CAS to a fold that settled the node first (that fold writes the hold
+// that resets it to pending). The flow must then follow that fold: failing it on
+// a write this path does not own leaves the flow terminal while the node is
+// pending — the shape a coverage-instrumented CI runner produced.
+func TestInfraHoldExhaustLostCASDoesNotFailTheFlow(t *testing.T) {
+	fake, err := newFakeStore(threeTaskDef())
+	require.NoError(t, err)
+	// The node sits PENDING (a hold landed) while this path expects RUNNING, so
+	// its failed write loses the CAS exactly as a concurrent fold would make it.
+	for i := range fake.nodes {
+		if fake.nodes[i].Handle == "producer" {
+			fake.nodes[i].TerminalState = domain.FlowNodePending
+			fake.nodes[i].HoldCount = 2
+		}
+	}
+	orch := newOrchestrator(fake, newFakeChildren(), &fakeEvents{})
+	orch.MaxInfraHoldCount = 2
+
+	node := nodesByHandle(t, fake)["producer"]
+	orch.exhaustInfraHold(context.Background(), "flow-run-1", node, 0, nil)
+
+	run, err := fake.GetRun(context.Background(), "flow-run-1")
+	require.NoError(t, err)
+	assert.False(t, run.State.Terminal(), "a lost node write must not end the flow")
+	after := nodesByHandle(t, fake)["producer"]
+	assert.Equal(t, domain.FlowNodePending, after.TerminalState, "the other fold's hold stands")
+}

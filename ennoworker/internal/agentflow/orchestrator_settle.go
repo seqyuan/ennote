@@ -1169,7 +1169,11 @@ func (o *Orchestrator) resolveGoalForTask(ctx context.Context, runID, handle, te
 	return "", false
 }
 
-func (o *Orchestrator) failTask(ctx context.Context, runID string, node *domain.RunAgentFlowNode, code string) {
+// failTask settles one node failed. It reports whether THIS write landed: a lost
+// CAS means another fold settled the node first, and a caller that also ends the
+// flow must not do so on a write it does not own — otherwise the flow can read
+// failed while the node is still pending.
+func (o *Orchestrator) failTask(ctx context.Context, runID string, node *domain.RunAgentFlowNode, code string) bool {
 	err := o.Store.UpdateNode(ctx, runID, NodeUpdate{
 		TaskIndex: node.TaskIndex, ExpectedStates: []domain.FlowNodeState{domain.FlowNodeRunning},
 		SetState: domain.FlowNodeFailed, ErrorCode: code,
@@ -1185,4 +1189,5 @@ func (o *Orchestrator) failTask(ctx context.Context, runID string, node *domain.
 	_ = o.Events.PublishFlow(ctx, runID, "flow_task_failed", map[string]any{
 		"flowRunId": runID, "task": node.Handle, "childRunId": node.ChildRunID, "reason": code,
 	})
+	return err == nil
 }

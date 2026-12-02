@@ -210,7 +210,12 @@ func (o *Orchestrator) holdTask(ctx context.Context, runID string, def *domain.F
 func (o *Orchestrator) exhaustInfraHold(ctx context.Context, runID string,
 	node *domain.RunAgentFlowNode, total int64, remaining []inflightTask) {
 	code := string(domain.ErrorInfraHoldExhausted)
-	o.failTask(ctx, runID, node, code)
+	if !o.failTask(ctx, runID, node, code) {
+		// The node write lost its CAS: another fold settled the node between this
+		// decision and the write. The flow must follow that fold — ending it here
+		// leaves the flow terminal while the node is still pending.
+		return
+	}
 	if node.Optional {
 		return
 	}
