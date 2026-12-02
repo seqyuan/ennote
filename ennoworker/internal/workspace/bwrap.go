@@ -163,6 +163,15 @@ func buildBwrapArgsMode(m *Manager, readOnlyWorkspace bool) []string {
 			if m.Worktree.AdminDir != "" {
 				args = append(args, "--bind", m.Worktree.AdminDir, m.Worktree.AdminDir)
 			}
+			// The alternates mask source lives in the admin dir, which is
+			// writable: without this it could be poisoned by one command and
+			// bound as alternates for the next. Pin it read-only AFTER the admin
+			// bind so the overlay order wins.
+			if m.Worktree.AlternatesMask != "" {
+				if _, err := os.Stat(m.Worktree.AlternatesMask); err == nil {
+					args = append(args, "--ro-bind", m.Worktree.AlternatesMask, m.Worktree.AlternatesMask)
+				}
+			}
 		}
 	}
 
@@ -213,7 +222,9 @@ func writableRefLogDir(commonDir, refLogPrefixDir string) string {
 		return ""
 	}
 	for {
-		if info, err := os.Stat(dir); err == nil && info.IsDir() {
+		// Lstat: a symlinked reflog directory must not become a writable bind
+		// somewhere else. A non-directory (symlink, file) walks up instead.
+		if info, err := os.Lstat(dir); err == nil && info.IsDir() {
 			return dir
 		}
 		parent := filepath.Dir(dir)

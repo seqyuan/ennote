@@ -139,4 +139,19 @@ func TestBubblewrapWorktreeCommitRespectsNarrowedBinds(t *testing.T) {
 	logOut, err := runGit(wtRoot, "log", "--oneline", "-1")
 	require.NoError(t, err)
 	assert.Contains(t, logOut, "task")
+
+	// The mask source lives under the writable admin dir. If one command could
+	// poison it, the NEXT invocation would bind that content as alternates: the
+	// file itself must be read-only inside the sandbox.
+	poison := `if echo /tmp > ` + mount.AlternatesMask + ` 2>/dev/null; then echo MASK_POISONED; else echo MASK_RO; fi`
+	cmd, err = manager.Command("/bin/sh", poison)
+	require.NoError(t, err)
+	output, runErr = cmd.CombinedOutput()
+	require.NoError(t, runErr, string(output))
+	assert.Contains(t, string(output), "MASK_RO", "the alternates mask source must be read-only: %s", output)
+	assert.NotContains(t, string(output), "MASK_POISONED")
+	// And it is still empty on the host.
+	info, err := os.Stat(mount.AlternatesMask)
+	require.NoError(t, err)
+	assert.Equal(t, int64(0), info.Size(), "the mask source must still be empty")
 }
