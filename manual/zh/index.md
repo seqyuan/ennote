@@ -90,9 +90,10 @@ ennote start
 | 命令 | 作用 |
 |---|---|
 | `ennote start` | 启动服务（默认 `127.0.0.1:45131`） |
+| `ennote start --lan` | 局域网访问：绑定所有网卡、自动生成 TLS 证书（需先设密码） |
 | `ennote stop` | 停止 |
 | `ennote status` | 是否在运行、地址、实际二进制版本 |
 | `ennote passwd` | 重设或移除本机界面密码 |
 | `ennote pack inspect <path>` | 查看一个 Agent Pack 会安装什么（不改动任何东西） |
 
-需要从别的机器访问？见 [局域网与安全](lan-security.md)。
+需要从别的机器访问？`ennote start --lan` 一个参数就够，细节见 [局域网与安全](lan-security.md)。
