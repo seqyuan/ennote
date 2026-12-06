@@ -134,6 +134,14 @@ v0.1.x 的旧数据库（`data/ennote.db`）不再被读取，但也不会被删
 默认只监听 `127.0.0.1`。需要从局域网打开时，先设本机密码（`ennote passwd`，或先以 loopback 启动在浏览器里完成设置），再：
 
 ```bash
+ennote start --lan
+```
+
+`--lan` 绑定所有网卡、声明 `ENNOTE_ALLOW_LAN=1`，并在没有提供证书时由 gate 在 `~/.ennote/tls/` 生成自签证书（SAN 覆盖本机名与当前所有网卡 IP，临近到期或 IP 变化时自动重签），以 HTTPS 启动。只开放一块网卡用 `--lan -H <ip>`。自签证书会让浏览器告警一次：继续访问，或把 `ennote.crt` 导入客户端信任库。
+
+手工形态仍然可用：
+
+```bash
 # 推荐：TLS 终止在 ennogate，cookie 带 Secure
 ENNOTE_HOSTNAME=0.0.0.0 ENNOTE_ALLOW_LAN=1 \
 ENNOTE_TLS_CERT=/path/cert.pem ENNOTE_TLS_KEY=/path/key.pem ennogate

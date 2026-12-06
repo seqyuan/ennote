@@ -61,6 +61,7 @@ func run() error {
 		Hostname:         hostname,
 		TLSCert:          os.Getenv("ENNOTE_TLS_CERT"),
 		TLSKey:           os.Getenv("ENNOTE_TLS_KEY"),
+		TLSAutoGEN:       os.Getenv("ENNOTE_TLS_AUTOGEN"),
 		AllowLAN:         os.Getenv("ENNOTE_ALLOW_LAN"),
 		AllowInsecureLAN: os.Getenv("ENNOTE_ALLOW_INSECURE_LAN"),
 	})
@@ -416,83 +417,6 @@ func (g *Gate) handler() http.Handler {
 	})))
 
 	return g.hostGuard(g.csrfMiddleware(g.bodyLimit(mux)))
-}
-
-// hostGuard is the outermost layer: it rejects requests whose Host header cannot
-// belong to a legitimate client, before CSRF and authentication run. CSRF only
-// compares Origin to r.Host, and isLoopbackRequest only inspects RemoteAddr, so a
-// DNS name rebound to 127.0.0.1 satisfies both; pinning Host closes that hole
-// while the install is still unclaimed.
-func (g *Gate) hostGuard(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		host := normalizeHost(r.Host)
-		// An unreadable auth file must fail closed: treat it as "no password yet"
-		// rather than as permission to skip the guard.
-		_, configured, authErr := g.authHash()
-		if authErr != nil {
-			configured = false
-		}
-		if g.allowsHost(host, configured) {
-			next.ServeHTTP(w, r)
-			return
-		}
-		writeJSON(w, http.StatusForbidden, map[string]any{
-			"error": map[string]string{
-				"code": "host_not_allowed",
-				"message": fmt.Sprintf("host %q is not allowed before password setup; access via %s, or set ENNOTE_GATE_ALLOWED_HOSTS",
-					host, g.accessURL()),
-			},
-		})
-	})
-}
-
-// allowsHost accepts loopback names and any IP literal always, and — once a local
-// password exists — any Host at all.
-//
-// Why the guard can relax after setup: rebinding an attacker domain to 127.0.0.1
-// only ever bought two things, claiming an unpassworded install through /setup
-// and riding the victim's session. The first is gone because a LAN bind now
-// requires a password (resolveGateAccess) and /setup itself is loopback-only and
-// single-shot. The second never worked: session cookies are host-only, so the
-// rebound origin receives none, login is rate-limited per client IP, and CSRF
-// still compares Origin to Host. What remains is a login page an attacker can
-// already reach by IP, so demanding a hostname allowlist past that point only
-// cost operators a startup parameter.
-//
-// Before setup the allowlist still applies, and IP literals stay allowed in both
-// states: a browser only sends an IP literal as Host when the page origin is that
-// same IP, so literals are not a rebinding surface, and always accepting them
-// keeps a broken allowlist from locking the operator out of the gate.
-func (g *Gate) allowsHost(host string, configured bool) bool {
-	if host == "" {
-		return false
-	}
-	if isLoopbackHost(host) || net.ParseIP(host) != nil {
-		return true
-	}
-	if configured {
-		return true
-	}
-	for _, allowed := range g.AllowedHosts {
-		if host == allowed {
-			return true
-		}
-	}
-	return false
-}
-
-// accessURL is the address advertised when a Host is rejected. A wildcard bind
-// has no reachable URL of its own, so it falls back to loopback.
-func (g *Gate) accessURL() string {
-	host := normalizeHost(g.BindHost)
-	if host == "" || isWildcardBindHost(host) {
-		host = "127.0.0.1"
-	}
-	scheme := "http"
-	if g.SecureCookie {
-		scheme = "https"
-	}
-	return scheme + "://" + net.JoinHostPort(host, g.Port)
 }
 
 func (g *Gate) requireAuth(next http.HandlerFunc) http.HandlerFunc {

@@ -22,7 +22,25 @@ Worker **永远只监听 loopback**，这是硬性约束：它不参与任何账
 ennote passwd    # 或先以 loopback 启动，在浏览器 /setup 里设置
 ```
 
-然后：
+然后一个参数就够：
+
+```bash
+ennote start --lan
+```
+
+`--lan` 替你把三道闸门一次满足：绑定所有网卡（`0.0.0.0`）、声明 `ENNOTE_ALLOW_LAN=1`、
+在你没有提供证书时让 gate 在 `~/.ennote/tls/` 生成自签证书并以 HTTPS 启动。
+只想开放某一块网卡：`ennote start --lan -H 192.168.1.5`。
+
+三道闸门本身，缺一不可：
+
+1. `ENNOTE_ALLOW_LAN=1` —— 绑定非 loopback 地址必须显式声明，否则**拒绝启动**
+2. 本机密码已设置 —— `~/.ennote/config/auth.json` 不存在时同样**拒绝启动**。未设密码的安装是
+   DNS rebinding 唯一还能抢走的东西，所以这一步被前置到绑定之前
+3. TLS —— 没有证书时必须同时设 `ENNOTE_ALLOW_INSECURE_LAN=1` 才会启动（明文意味着密码和
+   7 天 cookie 会明文过网，只建议在可信网络里临时这样用）
+
+手工形态（自带证书、反向代理终止 TLS，或明确接受明文）仍然可用：
 
 ```bash
 ENNOTE_HOSTNAME=0.0.0.0 ENNOTE_ALLOW_LAN=1 \
@@ -30,13 +48,14 @@ ENNOTE_TLS_CERT=/path/cert.pem ENNOTE_TLS_KEY=/path/key.pem \
 ennote start
 ```
 
-三道闸门，缺一不可：
+### 自动生成的证书
 
-1. `ENNOTE_ALLOW_LAN=1` —— 绑定非 loopback 地址必须显式声明，否则**拒绝启动**
-2. 本机密码已设置 —— `~/.ennote/config/auth.json` 不存在时同样**拒绝启动**。未设密码的安装是
-   DNS rebinding 唯一还能抢走的东西，所以这一步被前置到绑定之前
-3. TLS —— 没有证书时必须同时设 `ENNOTE_ALLOW_INSECURE_LAN=1` 才会启动（明文意味着密码和
-   7 天 cookie 会明文过网，只建议在可信网络里临时这样用）
+- 位置：`~/.ennote/tls/ennote.crt` 与 `ennote.key`（私钥 `0600`，目录 `0700`）
+- SAN 覆盖 `localhost`、本机主机名及其 `.local` 拼写、`127.0.0.1`/`::1`，以及当前所有网卡 IP
+- 临近到期（30 天内）、文件损坏，或本机 IP 变了而证书没覆盖时，下次启动自动重签；否则复用
+- 自签意味着浏览器第一次会告警（“不受信任的颁发者”）：点继续访问，或把 `ennote.crt`
+  导入客户端的信任库。加密本身不受影响，cookie 依旧带 `Secure`
+- 显式设了 `ENNOTE_TLS_CERT`/`ENNOTE_TLS_KEY` 时永远用你的证书，不会生成也不会覆盖
 
 ## Host 校验：设密码前严格，设密码后放开
 

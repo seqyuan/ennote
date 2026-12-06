@@ -81,3 +81,46 @@ func resolveGateAccessErr(input gateAccessInput) error {
 	_, err := resolveGateAccess(input)
 	return err
 }
+
+// TestResolveGateAccessAutoGeneratesLANCert pins `ennote start --lan`: LAN access
+// with no certificate supplied still ends up on TLS, with the generated pair
+// inside ENNOTE_HOME and an explicit pair always taking precedence.
+func TestResolveGateAccessAutoGeneratesLANCert(t *testing.T) {
+	home := passwordHome(t)
+	access, err := resolveGateAccess(gateAccessInput{
+		HomeDir: home, Hostname: "0.0.0.0", AllowLAN: "1", TLSAutoGEN: "1",
+	})
+	require.NoError(t, err)
+	assert.True(t, access.TLS)
+	assert.True(t, access.SecureCookie)
+	assert.False(t, access.InsecureLAN)
+	assert.Equal(t, "https", access.Scheme())
+	assert.Equal(t, filepath.Join(home, "tls", "ennote.crt"), access.TLSCert)
+	assert.FileExists(t, access.TLSCert)
+	assert.FileExists(t, access.TLSKey)
+
+	// An operator-supplied pair wins; nothing is generated behind it.
+	explicitHome := passwordHome(t)
+	explicit, err := resolveGateAccess(gateAccessInput{
+		HomeDir: explicitHome, Hostname: "0.0.0.0", AllowLAN: "1",
+		TLSCert: "/etc/tls/cert.pem", TLSKey: "/etc/tls/key.pem", TLSAutoGEN: "1",
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "/etc/tls/cert.pem", explicit.TLSCert)
+	assert.NoDirExists(t, filepath.Join(explicitHome, "tls"))
+
+	// Autogen does not bypass the password precondition.
+	_, err = resolveGateAccess(gateAccessInput{
+		HomeDir: t.TempDir(), Hostname: "0.0.0.0", AllowLAN: "1", TLSAutoGEN: "1",
+	})
+	require.ErrorContains(t, err, "ennote passwd")
+
+	// Loopback never needs a certificate, so none is generated there.
+	loopbackHome := t.TempDir()
+	loopback, err := resolveGateAccess(gateAccessInput{
+		HomeDir: loopbackHome, Hostname: "127.0.0.1", TLSAutoGEN: "1",
+	})
+	require.NoError(t, err)
+	assert.False(t, loopback.TLS)
+	assert.NoDirExists(t, filepath.Join(loopbackHome, "tls"))
+}

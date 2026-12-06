@@ -22,15 +22,18 @@ Set the local password first — a non-loopback bind requires it to exist alread
 ennote passwd    # or start on loopback and complete /setup in the browser
 ```
 
-Then:
+Then one flag is enough:
 
 ```bash
-ENNOTE_HOSTNAME=0.0.0.0 ENNOTE_ALLOW_LAN=1 \
-ENNOTE_TLS_CERT=/path/cert.pem ENNOTE_TLS_KEY=/path/key.pem \
-ennote start
+ennote start --lan
 ```
 
-Three gates, all required:
+`--lan` satisfies all three gates for you: it binds every interface (`0.0.0.0`), declares
+`ENNOTE_ALLOW_LAN=1`, and — when you supplied no certificate — has the gate generate a self-signed
+one under `~/.ennote/tls/` and serve HTTPS. To open a single NIC instead:
+`ennote start --lan -H 192.168.1.5`.
+
+The three gates themselves, all required:
 
 1. `ENNOTE_ALLOW_LAN=1` — binding a non-loopback address must be explicit, otherwise startup is
    **refused**
@@ -39,6 +42,26 @@ Three gates, all required:
    before the bind
 3. TLS — without a certificate you must also set `ENNOTE_ALLOW_INSECURE_LAN=1` (plaintext means the
    password and a 7-day cookie cross the network in the clear; only for a trusted network, briefly)
+
+The manual form (your own certificate, TLS terminated by a reverse proxy, or an explicit plaintext
+acknowledgment) still works:
+
+```bash
+ENNOTE_HOSTNAME=0.0.0.0 ENNOTE_ALLOW_LAN=1 \
+ENNOTE_TLS_CERT=/path/cert.pem ENNOTE_TLS_KEY=/path/key.pem \
+ennote start
+```
+
+### The generated certificate
+
+- Location: `~/.ennote/tls/ennote.crt` and `ennote.key` (key mode `0600`, directory `0700`)
+- SANs cover `localhost`, this host's name and its `.local` spelling, `127.0.0.1`/`::1`, and every
+  address the host currently holds
+- It is re-signed on the next start when it is near expiry (within 30 days), corrupt, or missing an
+  address this host now has; otherwise it is reused
+- Self-signed means the browser warns once ("untrusted issuer"): continue anyway, or import
+  `ennote.crt` into the client's trust store. Encryption is unaffected and cookies still carry `Secure`
+- An explicit `ENNOTE_TLS_CERT`/`ENNOTE_TLS_KEY` pair always wins; nothing is generated or overwritten
 
 ## Host validation: strict before setup, open after it
 

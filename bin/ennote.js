@@ -236,13 +236,23 @@ async function waitForExit(pid, timeoutMs) {
 }
 
 // tlsConfigured mirrors ennogate's rule (resolveGateAccess): the gate serves
-// HTTPS exactly when both certificate variables are present. Read at call time
-// so a wrapper that exports them still affects this process.
+// HTTPS when a certificate pair is present, or when ENNOTE_TLS_AUTOGEN=1 makes it
+// generate one for a LAN bind. Read at call time so a wrapper that exports them
+// still affects this process.
 function tlsConfigured() {
+  if (String(process.env.ENNOTE_TLS_AUTOGEN ?? "").trim() === "1") return true;
   return Boolean(
     String(process.env.ENNOTE_TLS_CERT ?? "").trim() &&
     String(process.env.ENNOTE_TLS_KEY ?? "").trim(),
   );
+}
+
+// resolveStartOptions turns the single `--lan` intent into a bind address. An
+// explicit --hostname still wins, so `--lan -H 192.168.1.5` opens one NIC rather
+// than every interface.
+function resolveStartOptions({ hostname, lan }) {
+  if (!lan) return { hostname, lan: false };
+  return { hostname: hostname === DEFAULT_HOSTNAME ? "0.0.0.0" : hostname, lan: true };
 }
 
 function serviceURL(hostname, port) {
@@ -399,7 +409,15 @@ async function ensureBinaries(home, pkg, log, platform = os.platform(), arch = o
 }
 
 async function startService(options) {
-  const { home, packageDir, port, hostname, json } = options;
+  const { home, packageDir, port, json } = options;
+  const { hostname, lan } = resolveStartOptions(options);
+  if (lan) {
+    // One flag, three gates: the bind opt-in, and TLS via a certificate the gate
+    // generates under ~/.ennote/tls when the operator supplied none. An explicit
+    // ENNOTE_TLS_CERT/ENNOTE_TLS_KEY pair still takes precedence inside the gate.
+    process.env.ENNOTE_ALLOW_LAN = "1";
+    process.env.ENNOTE_TLS_AUTOGEN = "1";
+  }
   const files = statePaths(home);
   const url = serviceURL(hostname, port);
   const log = createLogger(files.log, json);
@@ -918,6 +936,8 @@ Commands:
 Options:
   --port, -p      Browser-facing port (default ${DEFAULT_PORT})
   --hostname, -H  Bind address (default ${DEFAULT_HOSTNAME})
+  --lan           LAN access: bind every interface, require a password, use TLS
+                  (generates ~/.ennote/tls/ennote.crt when no certificate is set)
   --json          Machine-readable output (prints the Worker data payload)
   --documents     pack inspect: include flow, hero, and skill source text
   --dry-run       pack install: plan only and write nothing
@@ -936,6 +956,7 @@ async function main(argv = process.argv.slice(2)) {
     options: {
       port: { type: "string", short: "p", default: DEFAULT_PORT },
       hostname: { type: "string", short: "H", default: DEFAULT_HOSTNAME },
+      lan: { type: "boolean", default: false },
       json: { type: "boolean", default: false },
       documents: { type: "boolean", default: false },
       "dry-run": { type: "boolean", default: false },
@@ -956,14 +977,14 @@ async function main(argv = process.argv.slice(2)) {
   let result;
   switch (command) {
     case "start":
-      result = await startService({ home, packageDir, port: values.port, hostname: values.hostname, json: values.json });
+      result = await startService({ home, packageDir, port: values.port, hostname: values.hostname, lan: values.lan, json: values.json });
       break;
     case "stop":
       result = await stopService(home);
       break;
     case "restart":
       await stopService(home);
-      result = await startService({ home, packageDir, port: values.port, hostname: values.hostname, json: values.json });
+      result = await startService({ home, packageDir, port: values.port, hostname: values.hostname, lan: values.lan, json: values.json });
       break;
     case "status":
       result = await serviceStatus(home);
@@ -1000,6 +1021,8 @@ module.exports = {
   statePaths,
   workerStatePath,
   serviceURL,
+  resolveStartOptions,
+  tlsConfigured,
   validateRuntime,
   healthCheck,
   isPidAlive,

@@ -58,6 +58,15 @@ ENNOTE_GATE_ALLOWED_HOSTS=myhost.local ennote start
 
 See [LAN and security](lan-security.md).
 
+## The browser distrusts the certificate on LAN access
+
+`ennote start --lan` generates a self-signed certificate (`~/.ennote/tls/ennote.crt`) when you supply
+none. "Untrusted issuer" is expected, not a fault: continue anyway, or import that certificate into
+the client's trust store. Traffic is still encrypted and cookies still carry `Secure`. To use your
+own certificate, set `ENNOTE_TLS_CERT`/`ENNOTE_TLS_KEY` — they always take precedence over generation.
+
+See [LAN and security](lan-security.md).
+
 ## The first install could not download
 
 With no network, or without access to GitHub, `ennote` falls back to a complete build already on disk:

@@ -18,6 +18,8 @@ const launcher = require(resolve(root, "bin/ennote.js")) as {
   };
   statePaths(home: string): { state: string; log: string; auth: string };
   serviceURL(hostname: string, port: string): string;
+  resolveStartOptions(options: { hostname: string; lan?: boolean }): { hostname: string; lan: boolean };
+  tlsConfigured(): boolean;
   healthCheck(url: string, timeoutMs?: number): Promise<boolean>;
   validateRuntime(paths: { gate: string; worker: string; staticDir: string }): void;
   parseSHA256SUMS(text: string, filename: string): string;
@@ -43,6 +45,31 @@ describe("ennote launcher", () => {
     expect(launcher.serviceURL("127.0.0.1", "45131")).toBe("http://127.0.0.1:45131");
     expect(launcher.serviceURL("0.0.0.0", "45131")).toBe("http://127.0.0.1:45131");
     expect(launcher.serviceURL("::1", "45131")).toBe("http://[::1]:45131");
+  });
+
+  it("turns --lan into a wildcard bind while an explicit --hostname still wins", () => {
+    expect(launcher.resolveStartOptions({ hostname: "127.0.0.1" })).toEqual({ hostname: "127.0.0.1", lan: false });
+    expect(launcher.resolveStartOptions({ hostname: "127.0.0.1", lan: true })).toEqual({ hostname: "0.0.0.0", lan: true });
+    expect(launcher.resolveStartOptions({ hostname: "192.168.1.5", lan: true })).toEqual({ hostname: "192.168.1.5", lan: true });
+  });
+
+  it("treats certificate autogeneration as TLS for the advertised URL", () => {
+    const previous = { cert: process.env.ENNOTE_TLS_CERT, key: process.env.ENNOTE_TLS_KEY, auto: process.env.ENNOTE_TLS_AUTOGEN };
+    try {
+      delete process.env.ENNOTE_TLS_CERT;
+      delete process.env.ENNOTE_TLS_KEY;
+      process.env.ENNOTE_TLS_AUTOGEN = "1";
+      expect(launcher.tlsConfigured()).toBe(true);
+      expect(launcher.serviceURL("0.0.0.0", "45131")).toBe("https://127.0.0.1:45131");
+      process.env.ENNOTE_TLS_AUTOGEN = "0";
+      expect(launcher.tlsConfigured()).toBe(false);
+      expect(launcher.serviceURL("0.0.0.0", "45131")).toBe("http://127.0.0.1:45131");
+    } finally {
+      for (const [name, value] of Object.entries({ ENNOTE_TLS_CERT: previous.cert, ENNOTE_TLS_KEY: previous.key, ENNOTE_TLS_AUTOGEN: previous.auto })) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+    }
   });
 
   it("advertises https exactly when the gate has a certificate pair", () => {
@@ -126,6 +153,7 @@ describe("ennote launcher", () => {
   it("reports help and package version without starting services", () => {
     const help = execFileSync(process.execPath, [resolve(root, "bin/ennote.js"), "--help"], { encoding: "utf8" });
     expect(help).toContain("Start the ennogate service");
+    expect(help).toContain("--lan");
     expect(help).not.toContain("Next.js");
     const pkg = require(resolve(root, "package.json")) as { version: string };
     const version = execFileSync(process.execPath, [resolve(root, "bin/ennote.js"), "--version"], { encoding: "utf8" });
