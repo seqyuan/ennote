@@ -30,37 +30,6 @@ func TestValidateLoopbackWorkerURL(t *testing.T) {
 	}
 }
 
-func TestResolveGateAccessEnforcesLANOptInAndTLS(t *testing.T) {
-	loopback, err := resolveGateAccess(gateAccessInput{Hostname: "127.0.0.1"})
-	require.NoError(t, err)
-	assert.False(t, loopback.TLS)
-	assert.False(t, loopback.SecureCookie)
-
-	_, err = resolveGateAccess(gateAccessInput{Hostname: "0.0.0.0"})
-	require.ErrorContains(t, err, "ENNOTE_ALLOW_LAN=1")
-
-	_, err = resolveGateAccess(gateAccessInput{Hostname: "0.0.0.0", AllowLAN: "1"})
-	require.ErrorContains(t, err, "ENNOTE_ALLOW_INSECURE_LAN=1")
-
-	insecure, err := resolveGateAccess(gateAccessInput{Hostname: "0.0.0.0", AllowLAN: "1", AllowInsecureLAN: "1"})
-	require.NoError(t, err)
-	assert.True(t, insecure.InsecureLAN)
-	assert.False(t, insecure.SecureCookie)
-	assert.Equal(t, "http", insecure.Scheme())
-
-	tlsAccess, err := resolveGateAccess(gateAccessInput{
-		Hostname: "0.0.0.0", AllowLAN: "1", TLSCert: "cert.pem", TLSKey: "key.pem",
-	})
-	require.NoError(t, err)
-	assert.True(t, tlsAccess.TLS)
-	assert.True(t, tlsAccess.SecureCookie)
-	assert.False(t, tlsAccess.InsecureLAN)
-	assert.Equal(t, "https", tlsAccess.Scheme())
-
-	_, err = resolveGateAccess(gateAccessInput{Hostname: "0.0.0.0", AllowLAN: "1", TLSCert: "cert.pem"})
-	require.ErrorContains(t, err, "ENNOTE_TLS_CERT and ENNOTE_TLS_KEY")
-}
-
 func TestSetSessionCookieSecureFollowsTLS(t *testing.T) {
 	for _, secure := range []bool{true, false} {
 		gate := &Gate{Port: "45131", SecureCookie: secure}
@@ -482,6 +451,67 @@ func TestGateHostAllowlist(t *testing.T) {
 				return
 			}
 			assert.NoFileExists(t, authFile)
+		})
+	}
+}
+
+// TestGateHostGuardAfterPasswordSetup pins the other half of the policy: once a
+// password exists, hostname access needs no ENNOTE_GATE_ALLOWED_HOSTS entry, and
+// a rebound name still cannot claim or read anything — /setup is single-shot and
+// loopback-only, and every business route still demands a session cookie.
+func TestGateHostGuardAfterPasswordSetup(t *testing.T) {
+	cases := []struct {
+		name       string
+		method     string
+		target     string
+		host       string
+		origin     string
+		body       string
+		authFile   string
+		wantStatus int
+		wantBody   string
+	}{
+		{
+			name: "hostname reaches the login redirect without an allowlist", method: http.MethodGet,
+			target: "/", host: "myhost.local:45131", authFile: `{"hash":"x"}`,
+			wantStatus: http.StatusSeeOther,
+		},
+		{
+			name: "rebound name gets 401, not the host guard", method: http.MethodGet,
+			target: "/api/worker/v1/health/ready", host: "evil.example", authFile: `{"hash":"x"}`,
+			wantStatus: http.StatusUnauthorized, wantBody: "unauthorized",
+		},
+		{
+			name: "rebound name cannot reset an existing password", method: http.MethodPost,
+			target: "/api/auth/setup", host: "evil.example", origin: "http://evil.example",
+			body: `{"password":"attacker-password"}`, authFile: `{"hash":"x"}`,
+			wantStatus: http.StatusConflict, wantBody: "password already set",
+		},
+		{
+			name: "unreadable auth state fails closed", method: http.MethodGet,
+			target: "/api/worker/v1/health/ready", host: "evil.example", authFile: `not json`,
+			wantStatus: http.StatusForbidden, wantBody: "host_not_allowed",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			staticDir := t.TempDir()
+			require.NoError(t, os.MkdirAll(filepath.Join(home, "config"), 0o700))
+			require.NoError(t, os.WriteFile(filepath.Join(home, "config", "auth.json"), []byte(tc.authFile), 0o600))
+			require.NoError(t, os.WriteFile(filepath.Join(staticDir, "index.html"), []byte("STATIC"), 0o600))
+			gate := &Gate{
+				HomeDir: home, Port: "45131", StaticDir: staticDir,
+				WorkerURL: "http://127.0.0.1:9", Token: "token", BindHost: "0.0.0.0",
+			}
+			request := gateRequest(tc.method, tc.target, tc.body, tc.origin, "127.0.0.1:9")
+			request.Host = tc.host
+			response := httptest.NewRecorder()
+			gate.handler().ServeHTTP(response, request)
+			require.Equal(t, tc.wantStatus, response.Code, response.Body.String())
+			if tc.wantBody != "" {
+				assert.Contains(t, response.Body.String(), tc.wantBody)
+			}
 		})
 	}
 }

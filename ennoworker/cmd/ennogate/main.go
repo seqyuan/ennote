@@ -57,6 +57,7 @@ func run() error {
 		hostname = "127.0.0.1"
 	}
 	access, err := resolveGateAccess(gateAccessInput{
+		HomeDir:          home,
 		Hostname:         hostname,
 		TLSCert:          os.Getenv("ENNOTE_TLS_CERT"),
 		TLSKey:           os.Getenv("ENNOTE_TLS_KEY"),
@@ -105,9 +106,9 @@ func run() error {
 		Handler: gate.handler(), ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout: 30 * time.Second, WriteTimeout: 0, IdleTimeout: 90 * time.Second,
 	}
-	if isWildcardBindHost(access.Host) && len(allowedHosts) == 0 {
-		slog.Info("LAN access via a hostname requires ENNOTE_GATE_ALLOWED_HOSTS; loopback names and IP literals are always allowed",
-			"hint", "ENNOTE_GATE_ALLOWED_HOSTS=ennote.example")
+	if isWildcardBindHost(access.Host) {
+		slog.Info("LAN access is on; any hostname works once a password is set",
+			"host", access.Host, "extraHosts", len(allowedHosts))
 	}
 	slog.Info("ennogate ready",
 		"url", access.Scheme()+"://"+net.JoinHostPort(access.Host, port),
@@ -144,81 +145,6 @@ func run() error {
 		runErr = err
 	}
 	return runErr
-}
-
-type gateAccessInput struct {
-	Hostname         string
-	TLSCert          string
-	TLSKey           string
-	AllowLAN         string
-	AllowInsecureLAN string
-}
-
-type gateAccess struct {
-	Host         string
-	TLS          bool
-	TLSCert      string
-	TLSKey       string
-	InsecureLAN  bool
-	SecureCookie bool
-}
-
-func (a gateAccess) Scheme() string {
-	if a.TLS {
-		return "https"
-	}
-	return "http"
-}
-
-// resolveGateAccess enforces the LAN safety policy: loopback is always allowed,
-// while any non-loopback bind requires ENNOTE_ALLOW_LAN=1 plus either a TLS
-// certificate pair or an explicit acknowledgment that traffic will be plaintext.
-func resolveGateAccess(input gateAccessInput) (gateAccess, error) {
-	host := strings.TrimSpace(input.Hostname)
-	if host == "" {
-		return gateAccess{}, errors.New("ENNOTE_HOSTNAME must not be empty")
-	}
-	tlsConfigured := input.TLSCert != "" || input.TLSKey != ""
-	if tlsConfigured && (input.TLSCert == "" || input.TLSKey == "") {
-		return gateAccess{}, errors.New("ENNOTE_TLS_CERT and ENNOTE_TLS_KEY must be set together")
-	}
-	access := gateAccess{
-		Host:         host,
-		TLS:          tlsConfigured,
-		TLSCert:      input.TLSCert,
-		TLSKey:       input.TLSKey,
-		SecureCookie: tlsConfigured,
-	}
-	if isLoopbackHost(host) {
-		return access, nil
-	}
-	if input.AllowLAN != "1" {
-		return gateAccess{}, fmt.Errorf("refusing to bind non-loopback host %q: set ENNOTE_ALLOW_LAN=1 to enable LAN access", host)
-	}
-	if tlsConfigured {
-		return access, nil
-	}
-	if input.AllowInsecureLAN != "1" {
-		return gateAccess{}, fmt.Errorf("refusing plaintext LAN access on %q: set ENNOTE_TLS_CERT/ENNOTE_TLS_KEY for TLS, or ENNOTE_ALLOW_INSECURE_LAN=1 to accept the risk", host)
-	}
-	access.InsecureLAN = true
-	return access, nil
-}
-
-// isLoopbackHost mirrors isLoopbackHostname in bin/ennote.js: the CLI and the
-// gate sit on the same loopback trust boundary, so both spellings have to agree
-// on what counts as loopback. Keep the two implementations in sync.
-func isLoopbackHost(host string) bool {
-	if strings.EqualFold(host, "localhost") {
-		return true
-	}
-	address := net.ParseIP(strings.Trim(host, "[]"))
-	return address != nil && address.IsLoopback()
-}
-
-func isWildcardBindHost(host string) bool {
-	address := net.ParseIP(strings.Trim(strings.TrimSpace(host), "[]"))
-	return address != nil && address.IsUnspecified()
 }
 
 type managedWorker struct {
@@ -495,33 +421,56 @@ func (g *Gate) handler() http.Handler {
 // hostGuard is the outermost layer: it rejects requests whose Host header cannot
 // belong to a legitimate client, before CSRF and authentication run. CSRF only
 // compares Origin to r.Host, and isLoopbackRequest only inspects RemoteAddr, so a
-// DNS name rebound to 127.0.0.1 satisfies both; pinning Host closes that hole.
+// DNS name rebound to 127.0.0.1 satisfies both; pinning Host closes that hole
+// while the install is still unclaimed.
 func (g *Gate) hostGuard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host := normalizeHost(r.Host)
-		if g.allowsHost(host) {
+		// An unreadable auth file must fail closed: treat it as "no password yet"
+		// rather than as permission to skip the guard.
+		_, configured, authErr := g.authHash()
+		if authErr != nil {
+			configured = false
+		}
+		if g.allowsHost(host, configured) {
 			next.ServeHTTP(w, r)
 			return
 		}
 		writeJSON(w, http.StatusForbidden, map[string]any{
 			"error": map[string]string{
 				"code": "host_not_allowed",
-				"message": fmt.Sprintf("host %q is not allowed; access via %s, or set ENNOTE_GATE_ALLOWED_HOSTS",
+				"message": fmt.Sprintf("host %q is not allowed before password setup; access via %s, or set ENNOTE_GATE_ALLOWED_HOSTS",
 					host, g.accessURL()),
 			},
 		})
 	})
 }
 
-// allowsHost accepts loopback names, any IP literal and explicitly configured DNS
-// names. A browser only sends an IP literal as Host when the page origin is that
-// same IP, so literals are not a DNS-rebinding surface, and always accepting them
+// allowsHost accepts loopback names and any IP literal always, and — once a local
+// password exists — any Host at all.
+//
+// Why the guard can relax after setup: rebinding an attacker domain to 127.0.0.1
+// only ever bought two things, claiming an unpassworded install through /setup
+// and riding the victim's session. The first is gone because a LAN bind now
+// requires a password (resolveGateAccess) and /setup itself is loopback-only and
+// single-shot. The second never worked: session cookies are host-only, so the
+// rebound origin receives none, login is rate-limited per client IP, and CSRF
+// still compares Origin to Host. What remains is a login page an attacker can
+// already reach by IP, so demanding a hostname allowlist past that point only
+// cost operators a startup parameter.
+//
+// Before setup the allowlist still applies, and IP literals stay allowed in both
+// states: a browser only sends an IP literal as Host when the page origin is that
+// same IP, so literals are not a rebinding surface, and always accepting them
 // keeps a broken allowlist from locking the operator out of the gate.
-func (g *Gate) allowsHost(host string) bool {
+func (g *Gate) allowsHost(host string, configured bool) bool {
 	if host == "" {
 		return false
 	}
 	if isLoopbackHost(host) || net.ParseIP(host) != nil {
+		return true
+	}
+	if configured {
 		return true
 	}
 	for _, allowed := range g.AllowedHosts {
@@ -539,7 +488,11 @@ func (g *Gate) accessURL() string {
 	if host == "" || isWildcardBindHost(host) {
 		host = "127.0.0.1"
 	}
-	return "http://" + net.JoinHostPort(host, g.Port)
+	scheme := "http"
+	if g.SecureCookie {
+		scheme = "https"
+	}
+	return scheme + "://" + net.JoinHostPort(host, g.Port)
 }
 
 func (g *Gate) requireAuth(next http.HandlerFunc) http.HandlerFunc {

@@ -46,7 +46,9 @@ curl -s http://127.0.0.1:45131/api/worker/v1/health/ready
 
 ## 用主机名访问局域网返回 403
 
-这是 0.6.0 起的 Host 校验。要么改用 IP 访问，要么显式放行主机名：
+这只会在**还没设本机密码**时出现：此时 Host 校验只放行 loopback 名和 IP 字面量。
+设好密码（`ennote passwd`）后，任意主机名都能直接用，不需要白名单。
+确实需要在设密码之前用主机名，才需要显式放行：
 
 ```bash
 ENNOTE_GATE_ALLOWED_HOSTS=myhost.local ennote start

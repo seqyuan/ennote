@@ -16,6 +16,14 @@ Worker **永远只监听 loopback**，这是硬性约束：它不参与任何账
 
 ## 让局域网能访问
 
+先设本机密码——非 loopback 绑定要求它已经存在：
+
+```bash
+ennote passwd    # 或先以 loopback 启动，在浏览器 /setup 里设置
+```
+
+然后：
+
 ```bash
 ENNOTE_HOSTNAME=0.0.0.0 ENNOTE_ALLOW_LAN=1 \
 ENNOTE_TLS_CERT=/path/cert.pem ENNOTE_TLS_KEY=/path/key.pem \
@@ -25,31 +33,38 @@ ennote start
 三道闸门，缺一不可：
 
 1. `ENNOTE_ALLOW_LAN=1` —— 绑定非 loopback 地址必须显式声明，否则**拒绝启动**
-2. TLS —— 没有证书时必须同时设 `ENNOTE_ALLOW_INSECURE_LAN=1` 才会启动（明文意味着密码和
+2. 本机密码已设置 —— `~/.ennote/config/auth.json` 不存在时同样**拒绝启动**。未设密码的安装是
+   DNS rebinding 唯一还能抢走的东西，所以这一步被前置到绑定之前
+3. TLS —— 没有证书时必须同时设 `ENNOTE_ALLOW_INSECURE_LAN=1` 才会启动（明文意味着密码和
    7 天 cookie 会明文过网，只建议在可信网络里临时这样用）
-3. Host 白名单 —— 见下一节
 
-## Host 校验（0.6.0 起）
+## Host 校验：设密码前严格，设密码后放开
 
 每个请求都会检查 `Host` 头，防止 DNS rebinding：攻击者可以让自己的域名解析到 `127.0.0.1`，
-再用一个网页对你的浏览器发请求，如果没有这项检查，全新安装可能被第三方抢先设密码。
-
-规则：
+再用一个网页对你的浏览器发请求。规则按「有没有密码」分两段：
 
 - **IP 字面量永远放行**：`http://192.168.1.5:45131` 可以
 - **loopback 名放行**：`localhost`、`127.0.0.1`、`[::1]`
-- **用主机名访问需要显式列入白名单**，否则返回 403：
+- **设密码之前**，其它主机名一律 403；确实需要时可以用 `ENNOTE_GATE_ALLOWED_HOSTS` 追加放行
+- **设密码之后**，任意主机名都能用，不需要任何额外参数：
 
 ```bash
+# 设过密码后，这样就够了
 ENNOTE_HOSTNAME=0.0.0.0 ENNOTE_ALLOW_LAN=1 \
-ENNOTE_GATE_ALLOWED_HOSTS=myhost.local,ennote.lan \
+ENNOTE_TLS_CERT=/path/cert.pem ENNOTE_TLS_KEY=/path/key.pem \
 ennote start
+# 然后 http://myhost.local:45131 直接可用
 ```
 
-!!! warning "升级到 0.6.0 之后"
-    如果你以前用 `http://myhost.local:45131` 这样的主机名访问局域网，升级后会看到 403。
-    两个选择：改用 IP 访问，或者把那个主机名放进 `ENNOTE_GATE_ALLOWED_HOSTS`。
-    这不是故障，是有意收紧。
+为什么设密码后可以放开：rebinding 能赢的只有两件事——抢占还没设密码的 `/setup`，以及借用受害者
+的会话。前者已经被「局域网必须先有密码」和「`/setup` 只接受 loopback、且只能设一次」堵死；后者
+从来不成立：会话 cookie 按 host 归属，rebind 后的源一个也拿不到，登录按客户端 IP 限流，CSRF 仍然
+比较 Origin 与 Host。剩下的只是一个攻击者本来就能用 IP 打开的登录页。
+
+!!! note "0.6.0 的白名单要求已经放宽"
+    以前用 `http://myhost.local:45131` 访问必须把主机名写进 `ENNOTE_GATE_ALLOWED_HOSTS`，否则 403。
+    现在只要设过本机密码就可以直接访问。该变量仍然被解析，只服务于「还没设密码就想用主机名」
+    这一种少数场景。
 
 ## 凭据与密钥
 
@@ -76,7 +91,7 @@ Ennote 可以在完全离线的环境里长期使用。远程访问、账号、R
 
 ## 清单：把 Ennote 暴露到局域网前
 
+- [ ] 先设本机密码（`ennote passwd`），再开放局域网
 - [ ] 用 TLS，别用 `ENNOTE_ALLOW_INSECURE_LAN`
-- [ ] 只把需要的主机名写进 `ENNOTE_GATE_ALLOWED_HOSTS`，不要图省事写成通配
 - [ ] 确认路由器没有把 45131 端口映射到公网——Ennote 不是为公网暴露设计的
 - [ ] 定期看一眼 `~/.ennote/logs/ennote.log`

@@ -131,7 +131,7 @@ v0.1.x 的旧数据库（`data/ennote.db`）不再被读取，但也不会被删
 
 ### 局域网访问
 
-默认只监听 `127.0.0.1`。需要从局域网打开时：
+默认只监听 `127.0.0.1`。需要从局域网打开时，先设本机密码（`ennote passwd`，或先以 loopback 启动在浏览器里完成设置），再：
 
 ```bash
 # 推荐：TLS 终止在 ennogate，cookie 带 Secure
@@ -142,17 +142,17 @@ ENNOTE_TLS_CERT=/path/cert.pem ENNOTE_TLS_KEY=/path/key.pem ennogate
 ENNOTE_HOSTNAME=0.0.0.0 ENNOTE_ALLOW_LAN=1 ENNOTE_ALLOW_INSECURE_LAN=1 ennogate
 ```
 
-非 loopback 地址在缺少 `ENNOTE_ALLOW_LAN=1` 时会拒绝启动；缺少 TLS 且没有 `ENNOTE_ALLOW_INSECURE_LAN=1` 时同样拒绝启动。
+非 loopback 地址在缺少 `ENNOTE_ALLOW_LAN=1` 时会拒绝启动；本机密码尚未设置时同样拒绝启动；缺少 TLS 且没有 `ENNOTE_ALLOW_INSECURE_LAN=1` 时也一样。
 
-ennogate 对每个请求校验 `Host` 头（防 DNS rebinding）：`localhost`、loopback 地址和任意 IP 字面量始终放行；用主机名（含反向代理、自定义 DNS 名）访问时必须显式列入 `ENNOTE_GATE_ALLOWED_HOSTS`（逗号分隔），否则返回 403，请改用 IP 或 `127.0.0.1` 访问：
+ennogate 对每个请求校验 `Host` 头（防 DNS rebinding），规则按「有没有密码」分两段：`localhost`、loopback 地址和任意 IP 字面量始终放行；**设密码之前**其它主机名返回 403，**设密码之后**任意主机名（含 `myhost.local` 这类 mDNS 名、反向代理域名）都可直接访问，不需要额外参数。
+
+原因是 rebinding 能赢的只有「抢占未设密码的 `/setup`」和「借用受害者会话」：前者被「局域网必须先有密码」+「`/setup` 只接受 loopback 且只能设一次」堵死，后者从来不成立（cookie 按 host 归属、登录按 IP 限流、CSRF 仍比较 Origin 与 Host）。
+
+`ENNOTE_GATE_ALLOWED_HOSTS`（逗号分隔）仍然被解析，只用于「还没设密码就想用主机名访问」这一种少数场景：
 
 ```bash
-ENNOTE_HOSTNAME=0.0.0.0 ENNOTE_ALLOW_LAN=1 \
-ENNOTE_GATE_ALLOWED_HOSTS=ennote.example \
-ENNOTE_TLS_CERT=/path/cert.pem ENNOTE_TLS_KEY=/path/key.pem ennogate
+ENNOTE_GATE_ALLOWED_HOSTS=ennote.example ennogate
 ```
-
-未设置 `ENNOTE_GATE_ALLOWED_HOSTS` 时，主机名访问（包括 `myhost.local` 这类 mDNS 名）一律 403：攻击者可以让自己的域名解析到 127.0.0.1，但无法让浏览器在 `Host` 头里写入一个未经授权的主机名。
 
 ### 工作区目录范围
 

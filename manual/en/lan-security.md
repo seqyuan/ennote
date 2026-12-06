@@ -16,6 +16,14 @@ a cloud failure cannot affect it.
 
 ## Exposing it to the LAN
 
+Set the local password first — a non-loopback bind requires it to exist already:
+
+```bash
+ennote passwd    # or start on loopback and complete /setup in the browser
+```
+
+Then:
+
 ```bash
 ENNOTE_HOSTNAME=0.0.0.0 ENNOTE_ALLOW_LAN=1 \
 ENNOTE_TLS_CERT=/path/cert.pem ENNOTE_TLS_KEY=/path/key.pem \
@@ -26,32 +34,41 @@ Three gates, all required:
 
 1. `ENNOTE_ALLOW_LAN=1` — binding a non-loopback address must be explicit, otherwise startup is
    **refused**
-2. TLS — without a certificate you must also set `ENNOTE_ALLOW_INSECURE_LAN=1` (plaintext means the
+2. A local password is already set — without `~/.ennote/config/auth.json` startup is **refused** too.
+   An unclaimed install is the only thing DNS rebinding could still take over, so this is checked
+   before the bind
+3. TLS — without a certificate you must also set `ENNOTE_ALLOW_INSECURE_LAN=1` (plaintext means the
    password and a 7-day cookie cross the network in the clear; only for a trusted network, briefly)
-3. Host allowlist — see below
 
-## Host validation (since 0.6.0)
+## Host validation: strict before setup, open after it
 
 Every request's `Host` header is checked, to stop DNS rebinding: an attacker can point their own
-domain at `127.0.0.1`, and without this check a fresh install could be taken over before you ever log
-in.
-
-Rules:
+domain at `127.0.0.1` and drive your browser against it. The rules depend on whether a password exists:
 
 - **IP literals are always allowed**: `http://192.168.1.5:45131` works
 - **loopback names are allowed**: `localhost`, `127.0.0.1`, `[::1]`
-- **hostnames must be listed explicitly**, otherwise the request gets 403:
+- **before a password is set**, any other hostname gets 403; `ENNOTE_GATE_ALLOWED_HOSTS` can admit
+  extra names if you really need them at that stage
+- **after a password is set**, any hostname works with no extra parameter:
 
 ```bash
+# Once a password exists, this is enough
 ENNOTE_HOSTNAME=0.0.0.0 ENNOTE_ALLOW_LAN=1 \
-ENNOTE_GATE_ALLOWED_HOSTS=myhost.local,ennote.lan \
+ENNOTE_TLS_CERT=/path/cert.pem ENNOTE_TLS_KEY=/path/key.pem \
 ennote start
+# and http://myhost.local:45131 just works
 ```
 
-!!! warning "After upgrading to 0.6.0"
-    If you used a hostname such as `http://myhost.local:45131` for LAN access, you will now get a 403.
-    Either browse by IP, or put that hostname in `ENNOTE_GATE_ALLOWED_HOSTS`. This is a deliberate
-    tightening, not a fault.
+Why it can relax after setup: rebinding only ever bought two things — claiming an unpassworded
+`/setup`, and riding the victim's session. The first is closed by "LAN requires a password" plus
+`/setup` being loopback-only and single-shot. The second never worked: session cookies are host-only,
+so the rebound origin receives none, login is rate-limited per client IP, and CSRF still compares
+Origin to Host. What remains is a login page an attacker could already open by IP.
+
+!!! note "The 0.6.0 allowlist requirement has been relaxed"
+    Reaching `http://myhost.local:45131` used to require listing the hostname in
+    `ENNOTE_GATE_ALLOWED_HOSTS` or it returned 403. Now any hostname works once a local password is
+    set. The variable is still parsed, for the narrow case of wanting hostname access before setup.
 
 ## Credentials and keys
 
@@ -83,8 +100,8 @@ constraint, not a best effort.
 
 ## Checklist before exposing Ennote to a LAN
 
+- [ ] Set the local password (`ennote passwd`) before opening the LAN
 - [ ] Use TLS; avoid `ENNOTE_ALLOW_INSECURE_LAN`
-- [ ] List only the hostnames you need in `ENNOTE_GATE_ALLOWED_HOSTS`, never a wildcard
 - [ ] Make sure your router does not forward port 45131 to the internet — Ennote is not designed for
       public exposure
 - [ ] Glance at `~/.ennote/logs/ennote.log` now and then

@@ -4,8 +4,9 @@
  * Runtime": `ennoworker` must remain loopback-only).
  *
  * `ennoworker` never exposes itself. LAN Web is a product mode of `ennogate`,
- * where `resolveGateAccess` requires ENNOTE_ALLOW_LAN=1 plus a TLS key pair
- * (or an explicit plaintext acknowledgment) before any non-loopback bind.
+ * where `resolveGateAccess` (cmd/ennogate/access.go) requires ENNOTE_ALLOW_LAN=1,
+ * an already-set local password, plus a TLS key pair (or an explicit plaintext
+ * acknowledgment) before any non-loopback bind.
  *
  * A blanket grep for "0.0.0.0" would miss the real regression and fail on
  * legitimate code, so the rule is four narrow checks:
@@ -26,14 +27,14 @@ import { join, relative } from "node:path";
 
 const ROOT = process.cwd();
 const CONFIG_FILE = "ennoworker/internal/config/config.go";
-const GATE_FILE = "ennoworker/cmd/ennogate/main.go";
+const GATE_POLICY_FILE = "ennoworker/cmd/ennogate/access.go";
 
 // The two listeners in the tree today. A new call site fails the guard until
 // it is reviewed and gets an entry here with the reason it cannot be reached
 // from outside loopback.
 const ALLOWED_LISTENERS = new Map([
   ["ennoworker/cmd/ennoworker/main_v2.go", "listens on cfg.ListenAddr, which internal/config builds from 127.0.0.1"],
-  ["ennoworker/cmd/ennogate/main.go", "LAN bind is gated by resolveGateAccess (ENNOTE_ALLOW_LAN plus TLS)"],
+  ["ennoworker/cmd/ennogate/main.go", "LAN bind is gated by resolveGateAccess in access.go (ENNOTE_ALLOW_LAN, a set password, plus TLS)"],
 ]);
 
 // `"0.0.0.0"`, `"0.0.0.0:8080"`, `"::"`, `"[::]:8080"`.
@@ -120,13 +121,13 @@ for (const file of ALLOWED_LISTENERS.keys()) {
 }
 
 // 4. The gate keeps the LAN policy that makes a non-loopback bind safe.
-const gateSource = read(GATE_FILE);
+const gateSource = read(GATE_POLICY_FILE);
 if (gateSource === null) {
-  errors.push(`${GATE_FILE} is missing; the LAN bind policy cannot be verified`);
+  errors.push(`${GATE_POLICY_FILE} is missing; the LAN bind policy cannot be verified`);
 } else {
-  for (const required of ["func resolveGateAccess(", "ENNOTE_ALLOW_LAN"]) {
+  for (const required of ["func resolveGateAccess(", "ENNOTE_ALLOW_LAN", "passwordConfigured("]) {
     if (!gateSource.includes(required)) {
-      errors.push(`${GATE_FILE} no longer contains ${JSON.stringify(required)}; the LAN bind policy is what makes a non-loopback listener safe`);
+      errors.push(`${GATE_POLICY_FILE} no longer contains ${JSON.stringify(required)}; the LAN bind policy is what makes a non-loopback listener safe`);
     }
   }
 }

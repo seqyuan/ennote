@@ -48,7 +48,9 @@ curl -s http://127.0.0.1:45131/api/worker/v1/health/ready
 
 ## 403 when reaching the LAN by hostname
 
-That is the Host validation added in 0.6.0. Browse by IP, or allow the hostname explicitly:
+This only happens **before a local password is set**: at that stage Host validation admits loopback
+names and IP literals only. Once a password exists (`ennote passwd`), any hostname works with no
+allowlist. If you genuinely need hostname access before setup, admit it explicitly:
 
 ```bash
 ENNOTE_GATE_ALLOWED_HOSTS=myhost.local ennote start
