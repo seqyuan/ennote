@@ -1,7 +1,10 @@
 import { execFileSync } from "node:child_process";
+import { EventEmitter } from "node:events";
+import http from "node:http";
+import https from "node:https";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 const root = resolve(import.meta.dirname, "../..");
 const require = createRequire(import.meta.url);
@@ -15,6 +18,7 @@ const launcher = require(resolve(root, "bin/ennote.js")) as {
   };
   statePaths(home: string): { state: string; log: string; auth: string };
   serviceURL(hostname: string, port: string): string;
+  healthCheck(url: string, timeoutMs?: number): Promise<boolean>;
   validateRuntime(paths: { gate: string; worker: string; staticDir: string }): void;
   parseSHA256SUMS(text: string, filename: string): string;
   fileSHA256(filePath: string): string;
@@ -39,6 +43,53 @@ describe("ennote launcher", () => {
     expect(launcher.serviceURL("127.0.0.1", "45131")).toBe("http://127.0.0.1:45131");
     expect(launcher.serviceURL("0.0.0.0", "45131")).toBe("http://127.0.0.1:45131");
     expect(launcher.serviceURL("::1", "45131")).toBe("http://[::1]:45131");
+  });
+
+  it("advertises https exactly when the gate has a certificate pair", () => {
+    const previous = { cert: process.env.ENNOTE_TLS_CERT, key: process.env.ENNOTE_TLS_KEY };
+    try {
+      process.env.ENNOTE_TLS_CERT = "/tls/cert.pem";
+      process.env.ENNOTE_TLS_KEY = "/tls/key.pem";
+      expect(launcher.serviceURL("0.0.0.0", "45131")).toBe("https://127.0.0.1:45131");
+      // Half a pair is not TLS: ennogate refuses to start, so neither may the URL.
+      process.env.ENNOTE_TLS_KEY = "";
+      expect(launcher.serviceURL("0.0.0.0", "45131")).toBe("http://127.0.0.1:45131");
+    } finally {
+      if (previous.cert === undefined) delete process.env.ENNOTE_TLS_CERT;
+      else process.env.ENNOTE_TLS_CERT = previous.cert;
+      if (previous.key === undefined) delete process.env.ENNOTE_TLS_KEY;
+      else process.env.ENNOTE_TLS_KEY = previous.key;
+    }
+  });
+
+  // Regression: the probe used to be http-only, so `ennote start` with TLS killed
+  // the gate it had just launched once the 45s readiness window expired.
+  it("probes a TLS gate over https and accepts its self-signed certificate", async () => {
+    const { calls, restore } = stubHealthTransport(https, 200, '{"status":"ok"}');
+    const plain = vi.spyOn(http, "get");
+    try {
+      await expect(launcher.healthCheck("https://127.0.0.1:45131")).resolves.toBe(true);
+      expect(calls).toHaveLength(1);
+      expect(calls[0].url).toBe("https://127.0.0.1:45131/api/health");
+      expect(calls[0].options).toEqual({ rejectUnauthorized: false });
+      expect(plain).not.toHaveBeenCalled();
+    } finally {
+      restore();
+      plain.mockRestore();
+    }
+  });
+
+  it("still probes a plaintext gate over http and reports an unhealthy answer", async () => {
+    const { calls, restore } = stubHealthTransport(http, 503, "{}");
+    const secure = vi.spyOn(https, "get");
+    try {
+      await expect(launcher.healthCheck("http://127.0.0.1:45131")).resolves.toBe(false);
+      expect(calls[0].url).toBe("http://127.0.0.1:45131/api/health");
+      expect(secure).not.toHaveBeenCalled();
+    } finally {
+      restore();
+      secure.mockRestore();
+    }
   });
 
   it("uses the same authentication file as ennogate", () => {
@@ -81,3 +132,32 @@ describe("ennote launcher", () => {
     expect(version.trim()).toBe(pkg.version);
   });
 });
+
+// stubHealthTransport replaces one transport's get() with an in-memory response,
+// so the probe's scheme, path and TLS options can be pinned without a certificate
+// or a listening socket.
+function stubHealthTransport(transport: typeof http | typeof https, statusCode: number, body: string) {
+  const calls: Array<{ url: string; options: unknown }> = [];
+  const spy = vi.spyOn(transport, "get").mockImplementation(((
+    url: string,
+    options: unknown,
+    callback: (response: EventEmitter & { statusCode: number; setEncoding: () => void }) => void,
+  ) => {
+    calls.push({ url: String(url), options });
+    const response = Object.assign(new EventEmitter(), {
+      statusCode,
+      setEncoding: () => {},
+    });
+    const request = Object.assign(new EventEmitter(), {
+      setTimeout: () => {},
+      destroy: () => {},
+    });
+    callback(response);
+    queueMicrotask(() => {
+      response.emit("data", body);
+      response.emit("end");
+    });
+    return request;
+  }) as unknown as typeof http.get);
+  return { calls, restore: () => spy.mockRestore() };
+}

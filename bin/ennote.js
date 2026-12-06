@@ -190,7 +190,16 @@ function healthCheck(url, timeoutMs = 2_000) {
       settled = true;
       resolve(value);
     };
-    const request = http.get(`${url}/api/health`, (response) => {
+    const target = String(url ?? "");
+    // The gate speaks HTTPS whenever ENNOTE_TLS_CERT/ENNOTE_TLS_KEY are set, and
+    // a LAN certificate is normally self-signed. Probing it over http made the
+    // CLI declare a healthy TLS gate dead and kill it 45s after starting it.
+    // This probe sends no credentials and only asks whether /api/health answers,
+    // so it skips chain verification; browsers still enforce TLS on every real
+    // request.
+    const secure = target.startsWith("https://");
+    const options = secure ? { rejectUnauthorized: false } : {};
+    const request = (secure ? https : http).get(`${target}/api/health`, options, (response) => {
       let body = "";
       response.setEncoding("utf8");
       response.on("data", (chunk) => { body += chunk; });
@@ -226,10 +235,20 @@ async function waitForExit(pid, timeoutMs) {
   return !isPidAlive(pid);
 }
 
+// tlsConfigured mirrors ennogate's rule (resolveGateAccess): the gate serves
+// HTTPS exactly when both certificate variables are present. Read at call time
+// so a wrapper that exports them still affects this process.
+function tlsConfigured() {
+  return Boolean(
+    String(process.env.ENNOTE_TLS_CERT ?? "").trim() &&
+    String(process.env.ENNOTE_TLS_KEY ?? "").trim(),
+  );
+}
+
 function serviceURL(hostname, port) {
   const displayHost = hostname === "0.0.0.0" ? "127.0.0.1" : hostname;
   const urlHost = displayHost.includes(":") && !displayHost.startsWith("[") ? `[${displayHost}]` : displayHost;
-  return `http://${urlHost}:${port}`;
+  return `${tlsConfigured() ? "https" : "http"}://${urlHost}:${port}`;
 }
 
 function createLogger(logFile, quiet) {
@@ -391,6 +410,14 @@ async function startService(options) {
     throw new Error(`ennogate process ${existing.pid} is alive but unhealthy`);
   }
   if (existing) removeFile(files.state);
+  // Same precondition ennogate enforces (resolveGateAccess). Checking it here
+  // turns a 45s "did not become ready" timeout into an actionable message.
+  if (!isLoopbackHostname(hostname) && !fs.existsSync(files.auth)) {
+    throw new Error(
+      "LAN access requires a local password first: run `ennote passwd`, " +
+      "or start on loopback and complete setup in the browser",
+    );
+  }
   if (!await canBind(port, hostname)) throw new Error(`Port ${port} is already in use on ${hostname}`);
 
   const pkg = JSON.parse(fs.readFileSync(path.join(packageDir, "package.json"), "utf8"));
