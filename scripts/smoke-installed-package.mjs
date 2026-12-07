@@ -236,6 +236,18 @@ try {
     await waitForDead(offlineState.pid);
   }
 
+  // Default posture is LAN, and a LAN bind requires a password. Without a TTY
+  // there is nobody to prompt, so the CLI must refuse with an actionable message
+  // rather than start an unclaimed gate on the network.
+  const unclaimedHome = resolve(temporary, "unclaimed-home");
+  const unclaimed = run(process.execPath, [activeCLI, "start", "--port", String(await freePort()), "--json"], {
+    env: { ...process.env, ENNOTE_HOME: unclaimedHome, ENNOTE_SANDBOX: "none" },
+    expectedStatus: 1,
+  });
+  if (!unclaimed.stderr.includes("requires a local password")) {
+    throw new Error(`default LAN start without a password did not refuse clearly: ${unclaimed.stderr}`);
+  }
+
   const conflictHome = resolve(temporary, "conflict-home");
   const blocker = createServer();
   await new Promise((resolveListen, reject) => {
@@ -243,7 +255,9 @@ try {
     blocker.listen(0, "127.0.0.1", resolveListen);
   });
   const conflictPort = blocker.address().port;
-  const conflict = run(process.execPath, [activeCLI, "start", "--port", String(conflictPort), "--json"], {
+  // Loopback keeps this case about the port: a fresh conflict-home has no
+  // password, and the LAN precondition would otherwise fire first.
+  const conflict = run(process.execPath, [activeCLI, "start", "--port", String(conflictPort), "--hostname", "127.0.0.1", "--json"], {
     env: { ...process.env, ENNOTE_HOME: conflictHome, ENNOTE_SANDBOX: "none" },
     expectedStatus: 1,
   });
