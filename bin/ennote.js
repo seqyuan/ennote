@@ -9,7 +9,6 @@ const https = require("node:https");
 const net = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
-const readline = require("node:readline");
 const { parseArgs } = require("node:util");
 
 const DEFAULT_PORT = "45131";
@@ -910,24 +909,54 @@ function formatPackList(summaries) {
   return lines.join("\n");
 }
 
+// askPassword reads a secret without echoing it. readline.question echoes every
+// keystroke, which put the password on screen and into terminal scrollback; raw
+// mode with no echo keeps it off both. Streams are injectable so the no-echo
+// contract is testable without a TTY.
+function askPassword(question, { input = process.stdin, output = process.stderr } = {}) {
+  return new Promise((resolve, reject) => {
+    const wasRaw = Boolean(input.isRaw);
+    let value = "";
+    const finish = (error) => {
+      input.removeListener("data", onData);
+      try { input.setRawMode(wasRaw); } catch {}
+      input.pause();
+      output.write("\n");
+      if (error) reject(error);
+      else resolve(value);
+    };
+    const onData = (chunk) => {
+      for (const ch of String(chunk)) {
+        if (ch === "\r" || ch === "\n" || ch === "\u0004") return finish();
+        if (ch === "\u0003") return finish(new Error("Password input cancelled"));
+        if (ch === "\u007f" || ch === "\b") { value = value.slice(0, -1); continue; }
+        if (ch === "\u0015") { value = ""; continue; }
+        // Anything else control-shaped is ignored, never echoed.
+        if (ch >= " ") value += ch;
+      }
+    };
+    input.setEncoding("utf8");
+    // Raw mode before the prompt: a fast typist (or a paste) must not land in the
+    // window where the terminal still echoes.
+    input.setRawMode(true);
+    input.resume();
+    output.write(question);
+    input.on("data", onData);
+  });
+}
+
 // promptPassword collects and stores a new local password. Shared by
 // `ennote passwd` and the first-run path in startService so both enforce the
 // gate's bounds and write the same 0600 bcrypt file.
 async function promptPassword(home) {
   const authFile = statePaths(home).auth;
   ensureDirectory(path.dirname(authFile));
-  const prompt = readline.createInterface({ input: process.stdin, output: process.stderr, terminal: true });
-  const ask = (question) => new Promise((resolve) => prompt.question(question, resolve));
-  try {
-    const password = await ask("Enter password: ");
-    validatePassword(password);
-    const confirmation = await ask("Confirm password: ");
-    if (password !== confirmation) throw new Error("Passwords do not match");
-    const bcrypt = require("bcryptjs");
-    writeJSONAtomic(authFile, { hash: bcrypt.hashSync(password, 10) });
-  } finally {
-    prompt.close();
-  }
+  const password = await askPassword("Enter password: ");
+  validatePassword(password);
+  const confirmation = await askPassword("Confirm password: ");
+  if (password !== confirmation) throw new Error("Passwords do not match");
+  const bcrypt = require("bcryptjs");
+  writeJSONAtomic(authFile, { hash: bcrypt.hashSync(password, 10) });
 }
 
 async function setPassword(home, reset) {
@@ -1049,6 +1078,7 @@ module.exports = {
   serviceURL,
   defaultHostname: DEFAULT_HOSTNAME,
   validatePassword,
+  askPassword,
   tlsConfigured,
   validateRuntime,
   healthCheck,

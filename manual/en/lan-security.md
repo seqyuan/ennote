@@ -26,8 +26,8 @@ a cloud failure cannot affect it.
 
 When `ennote start` finds no local password yet:
 
-- **with a terminal (TTY)**: it prompts for the password and confirmation, writes
-  `~/.ennote/config/auth.json` (mode `0600`), and continues starting
+- **with a terminal (TTY)**: it prompts for the password and confirmation (**input is not echoed**),
+  writes `~/.ennote/config/auth.json` (mode `0600`), and continues starting
 - **without a terminal** (systemd, containers): it refuses to start and tells you to run
   `ennote passwd` first, or start with `-H 127.0.0.1` and complete setup in the browser
 

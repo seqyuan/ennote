@@ -20,6 +20,10 @@ const launcher = require(resolve(root, "bin/ennote.js")) as {
   serviceURL(hostname: string, port: string): string;
   defaultHostname: string;
   validatePassword(password: string): void;
+  askPassword(question: string, streams?: {
+    input: NodeJS.ReadStream & { isRaw?: boolean; setRawMode(mode: boolean): void };
+    output: { write(chunk: string): boolean };
+  }): Promise<string>;
   tlsConfigured(): boolean;
   healthCheck(url: string, timeoutMs?: number): Promise<boolean>;
   validateRuntime(paths: { gate: string; worker: string; staticDir: string }): void;
@@ -53,6 +57,51 @@ describe("ennote launcher", () => {
     const help = execFileSync(process.execPath, [resolve(root, "bin/ennote.js"), "--help"], { encoding: "utf8" });
     expect(help).toContain("-H 127.0.0.1");
     expect(help).toContain("Deprecated no-op");
+  });
+
+  it("never echoes the password while reading it", async () => {
+    const input = Object.assign(new EventEmitter(), {
+      isRaw: false,
+      setRawMode(this: { isRaw: boolean }, mode: boolean) { this.isRaw = mode; },
+      resume() {}, pause() {}, setEncoding() {},
+    });
+    const output = { writes: [] as string[], write(chunk: string) { this.writes.push(chunk); return true; } };
+    const pending = launcher.askPassword("Enter password: ", {
+      input: input as unknown as NodeJS.ReadStream & { isRaw?: boolean; setRawMode(mode: boolean): void },
+      output,
+    });
+    input.emit("data", "sup3r-secret");
+    input.emit("data", "\r");
+    await expect(pending).resolves.toBe("sup3r-secret");
+    // The only bytes written are the prompt and a newline: no echo, no mask chars.
+    expect(output.writes.join("")).toBe("Enter password: \n");
+    expect(input.isRaw).toBe(false);
+  });
+
+  it("handles backspace, line clear and Ctrl-C without echoing", async () => {
+    const makeInput = () => Object.assign(new EventEmitter(), {
+      isRaw: false,
+      setRawMode(this: { isRaw: boolean }, mode: boolean) { this.isRaw = mode; },
+      resume() {}, pause() {}, setEncoding() {},
+    });
+    const output = { writes: [] as string[], write(chunk: string) { this.writes.push(chunk); return true; } };
+    const streams = (input: EventEmitter) => ({
+      input: input as unknown as NodeJS.ReadStream & { isRaw?: boolean; setRawMode(mode: boolean): void },
+      output,
+    });
+
+    const editing = makeInput();
+    const edited = launcher.askPassword("Enter password: ", streams(editing));
+    editing.emit("data", "abc\u007f\u007fd"); // two backspaces -> "ad"
+    editing.emit("data", "\u0015ef\r");       // Ctrl-U clears, then "ef"
+    await expect(edited).resolves.toBe("ef");
+
+    const cancelled = makeInput();
+    const aborted = launcher.askPassword("Enter password: ", streams(cancelled));
+    cancelled.emit("data", "partial\u0003");
+    await expect(aborted).rejects.toThrow("cancelled");
+    expect(output.writes.join("")).not.toContain("partial");
+    expect(output.writes.join("")).not.toContain("abc");
   });
 
   it("enforces the gate's password bounds at the terminal too", () => {

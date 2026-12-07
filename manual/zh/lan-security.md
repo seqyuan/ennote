@@ -23,7 +23,7 @@ Worker **永远只监听 loopback**，这是硬性约束：它不参与任何账
 
 `ennote start` 发现还没有本机密码时：
 
-- **有终端（TTY）**：直接提示输入并确认，写入 `~/.ennote/config/auth.json`（`0600`），然后继续启动
+- **有终端（TTY）**：直接提示输入并确认（**输入不回显**），写入 `~/.ennote/config/auth.json`（`0600`），然后继续启动
 - **没有终端**（systemd、容器）：拒绝启动并提示先跑 `ennote passwd`，或先 `-H 127.0.0.1`
   在浏览器里完成设置
 
