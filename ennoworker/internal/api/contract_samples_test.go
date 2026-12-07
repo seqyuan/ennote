@@ -1994,13 +1994,11 @@ func TestContractSamples(t *testing.T) {
 		method: http.MethodGet, route: "/v1/packs", auth: true, status: http.StatusOK,
 	})
 
-	// Image attachment upload: the only multipart route, so the sample carries
-	// a raw body. A 1x1 PNG keeps sizeBytes/width/height constant. The upload
-	// handler uses server.Artifacts directly, whose original Session handle was
-	// closed by the 503 fixture above, so rebind it to the inspection Session.
-	uploadPath, err := server.SessionStores.SessionPath(inspectionSessionBody.ID)
-	require.NoError(t, err)
-	server.Artifacts = server.Artifacts.ForScope(inspectionDB, filepath.Join(uploadPath, "artifacts"))
+	// Image attachment upload: the only multipart route, so the sample carries a
+	// raw body. A 1x1 PNG keeps sizeBytes/width/height constant. The Session is
+	// named in the query, so Handler scopes the request the way production does —
+	// no rebinding of Artifacts by hand, which is what let a zero-value Service
+	// reach the handler unnoticed.
 	pngBytes, err := base64.StdEncoding.DecodeString(
 		"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
 	require.NoError(t, err)
@@ -2010,11 +2008,11 @@ func TestContractSamples(t *testing.T) {
 	require.NoError(t, err)
 	_, err = imagePart.Write(pngBytes)
 	require.NoError(t, err)
-	require.NoError(t, imageWriter.WriteField("sessionId", inspectionSessionBody.ID))
 	require.NoError(t, imageWriter.Close())
 	samples.record(contractSampleRequest{
 		method: http.MethodPost, route: "/v1/projects/{projectID}/attachments/images", auth: true,
 		values: projectRoute, rawBody: imageBody.Bytes(),
+		query:  map[string]string{"sessionId": inspectionSessionBody.ID},
 		header: map[string]string{"Content-Type": imageWriter.FormDataContentType()},
 		status: http.StatusCreated,
 	})

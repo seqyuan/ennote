@@ -171,10 +171,17 @@ func (s *Server) Handler() http.Handler {
 		next = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			scoped, err := s.scopeForRequest(r)
 			if err != nil {
-				if errors.Is(err, sql.ErrNoRows) || errors.Is(err, os.ErrNotExist) ||
-					errors.Is(err, store.ErrSessionNotFound) {
+				switch {
+				case errors.Is(err, ErrSessionScopeRequired):
+					// The route names its Session in the query string; without it there is
+					// no Session database to bind, and continuing would write through an
+					// unbound Service. Fail closed and say which parameter is missing.
+					writeError(w, r, http.StatusBadRequest, "session_scope_required",
+						"a sessionId query parameter is required to scope this request", false)
+				case errors.Is(err, sql.ErrNoRows), errors.Is(err, os.ErrNotExist),
+					errors.Is(err, store.ErrSessionNotFound):
 					writeError(w, r, http.StatusNotFound, "session_resource_not_found", "Session resource not found", false)
-				} else {
+				default:
 					writeInternal(w, r, err)
 				}
 				return
@@ -437,6 +444,11 @@ func (s *Server) uploadImage(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusServiceUnavailable, "artifact_service_unavailable", "artifact service is unavailable", true)
 		return
 	}
+	// The Session is a query parameter rather than a body field: Handler resolved
+	// the request scope from it before this handler ran, and withSessionDB bound
+	// Artifacts to that Session's database. Reading the same parameter here keeps
+	// the row and the file in the Session the request was scoped to.
+	sessionID := strings.TrimSpace(r.URL.Query().Get("sessionId"))
 	if err := r.ParseMultipartForm(12 << 20); err != nil {
 		writeError(w, r, http.StatusBadRequest, "invalid_image", err.Error(), false)
 		return
@@ -452,7 +464,7 @@ func (s *Server) uploadImage(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusBadRequest, "invalid_image", err.Error(), false)
 		return
 	}
-	artifact, err := s.Artifacts.StoreImage(r.Context(), r.PathValue("projectID"), r.FormValue("sessionId"), header.Filename, data)
+	artifact, err := s.Artifacts.StoreImage(r.Context(), r.PathValue("projectID"), sessionID, header.Filename, data)
 	if err != nil {
 		writeError(w, r, http.StatusBadRequest, "invalid_image", err.Error(), false)
 		return

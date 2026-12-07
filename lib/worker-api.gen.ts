@@ -8083,7 +8083,10 @@ export interface operations {
     };
     uploadImageAttachment: {
         parameters: {
-            query?: never;
+            query: {
+                /** @description Session the image belongs to; must belong to {projectID} */
+                sessionId: string;
+            };
             header?: never;
             path: {
                 projectID: components["parameters"]["ProjectID"];
@@ -8093,7 +8096,6 @@ export interface operations {
         requestBody: {
             content: {
                 "multipart/form-data": {
-                    sessionId: string;
                     /** Format: binary */
                     file: string;
                 };

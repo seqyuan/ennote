@@ -49,13 +49,16 @@ export function useAttachments(deps: {
   const uploadImage = useCallback(async (file: File) => {
     if (!selectedProject || !selectedSession) return;
     const data = new FormData();
-    data.set("sessionId", selectedSession);
     data.set("file", file);
     try {
       runtime.setStatus(encodeRunStatus("uploading_image"));
-      const artifact = await apiFetch<ImageArtifact>(`/v1/projects/${encodeURIComponent(selectedProject)}/attachments/images`, {
-        method: "POST", body: data,
-      });
+      // The Session travels in the query, not the multipart body: the Worker binds
+      // the Session database from the request scope before the handler reads the
+      // body, so a body field would arrive too late to scope the write.
+      const artifact = await apiFetch<ImageArtifact>(
+        `/v1/projects/${encodeURIComponent(selectedProject)}/attachments/images?sessionId=${encodeURIComponent(selectedSession)}`,
+        { method: "POST", body: data },
+      );
       setPendingImage(artifact);
       runtime.setError(null);
     } catch (reason) {

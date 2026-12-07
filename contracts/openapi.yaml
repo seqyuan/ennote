@@ -2392,15 +2392,23 @@ paths:
       - $ref: "#/components/parameters/ProjectID"
     post:
       operationId: uploadImageAttachment
+      # The Session is a query parameter, not a multipart field: the Worker binds
+      # the Session's database from the request scope before the handler runs,
+      # and it cannot read a multipart body to find the Session it is scoping.
+      parameters:
+        - name: sessionId
+          in: query
+          required: true
+          description: Session the image belongs to; must belong to {projectID}
+          schema: { type: string, minLength: 1 }
       requestBody:
         required: true
         content:
           multipart/form-data:
             schema:
               type: object
-              required: [sessionId, file]
+              required: [file]
               properties:
-                sessionId: { type: string }
                 file: { type: string, format: binary }
       responses:
         "201":

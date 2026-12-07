@@ -2,6 +2,7 @@ package api
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"net/http"
 	"path/filepath"
@@ -15,15 +16,22 @@ type requestOwner struct {
 	id   string
 }
 
+// ErrSessionScopeRequired reports a Session-owned route whose Session is not
+// addressable: the request cannot be scoped, so it must not reach a handler that
+// writes through a Session database.
+var ErrSessionScopeRequired = errors.New("session scope is required")
+
 func (s *Server) scopeForRequest(r *http.Request) (*Server, error) {
-	owner := ownerFromPath(r.URL.Path)
+	owner, err := ownerFromRequest(r)
+	if err != nil {
+		return nil, err
+	}
 	if owner == nil {
 		return s, nil
 	}
 	var (
 		db        *sql.DB
 		sessionID string
-		err       error
 	)
 	if owner.kind == "session" {
 		sessionID = owner.id
@@ -40,6 +48,37 @@ func (s *Server) scopeForRequest(r *http.Request) (*Server, error) {
 		return nil, err
 	}
 	return s.withSessionDB(db, sessionID), nil
+}
+
+// ownerFromRequest resolves the Session, or the Session-owned resource, that a
+// request must run against. The path names it for every route but one: the
+// project-level attachment upload, whose Session travels as a query parameter.
+//
+// That asymmetry is deliberate. This wrapper is the single place that binds a
+// Session database, and it runs before the handler, so it cannot read a
+// multipart body to find out which Session the body names — consuming the body
+// here would leave the handler nothing to parse. A missing parameter is
+// therefore a client error, never an unscoped fallthrough: the fallthrough would
+// hand the upload the process-wide Artifacts Service, whose database is nil.
+func ownerFromRequest(r *http.Request) (*requestOwner, error) {
+	if owner := ownerFromPath(r.URL.Path); owner != nil {
+		return owner, nil
+	}
+	if !isProjectAttachmentPath(r.URL.Path) {
+		return nil, nil
+	}
+	sessionID := strings.TrimSpace(r.URL.Query().Get("sessionId"))
+	if sessionID == "" {
+		return nil, fmt.Errorf("%w: %s requires a sessionId query parameter", ErrSessionScopeRequired, r.URL.Path)
+	}
+	return &requestOwner{kind: "session", id: sessionID}, nil
+}
+
+// isProjectAttachmentPath matches Project-level paths whose rows live in a
+// Session's database: /v1/projects/{projectID}/attachments/…
+func isProjectAttachmentPath(path string) bool {
+	parts := strings.Split(strings.Trim(path, "/"), "/")
+	return len(parts) >= 4 && parts[0] == "v1" && parts[1] == "projects" && parts[3] == "attachments"
 }
 
 func ownerFromPath(path string) *requestOwner {

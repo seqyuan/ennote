@@ -4,7 +4,7 @@
 # ErrorCode constants, and literal envelope codes. Do not edit by hand: run
 # `npm run generate:error-codes` and commit the diff, which makes a vocabulary
 # change visible in review instead of at runtime.
-# 289 codes.
+# 290 codes.
 active_runs_unavailable
 approval_checkpoint_invalid
 approval_conflict
@@ -243,6 +243,7 @@ session_events_unavailable
 session_not_found
 session_required
 session_resource_not_found
+session_scope_required
 session_state_conflict
 session_store_unavailable
 setup_required
