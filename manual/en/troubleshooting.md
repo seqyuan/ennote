@@ -58,10 +58,17 @@ ENNOTE_GATE_ALLOWED_HOSTS=myhost.local ennote start
 
 See [LAN and security](lan-security.md).
 
+## First start without a terminal is refused
+
+LAN access is the default and requires a local password. In a terminal, `ennote start` walks you
+through setting it; systemd, containers and other TTY-less environments refuse to start and say so.
+Run `ennote passwd` once, or start with `-H 127.0.0.1` and complete setup in the browser, then go
+back to the default start.
+
 ## The browser distrusts the certificate on LAN access
 
-`ennote start --lan` generates a self-signed certificate (`~/.ennote/tls/ennote.crt`) when you supply
-none. "Untrusted issuer" is expected, not a fault: continue anyway, or import that certificate into
+`ennote start` generates a self-signed certificate (`~/.ennote/tls/ennote.crt`) by default when you
+supply none. "Untrusted issuer" is expected, not a fault: continue anyway, or import that certificate into
 the client's trust store. Traffic is still encrypted and cookies still carry `Secure`. To use your
 own certificate, set `ENNOTE_TLS_CERT`/`ENNOTE_TLS_KEY` — they always take precedence over generation.
 

@@ -18,7 +18,8 @@ const launcher = require(resolve(root, "bin/ennote.js")) as {
   };
   statePaths(home: string): { state: string; log: string; auth: string };
   serviceURL(hostname: string, port: string): string;
-  resolveStartOptions(options: { hostname: string; lan?: boolean }): { hostname: string; lan: boolean };
+  defaultHostname: string;
+  validatePassword(password: string): void;
   tlsConfigured(): boolean;
   healthCheck(url: string, timeoutMs?: number): Promise<boolean>;
   validateRuntime(paths: { gate: string; worker: string; staticDir: string }): void;
@@ -47,10 +48,20 @@ describe("ennote launcher", () => {
     expect(launcher.serviceURL("::1", "45131")).toBe("http://[::1]:45131");
   });
 
-  it("turns --lan into a wildcard bind while an explicit --hostname still wins", () => {
-    expect(launcher.resolveStartOptions({ hostname: "127.0.0.1" })).toEqual({ hostname: "127.0.0.1", lan: false });
-    expect(launcher.resolveStartOptions({ hostname: "127.0.0.1", lan: true })).toEqual({ hostname: "0.0.0.0", lan: true });
-    expect(launcher.resolveStartOptions({ hostname: "192.168.1.5", lan: true })).toEqual({ hostname: "192.168.1.5", lan: true });
+  it("defaults to a LAN bind and keeps loopback one flag away", () => {
+    expect(launcher.defaultHostname).toBe("0.0.0.0");
+    const help = execFileSync(process.execPath, [resolve(root, "bin/ennote.js"), "--help"], { encoding: "utf8" });
+    expect(help).toContain("-H 127.0.0.1");
+    expect(help).toContain("Deprecated no-op");
+  });
+
+  it("enforces the gate's password bounds at the terminal too", () => {
+    expect(() => launcher.validatePassword("short")).toThrow("between 8 and 72 bytes");
+    expect(() => launcher.validatePassword("x".repeat(73))).toThrow("between 8 and 72 bytes");
+    expect(() => launcher.validatePassword("correct-horse")).not.toThrow();
+    // Bytes, not characters: a multi-byte password hits bcrypt's limit sooner.
+    expect(() => launcher.validatePassword("密".repeat(25))).toThrow("between 8 and 72 bytes");
+    expect(() => launcher.validatePassword("密".repeat(24))).not.toThrow();
   });
 
   it("treats certificate autogeneration as TLS for the advertised URL", () => {
@@ -154,6 +165,7 @@ describe("ennote launcher", () => {
     const help = execFileSync(process.execPath, [resolve(root, "bin/ennote.js"), "--help"], { encoding: "utf8" });
     expect(help).toContain("Start the ennogate service");
     expect(help).toContain("--lan");
+    expect(help).toContain("0.0.0.0");
     expect(help).not.toContain("Next.js");
     const pkg = require(resolve(root, "package.json")) as { version: string };
     const version = execFileSync(process.execPath, [resolve(root, "bin/ennote.js"), "--version"], { encoding: "utf8" });

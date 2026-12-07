@@ -13,7 +13,13 @@ const readline = require("node:readline");
 const { parseArgs } = require("node:util");
 
 const DEFAULT_PORT = "45131";
-const DEFAULT_HOSTNAME = "127.0.0.1";
+// LAN by default: `ennote start` opens the gate to the local network with TLS and
+// a password. Loopback is still one flag away: `ennote start -H 127.0.0.1`.
+const DEFAULT_HOSTNAME = "0.0.0.0";
+// Mirrors ennogate's setupPassword bounds so a password typed here is one the
+// gate would have accepted itself.
+const MIN_PASSWORD_BYTES = 8;
+const MAX_PASSWORD_BYTES = 72;
 const START_TIMEOUT_MS = 45_000;
 const STOP_TIMEOUT_MS = 15_000;
 const PACK_INSPECT_TIMEOUT_MS = 15_000;
@@ -247,12 +253,13 @@ function tlsConfigured() {
   );
 }
 
-// resolveStartOptions turns the single `--lan` intent into a bind address. An
-// explicit --hostname still wins, so `--lan -H 192.168.1.5` opens one NIC rather
-// than every interface.
-function resolveStartOptions({ hostname, lan }) {
-  if (!lan) return { hostname, lan: false };
-  return { hostname: hostname === DEFAULT_HOSTNAME ? "0.0.0.0" : hostname, lan: true };
+// validatePassword enforces the same bounds as the gate's /api/auth/setup.
+// Byte length, not character count: bcrypt truncates at 72 bytes.
+function validatePassword(password) {
+  const bytes = Buffer.byteLength(String(password ?? ""), "utf8");
+  if (bytes < MIN_PASSWORD_BYTES || bytes > MAX_PASSWORD_BYTES) {
+    throw new Error(`Password must be between ${MIN_PASSWORD_BYTES} and ${MAX_PASSWORD_BYTES} bytes`);
+  }
 }
 
 function serviceURL(hostname, port) {
@@ -409,10 +416,10 @@ async function ensureBinaries(home, pkg, log, platform = os.platform(), arch = o
 }
 
 async function startService(options) {
-  const { home, packageDir, port, json } = options;
-  const { hostname, lan } = resolveStartOptions(options);
+  const { home, packageDir, port, hostname, json } = options;
+  const lan = !isLoopbackHostname(hostname);
   if (lan) {
-    // One flag, three gates: the bind opt-in, and TLS via a certificate the gate
+    // The default posture: every interface, TLS via a certificate the gate
     // generates under ~/.ennote/tls when the operator supplied none. An explicit
     // ENNOTE_TLS_CERT/ENNOTE_TLS_KEY pair still takes precedence inside the gate.
     process.env.ENNOTE_ALLOW_LAN = "1";
@@ -428,13 +435,23 @@ async function startService(options) {
     throw new Error(`ennogate process ${existing.pid} is alive but unhealthy`);
   }
   if (existing) removeFile(files.state);
-  // Same precondition ennogate enforces (resolveGateAccess). Checking it here
-  // turns a 45s "did not become ready" timeout into an actionable message.
-  if (!isLoopbackHostname(hostname) && !fs.existsSync(files.auth)) {
-    throw new Error(
-      "LAN access requires a local password first: run `ennote passwd`, " +
-      "or start on loopback and complete setup in the browser",
-    );
+  // Same precondition ennogate enforces (resolveGateAccess). On a first run with
+  // a terminal, collect the password here instead of failing: LAN is the default,
+  // so "start" must not dead-end on a fresh install. Without a TTY (systemd,
+  // containers) there is nobody to ask, so say what to do instead.
+  if (lan && !fs.existsSync(files.auth)) {
+    if (process.stdin.isTTY && process.stderr.isTTY) {
+      console.error("First run: set the local password. LAN access is on by default, and this password is its only boundary.");
+      await promptPassword(home);
+    } else {
+      throw new Error(
+        "LAN access requires a local password first: run `ennote passwd` in a terminal, " +
+        "or start on loopback (`ennote start -H 127.0.0.1`) and complete setup in the browser",
+      );
+    }
+  }
+  if (lan) {
+    log(`LAN access is on: every device on this network can reach ${url}; the local password is the only access boundary`);
   }
   if (!await canBind(port, hostname)) throw new Error(`Port ${port} is already in use on ${hostname}`);
 
@@ -893,6 +910,26 @@ function formatPackList(summaries) {
   return lines.join("\n");
 }
 
+// promptPassword collects and stores a new local password. Shared by
+// `ennote passwd` and the first-run path in startService so both enforce the
+// gate's bounds and write the same 0600 bcrypt file.
+async function promptPassword(home) {
+  const authFile = statePaths(home).auth;
+  ensureDirectory(path.dirname(authFile));
+  const prompt = readline.createInterface({ input: process.stdin, output: process.stderr, terminal: true });
+  const ask = (question) => new Promise((resolve) => prompt.question(question, resolve));
+  try {
+    const password = await ask("Enter password: ");
+    validatePassword(password);
+    const confirmation = await ask("Confirm password: ");
+    if (password !== confirmation) throw new Error("Passwords do not match");
+    const bcrypt = require("bcryptjs");
+    writeJSONAtomic(authFile, { hash: bcrypt.hashSync(password, 10) });
+  } finally {
+    prompt.close();
+  }
+}
+
 async function setPassword(home, reset) {
   const authFile = statePaths(home).auth;
   ensureDirectory(path.dirname(authFile));
@@ -901,19 +938,8 @@ async function setPassword(home, reset) {
     return { reset: true };
   }
   if (!process.stdin.isTTY) throw new Error("Password input requires an interactive terminal");
-  const prompt = readline.createInterface({ input: process.stdin, output: process.stderr, terminal: true });
-  const ask = (question) => new Promise((resolve) => prompt.question(question, resolve));
-  try {
-    const password = await ask("Enter password: ");
-    if (password.length < 4) throw new Error("Password must be at least 4 characters");
-    const confirmation = await ask("Confirm password: ");
-    if (password !== confirmation) throw new Error("Passwords do not match");
-    const bcrypt = require("bcryptjs");
-    writeJSONAtomic(authFile, { hash: bcrypt.hashSync(password, 10) });
-    return { reset: false };
-  } finally {
-    prompt.close();
-  }
+  await promptPassword(home);
+  return { reset: false };
 }
 
 function printHelp(version) {
@@ -935,9 +961,9 @@ Commands:
 
 Options:
   --port, -p      Browser-facing port (default ${DEFAULT_PORT})
-  --hostname, -H  Bind address (default ${DEFAULT_HOSTNAME})
-  --lan           LAN access: bind every interface, require a password, use TLS
-                  (generates ~/.ennote/tls/ennote.crt when no certificate is set)
+  --hostname, -H  Bind address (default ${DEFAULT_HOSTNAME}, i.e. LAN with TLS)
+                  Use -H 127.0.0.1 for loopback-only access
+  --lan           Deprecated no-op: LAN is the default since 0.36.0
   --json          Machine-readable output (prints the Worker data payload)
   --documents     pack inspect: include flow, hero, and skill source text
   --dry-run       pack install: plan only and write nothing
@@ -977,14 +1003,14 @@ async function main(argv = process.argv.slice(2)) {
   let result;
   switch (command) {
     case "start":
-      result = await startService({ home, packageDir, port: values.port, hostname: values.hostname, lan: values.lan, json: values.json });
+      result = await startService({ home, packageDir, port: values.port, hostname: values.hostname, json: values.json });
       break;
     case "stop":
       result = await stopService(home);
       break;
     case "restart":
       await stopService(home);
-      result = await startService({ home, packageDir, port: values.port, hostname: values.hostname, lan: values.lan, json: values.json });
+      result = await startService({ home, packageDir, port: values.port, hostname: values.hostname, json: values.json });
       break;
     case "status":
       result = await serviceStatus(home);
@@ -1021,7 +1047,8 @@ module.exports = {
   statePaths,
   workerStatePath,
   serviceURL,
-  resolveStartOptions,
+  defaultHostname: DEFAULT_HOSTNAME,
+  validatePassword,
   tlsConfigured,
   validateRuntime,
   healthCheck,

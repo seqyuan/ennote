@@ -91,11 +91,12 @@ Schema migrations are versioned and run automatically. Upgrading never deletes e
 
 | Command | Purpose |
 |---|---|
-| `ennote start` | start the service (default `127.0.0.1:45131`) |
-| `ennote start --lan` | LAN access: bind every interface, generate a TLS certificate (password required first) |
+| `ennote start` | start the service (LAN HTTPS by default, `0.0.0.0:45131`; first run walks you through the password) |
+| `ennote start -H 127.0.0.1` | loopback only, not exposed to the LAN |
 | `ennote stop` | stop it |
 | `ennote status` | whether it runs, the URL, the binary actually serving |
 | `ennote passwd` | reset or remove the local UI password |
 | `ennote pack inspect <path>` | show what an Agent Pack would install, without changing anything |
 
-Reaching it from another machine? `ennote start --lan` is the whole setup; details in [LAN and security](lan-security.md).
+Reaching it from another machine? That is the default (open `https://<host IP>:45131` from the same
+subnet); use `-H 127.0.0.1` to go back to loopback. Details in [LAN and security](lan-security.md).

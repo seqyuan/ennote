@@ -56,9 +56,15 @@ ENNOTE_GATE_ALLOWED_HOSTS=myhost.local ennote start
 
 详见 [局域网与安全](lan-security.md)。
 
+## 无终端的首次启动被拒绝
+
+默认局域网访问要求先有本机密码。在终端里跑 `ennote start` 会直接引导你设置；
+systemd、容器等没有 TTY 的场景会拒绝启动并提示。先跑一次 `ennote passwd`，
+或先 `ennote start -H 127.0.0.1` 在浏览器里完成设置，再改回默认启动。
+
 ## 局域网访问时浏览器提示证书不受信任
 
-`ennote start --lan` 在没有提供证书时会生成自签证书（`~/.ennote/tls/ennote.crt`）。
+`ennote start` 默认在没有提供证书时生成自签证书（`~/.ennote/tls/ennote.crt`）。
 “不受信任的颁发者”是预期行为，不是故障：点继续访问，或把该证书导入客户端信任库。
 流量仍然是加密的，cookie 仍带 `Secure`。要用自己的证书，设 `ENNOTE_TLS_CERT`/`ENNOTE_TLS_KEY`，
 它们永远优先于自动生成。

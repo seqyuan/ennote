@@ -49,7 +49,7 @@ export const RECORDED_CEILINGS = {
   // extract the session itself, not to shave eight lines by splitting markup.
   "components/settings/GraphSettings.tsx": 508,
   "components/Composer.tsx": 550,
-  "ennoworker/cmd/ennogate/main.go": 926, // LAN access policy and host guard moved to access.go
+  "ennoworker/cmd/ennogate/main.go": 923, // LAN access policy, host guard and posture logging live in access.go
   "ennoworker/internal/store/approvals.go": 750,
   "ennoworker/internal/store/run_config_files.go": 594, // Hero resolution moved to run_config_hero.go
   "ennoworker/internal/store/mcp_profiles.go": 700,

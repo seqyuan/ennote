@@ -8,6 +8,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -124,6 +125,22 @@ func passwordConfigured(home string) bool {
 func isWildcardBindHost(host string) bool {
 	address := net.ParseIP(strings.Trim(strings.TrimSpace(host), "[]"))
 	return address != nil && address.IsUnspecified()
+}
+
+// logAccessPosture states what the chosen bind exposes. LAN is the default, so
+// the warning is not an edge case: one shared password stands between the network
+// and a runtime with shell/write tools, and the operator should see that said
+// plainly at every start.
+func logAccessPosture(access gateAccess, port string, extraHosts int) {
+	if isWildcardBindHost(access.Host) {
+		slog.Info("LAN access is on; any hostname works once a password is set",
+			"host", access.Host, "extraHosts", extraHosts)
+	}
+	if !isLoopbackHost(access.Host) {
+		slog.Warn("gate is reachable from the local network; the local password is the only access boundary",
+			"host", access.Host, "port", port, "tls", access.TLS,
+			"loopbackOnly", "ENNOTE_HOSTNAME=127.0.0.1")
+	}
 }
 
 // hostGuard is the outermost layer: it rejects requests whose Host header cannot

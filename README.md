@@ -37,7 +37,7 @@ checkpoint 和恢复状态都持久化在本地 SQLite 中。它不依赖账号�
 - `ennoworker` 只监听 loopback，`ennogate` 负责认证、静态 UI 和进程监督。
 - 没有账号、Relay 或 Connect Token 也能完整使用 localhost/LAN Web。
 - 云端不可用只会影响远程访问，不会停止 Worker、取消 Run 或删除数据。
-- LAN 访问默认关闭；需要显式开启，并优先使用 TLS。
+- LAN 访问默认开启（自动 TLS + 本机密码）；`-H 127.0.0.1` 可退回只监听本机。
 
 ### 可组合
 
@@ -131,13 +131,17 @@ v0.1.x 的旧数据库（`data/ennote.db`）不再被读取，但也不会被删
 
 ### 局域网访问
 
-默认只监听 `127.0.0.1`。需要从局域网打开时，先设本机密码（`ennote passwd`，或先以 loopback 启动在浏览器里完成设置），再：
+`ennote start` 默认面向局域网：绑定所有网卡、声明 `ENNOTE_ALLOW_LAN=1`，并在没有提供证书时由 gate 在 `~/.ennote/tls/` 生成自签证书（SAN 覆盖本机名与当前所有网卡 IP，临近到期或 IP 变化时自动重签），以 HTTPS 启动。
 
 ```bash
-ennote start --lan
+ennote start                 # 局域网 HTTPS，首启在终端里引导设密码
+ennote start -H 127.0.0.1    # 只监听本机
+ennote start -H 192.168.1.5  # 只开放这一块网卡
 ```
 
-`--lan` 绑定所有网卡、声明 `ENNOTE_ALLOW_LAN=1`，并在没有提供证书时由 gate 在 `~/.ennote/tls/` 生成自签证书（SAN 覆盖本机名与当前所有网卡 IP，临近到期或 IP 变化时自动重签），以 HTTPS 启动。只开放一块网卡用 `--lan -H <ip>`。自签证书会让浏览器告警一次：继续访问，或把 `ennote.crt` 导入客户端信任库。
+首次启动若还没有本机密码：有终端时直接提示输入并确认（8–72 字节，与 gate 一致）；没有终端（systemd、容器）则拒绝启动并提示先跑 `ennote passwd`。`--lan` 自 0.36.0 起是默认行为，保留为已废弃的空操作。
+
+自签证书会让浏览器告警一次：继续访问，或把 `ennote.crt` 导入客户端信任库。注意默认开放的代价：认证只有一个共享密码，登录限流按客户端 IP 计，同网段设备可轮换源地址；不可信网络里请用 `-H 127.0.0.1`。
 
 手工形态仍然可用：
 

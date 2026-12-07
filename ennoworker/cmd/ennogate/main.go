@@ -107,10 +107,7 @@ func run() error {
 		Handler: gate.handler(), ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout: 30 * time.Second, WriteTimeout: 0, IdleTimeout: 90 * time.Second,
 	}
-	if isWildcardBindHost(access.Host) {
-		slog.Info("LAN access is on; any hostname works once a password is set",
-			"host", access.Host, "extraHosts", len(allowedHosts))
-	}
+	logAccessPosture(access, port, len(allowedHosts))
 	slog.Info("ennogate ready",
 		"url", access.Scheme()+"://"+net.JoinHostPort(access.Host, port),
 		"scheme", access.Scheme(), "host", access.Host, "tls", access.TLS,
