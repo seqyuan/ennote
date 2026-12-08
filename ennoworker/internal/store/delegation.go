@@ -246,7 +246,7 @@ func createDelegationGroupTx(ctx context.Context, tx *sql.Tx,
 		(id,parent_run_id,parent_tool_call_id,strategy,status,created_at)
 		VALUES(?,?,?,?, 'pending', ?)`, groupID, input.ParentRunID, input.ParentToolCallID,
 		string(input.Strategy), timestamp); err != nil {
-		if strings.Contains(strings.ToLower(err.Error()), "unique") {
+		if isUniqueViolation(err) {
 			return nil, nil, ErrDelegationGroupExists
 		}
 		return nil, nil, fmt.Errorf("create delegation group: %w", err)
@@ -892,7 +892,7 @@ func createChildRunTx(ctx context.Context, tx *sql.Tx, input CreateChildRunInput
 		VALUES(?,?,?,?,?,?,?,0,0,0,?)`,
 		childID, ceiling.MaxModelCalls, ceiling.MaxToolCalls, ceiling.MaxTotalTokens,
 		ceiling.MaxOutputTokens, ceiling.MaxCostMicros, ceiling.MaxWallTimeMS, timestamp); err != nil {
-		if strings.Contains(strings.ToLower(err.Error()), "unique") {
+		if isUniqueViolation(err) {
 			return nil, ErrDelegationBudgetReserved
 		}
 		return nil, fmt.Errorf("reserve child budget: %w", err)

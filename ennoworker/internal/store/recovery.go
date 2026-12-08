@@ -138,7 +138,7 @@ func (r *RunRepo) Retry(ctx context.Context, sourceRunID, clientRequestID string
 		sourceRunID, clientRequestID, source.CommitFormatVersion, nullableStr(source.ParentRunID),
 		firstNonEmpty(source.RootRunID, runID), source.ExecutionDepth, source.PublishMode,
 		string(source.SpeakerSnapshot), string(source.ContextSnapshot), source.ContextSnapshotDigest, timestamp); err != nil {
-		if strings.Contains(strings.ToLower(err.Error()), "unique") {
+		if isUniqueViolation(err) {
 			return nil, ErrSessionRunActive
 		}
 		return nil, fmt.Errorf("create retry attempt: %w", err)

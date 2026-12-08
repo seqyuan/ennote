@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"strings"
 	"time"
 
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
@@ -178,7 +177,7 @@ func (r *DelegationRepo) ReserveChildBudget(ctx context.Context, childRunID, ite
 		VALUES(?,?,?,?,?,?,?,0,0,0,?)`,
 		childRunID, ceiling.MaxModelCalls, ceiling.MaxToolCalls, ceiling.MaxTotalTokens,
 		ceiling.MaxOutputTokens, ceiling.MaxCostMicros, ceiling.MaxWallTimeMS, now); err != nil {
-		if strings.Contains(strings.ToLower(err.Error()), "unique") {
+		if isUniqueViolation(err) {
 			return nil, ErrDelegationBudgetReserved
 		}
 		return nil, fmt.Errorf("reserve child budget: %w", err)

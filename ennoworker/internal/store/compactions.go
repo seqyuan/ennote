@@ -135,7 +135,7 @@ func (r *CompactionRepo) CreateManual(ctx context.Context, input domain.ManualCo
 		VALUES (?,NULL,?,'context_compaction',?,1,'queued',?,'{}',
 		 '{"kind":"host","displayName":"Host"}',?,0,'public_final',1,'{}',?)`, runID, input.SessionID,
 		input.BaseMessageID, string(requested), runID, now); err != nil {
-		if strings.Contains(strings.ToLower(err.Error()), "unique") {
+		if isUniqueViolation(err) {
 			return nil, ErrSessionCompacting
 		}
 		return nil, err

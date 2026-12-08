@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -166,7 +165,7 @@ func (r *AgentFlowRunRepo) ForkFlowRun(ctx context.Context, input CreateFlowRunI
 	}
 	defer tx.Rollback()
 	if err := createFlowAnchor(ctx, tx, input.SessionID, runID, &def, timestamp); err != nil {
-		if idempotencyKey != "" && strings.Contains(strings.ToLower(err.Error()), "unique") {
+		if idempotencyKey != "" && isUniqueViolation(err) {
 			// A concurrent same-key fork committed its anchor first; the session's
 			// one-active-top-run index rejects ours before the idempotency insert
 			// runs. Roll back before re-reading (one connection per session DB).
@@ -197,7 +196,7 @@ func (r *AgentFlowRunRepo) ForkFlowRun(ctx context.Context, input CreateFlowRunI
 		runID, input.SessionID, input.ProjectID, input.FlowVersionID, manifestDigest,
 		string(inputsJSON), timestamp, timestamp, string(input.DefinitionJSON), input.ConfigDigest,
 		forkedFromRunID, forkedFromTask, idempotencyKeyArg); err != nil {
-		if idempotencyKey != "" && strings.Contains(strings.ToLower(err.Error()), "unique") {
+		if idempotencyKey != "" && isUniqueViolation(err) {
 			// A concurrent request with the same key won the insert; the partial
 			// unique index is the real dedup guard. Roll back before re-reading:
 			// the session database serves one connection at a time.

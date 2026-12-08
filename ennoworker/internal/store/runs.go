@@ -349,7 +349,7 @@ func (r *RunRepo) submitTurn(ctx context.Context, input domain.SubmitTurnInput, 
 		runID, turnID, input.SessionID, messageID, string(requestedConfig), string(speakerSnapshot), runID,
 		commitFormat, timestamp.Format(time.RFC3339Nano),
 	); err != nil {
-		if strings.Contains(strings.ToLower(err.Error()), "unique") {
+		if isUniqueViolation(err) {
 			return nil, ErrSessionRunActive
 		}
 		return nil, fmt.Errorf("insert agent run: %w", err)

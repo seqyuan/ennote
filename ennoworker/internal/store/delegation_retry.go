@@ -150,7 +150,7 @@ func (r *DelegationRepo) RetryGeneration(ctx context.Context, groupID string,
 		string(snapshots.RetrySelectionJSON), string(snapshots.ReusedJSON), authSnapshotJSON(snapshots.Authorization),
 		snapshots.AuthorizationDigest, string(snapshots.BudgetJSON), snapshots.BudgetDigest, input.ClientRequestID, requestDigest,
 		now.Format(time.RFC3339Nano)); err != nil {
-		if strings.Contains(strings.ToLower(err.Error()), "unique") {
+		if isUniqueViolation(err) {
 			// Either the same client request id (idempotent replay) or a
 			// concurrent retry raced us on the generation slot. Release the
 			// single connection before loading outside the transaction.
