@@ -773,18 +773,27 @@ func (e *agentExecutor) queueRunEndObserver(ctx context.Context, run *domain.Age
 		Status:        hooks.OutboxStatusPending,
 		CreatedAt:     time.Now(),
 	}
-	// Use a background context so the outbox write is not cancelled with the run.
-	tx, err := e.db.BeginTx(context.Background(), nil)
+	// The RunEnd row is part of the Run's durable record, so the write has to
+	// outlive the cancellation that ended the Run: the transaction, the insert,
+	// and the commit all run on a context that keeps the caller's values but not
+	// its cancellation. Nil-ing out the result was the second half of the defect —
+	// when the run's own context was already cancelled, BeginTx succeeded and the
+	// insert silently failed, so a configured webhook never fired and nothing said
+	// so.
+	writeCtx := context.WithoutCancel(ctx)
+	tx, err := e.db.BeginTx(writeCtx, nil)
 	if err != nil {
 		slog.Warn("outbox: begin tx for RunEnd", "run_id", run.ID, "error", err)
 		return
 	}
-	if err := e.outboxStore.InsertOutbox(ctx, tx, entry); err != nil {
+	if err := e.outboxStore.InsertOutbox(writeCtx, tx, entry); err != nil {
 		slog.Warn("outbox: insert RunEnd", "run_id", run.ID, "error", err)
-		tx.Rollback()
+		_ = tx.Rollback()
 		return
 	}
-	tx.Commit()
+	if err := tx.Commit(); err != nil {
+		slog.Warn("outbox: commit RunEnd", "run_id", run.ID, "error", err)
+	}
 }
 
 // CheckPrompt implements api.PromptHookGate: evaluates UserPromptSubmit hooks
