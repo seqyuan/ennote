@@ -261,7 +261,7 @@ func (o *Orchestrator) run(ctx context.Context, runID string) {
 		holds.reconcile(ctx, runID, nodes)
 		// Convergence: a completed 'from' node triggers one durable back-edge
 		// round (reset the loop path, count it, and stop at max_rounds).
-		converged, err := o.applyConvergence(ctx, runID, &def, nodes)
+		converged, err := o.applyConvergence(ctx, runID, &def, nodes, state.TotalTokensUsed)
 		if err != nil {
 			o.fail(ctx, runID, "convergence: "+err.Error())
 			return
@@ -1018,7 +1018,7 @@ func taskTimeoutMS(def *domain.FlowDefinition, handle string) time.Duration {
 // loop path (to..from) is reset to pending so the next dispatch re-runs the
 // loop. Nodes outside the loop keep their checkpoints.
 func (o *Orchestrator) applyConvergence(ctx context.Context, runID string, def *domain.FlowDefinition,
-	nodes []*domain.RunAgentFlowNode) (bool, error) {
+	nodes []*domain.RunAgentFlowNode, total int64) (bool, error) {
 	if len(def.Convergence) == 0 {
 		return false, nil
 	}
@@ -1051,7 +1051,11 @@ func (o *Orchestrator) applyConvergence(ctx context.Context, runID string, def *
 				return true, err
 			}
 			reason := fmt.Sprintf("convergence %s->%s exceeded max_rounds %d", rule.From, rule.To, rule.MaxRounds)
-			_ = o.Store.UpdateFlowState(ctx, runID, domain.FlowStateConvergenceExceeded, 0, reason)
+			// Same rule as any other failure: the loops that ran are billed, so the
+			// ledger travels with the terminal state.
+			if err := o.updateFlowStateKeepingUsage(ctx, runID, domain.FlowStateConvergenceExceeded, total, reason); err != nil {
+				return true, err
+			}
 			_ = o.Events.PublishFlow(ctx, runID, "flow_convergence_exceeded", map[string]any{
 				"flowRunId": runID, "from": rule.From, "to": rule.To, "rounds": rounds[key],
 			})

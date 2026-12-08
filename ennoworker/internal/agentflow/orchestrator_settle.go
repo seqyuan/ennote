@@ -1109,15 +1109,23 @@ func failedOptionalTasks(nodes []*domain.RunAgentFlowNode) []*domain.RunAgentFlo
 	return failed
 }
 
+// fail ends the flow as failed and keeps the token ledger it already spent.
+//
+// It used to write 0, so a flow that ran tasks and then failed — an unresolvable
+// goal, a dispatch error, a crashed recovery — read as if it had consumed
+// nothing. That is the opposite of what an auditable ledger is for, so the total
+// is read from the run and handed to the one path that writes it back.
 func (o *Orchestrator) fail(ctx context.Context, runID, reason string) {
-	_ = o.Store.UpdateFlowState(ctx, runID, domain.FlowStateFailed, 0, reason)
-	_ = o.Events.PublishFlow(ctx, runID, "flow_failed", map[string]any{"flowRunId": runID, "reason": reason})
-	_ = o.Store.TerminateAnchor(ctx, runID, domain.RunFailed, "flow_failed", reason)
+	total := int64(0)
+	if run, err := o.Store.GetRun(ctx, runID); err == nil {
+		total = run.TotalTokensUsed
+	}
+	o.failKeepingUsage(ctx, runID, total, reason)
 }
 
 // failKeepingUsage fails the flow while preserving the token ledger it already
-// accumulated. fail writes 0 (an existing defect at its other call sites); a
-// flow that runs tasks and then fails must not look like it consumed nothing.
+// accumulated. A flow that runs tasks and then fails must not look like it
+// consumed nothing: the failure is reported, the spend is not.
 func (o *Orchestrator) failKeepingUsage(ctx context.Context, runID string, total int64, reason string) {
 	_ = o.updateFlowStateKeepingUsage(ctx, runID, domain.FlowStateFailed, total, reason)
 	_ = o.Events.PublishFlow(ctx, runID, "flow_failed", map[string]any{"flowRunId": runID, "reason": reason})

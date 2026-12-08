@@ -124,6 +124,12 @@ func TestConvergenceMaxRoundsExceeded(t *testing.T) {
 	rounds, err := fake.GetConvergenceRounds(context.Background(), "flow-run-1")
 	require.NoError(t, err)
 	assert.Equal(t, 3, rounds["revise\x00reviewers"])
+	// Stopping a loop is a terminal outcome, not an erasure: the rounds that ran
+	// were billed and the ledger says so.
+	run, err := fake.GetRun(context.Background(), "flow-run-1")
+	require.NoError(t, err)
+	assert.Greater(t, run.TotalTokensUsed, int64(0),
+		"a convergence_exceeded flow keeps the tokens its loop spent")
 }
 
 // Matrix 2B-3: an independent convergence rule counts separately.

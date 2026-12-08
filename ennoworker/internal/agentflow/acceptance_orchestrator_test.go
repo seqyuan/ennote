@@ -345,7 +345,7 @@ func TestConvergenceResetClearsAcceptanceVerdict(t *testing.T) {
 	orch := newOrchestrator(fake, children, events)
 	nodes, err := fake.ListNodes(context.Background(), "flow-run-1")
 	require.NoError(t, err)
-	changed, err := orch.applyConvergence(context.Background(), "flow-run-1", def, nodes)
+	changed, err := orch.applyConvergence(context.Background(), "flow-run-1", def, nodes, 0)
 	require.NoError(t, err)
 	require.True(t, changed)
 
