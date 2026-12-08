@@ -147,7 +147,7 @@ func (r *BranchRepo) Activate(ctx context.Context, sessionID, branchID string) (
 func requireSessionIdleTx(ctx context.Context, tx *sql.Tx, sessionID string) error {
 	var active int
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM agent_runs WHERE session_id=?
-		AND status IN ('queued','running','waiting_for_approval','waiting_delegation_admission','waiting_children') AND parent_run_id IS NULL`, sessionID).Scan(&active); err != nil {
+		AND status IN `+nonTerminalRunStatusesSQL+` AND parent_run_id IS NULL`, sessionID).Scan(&active); err != nil {
 		return err
 	}
 	if active != 0 {

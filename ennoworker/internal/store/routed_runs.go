@@ -101,12 +101,12 @@ func (r *RoutedRunRepo) ParentOfRun(ctx context.Context, runID string) (string, 
 	return repo.ParentOfRun(ctx, runID)
 }
 
-func (r *RoutedRunRepo) OwnedChildIDs(ctx context.Context, runID string) ([]string, error) {
+func (r *RoutedRunRepo) OwnedRunSubtreeIDs(ctx context.Context, runID string) ([]string, error) {
 	repo, err := r.repo(ctx, runID)
 	if err != nil {
 		return nil, err
 	}
-	return repo.OwnedChildIDs(ctx, runID)
+	return repo.OwnedRunSubtreeIDs(ctx, runID)
 }
 
 func (r *RoutedRunRepo) ReadySuccessorRuns(ctx context.Context, runID string) ([]string, error) {

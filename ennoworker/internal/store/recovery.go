@@ -184,7 +184,7 @@ func retryBlockedReasonTx(ctx context.Context, tx *sql.Tx, run domain.AgentRun, 
 	var activeRuns int
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM agent_runs WHERE session_id=?
 		AND parent_run_id IS NULL
-		AND status IN ('queued','running','waiting_for_approval','waiting_delegation_admission','waiting_children')`, run.SessionID).Scan(&activeRuns); err != nil {
+		AND status IN `+nonTerminalRunStatusesSQL+``, run.SessionID).Scan(&activeRuns); err != nil {
 		return "", err
 	}
 	if activeRuns != 0 {

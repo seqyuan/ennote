@@ -559,7 +559,7 @@ func validateFrozenDelegationHeroTx(ctx context.Context, tx *sql.Tx, input Creat
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM agent_runs ar
 		JOIN delegation_items i ON i.child_run_id=ar.id
 		WHERE substr(i.hero_version_id,1,instr(i.hero_version_id,'@')-1)=?
-		  AND ar.status IN ('queued','running','waiting_for_approval','waiting_delegation_admission','waiting_children')`,
+		  AND ar.status IN `+nonTerminalRunStatusesSQL+``,
 		meta.ObjectID).Scan(&activeInstances); err != nil {
 		return err
 	}

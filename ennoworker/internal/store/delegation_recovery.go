@@ -22,8 +22,8 @@ func (r *DelegationRepo) ReapOrphans(ctx context.Context) ([]string, error) {
 		LEFT JOIN delegation_items i ON i.id=a.item_id
 		LEFT JOIN delegation_handles h ON h.group_id=i.group_id
 		WHERE c.run_kind='delegated_agent'
-		  AND c.status IN ('queued','running','waiting_for_approval','waiting_delegation_admission','waiting_children')
-		  AND p.status IN ('succeeded','failed','cancelled','interrupted')
+		  AND c.status IN `+nonTerminalRunStatusesSQL+`
+		  AND p.status IN `+terminalRunStatusesSQL+`
 		  AND (a.id IS NULL OR (a.generation=0 AND COALESCE(h.execution_mode,'blocking')='blocking'))
 		ORDER BY c.created_at,c.id`)
 	if err != nil {
@@ -43,7 +43,7 @@ func (r *DelegationRepo) ReapOrphans(ctx context.Context) ([]string, error) {
 	}
 	for _, id := range ids {
 		if _, err := tx.ExecContext(ctx, `UPDATE agent_runs SET status='interrupted',error_code='parent_terminal',
-			error_message='parent Run ended before child finished',finished_at=? WHERE id=? AND status NOT IN ('succeeded','failed','cancelled','interrupted')`,
+			error_message='parent Run ended before child finished',finished_at=? WHERE id=? AND status NOT IN `+terminalRunStatusesSQL+``,
 			now, id); err != nil {
 			return nil, err
 		}
@@ -55,7 +55,7 @@ func (r *DelegationRepo) ReapOrphans(ctx context.Context) ([]string, error) {
 		WHEN (SELECT status FROM agent_runs WHERE id=child_run_id)='cancelled' THEN 'cancelled'
 		ELSE 'failed' END
 		WHERE status IN ('pending','running') AND child_run_id IN (
-			SELECT id FROM agent_runs WHERE status IN ('succeeded','failed','cancelled','interrupted'))`); err != nil {
+			SELECT id FROM agent_runs WHERE status IN `+terminalRunStatusesSQL+`)`); err != nil {
 		return nil, err
 	}
 	// Mirror the same facts into the attempt state machine.
@@ -65,7 +65,7 @@ func (r *DelegationRepo) ReapOrphans(ctx context.Context) ([]string, error) {
 		WHEN (SELECT status FROM agent_runs WHERE id=child_run_id)='interrupted' THEN 'interrupted'
 		ELSE 'failed' END
 		WHERE status IN ('queued','running') AND child_run_id IN (
-			SELECT id FROM agent_runs WHERE status IN ('succeeded','failed','cancelled','interrupted'))`); err != nil {
+			SELECT id FROM agent_runs WHERE status IN `+terminalRunStatusesSQL+`)`); err != nil {
 		return nil, err
 	}
 	// Settle generations whose generation-scoped attempts are all terminal,
@@ -84,7 +84,7 @@ func (r *DelegationRepo) ReapOrphans(ctx context.Context) ([]string, error) {
 	// never selected by the orphan scan above. Idempotent via root_reconciled_at.
 	terminalRows, err := tx.QueryContext(ctx, `SELECT child_run_id FROM delegation_item_attempts
 		WHERE child_run_id IN (
-			SELECT id FROM agent_runs WHERE status IN ('succeeded','failed','cancelled','interrupted'))`)
+			SELECT id FROM agent_runs WHERE status IN `+terminalRunStatusesSQL+`)`)
 	if err != nil {
 		return nil, err
 	}
@@ -183,7 +183,7 @@ func (r *DelegationRepo) RecoverDelegation(ctx context.Context) ([]string, error
 	// Reconcile every terminal child reservation exactly once.
 	terminalRows, err := tx.QueryContext(ctx, `SELECT child_run_id FROM delegation_item_attempts
 		WHERE child_run_id IN (
-			SELECT id FROM agent_runs WHERE status IN ('succeeded','failed','cancelled','interrupted'))`)
+			SELECT id FROM agent_runs WHERE status IN `+terminalRunStatusesSQL+`)`)
 	if err != nil {
 		return nil, err
 	}

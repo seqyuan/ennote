@@ -225,7 +225,7 @@ func (r *DelegationRepo) CancelGroup(ctx context.Context, groupID string) error 
 	rows, err := tx.QueryContext(ctx, `SELECT a.child_run_id FROM delegation_item_attempts a
 		JOIN delegation_items i ON i.id=a.item_id
 		WHERE i.group_id=? AND a.generation=? AND a.child_run_id IN (
-			SELECT id FROM agent_runs WHERE status IN ('queued','running','waiting_for_approval'))`,
+			SELECT id FROM agent_runs WHERE status IN `+nonTerminalRunStatusesSQL+`)`,
 		groupID, generation)
 	if err != nil {
 		return err

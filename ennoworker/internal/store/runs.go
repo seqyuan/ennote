@@ -446,13 +446,32 @@ func (r *RunRepo) ParentOfRun(ctx context.Context, runID string) (string, error)
 	return parent.String, nil
 }
 
-// OwnedChildIDs returns non-terminal direct children before a parent cancel
-// transition changes their durable status. Coordinator uses this snapshot to
-// cancel the corresponding runtime contexts as part of the same user action.
-func (r *RunRepo) OwnedChildIDs(ctx context.Context, parentRunID string) ([]string, error) {
-	rows, err := r.DB.QueryContext(ctx, `SELECT id FROM agent_runs WHERE parent_run_id=?
-		AND status IN ('queued','running','waiting_for_approval','waiting_delegation_admission','waiting_children')
-		ORDER BY created_at,id`, parentRunID)
+// runSubtreeSQL walks a Run tree and returns every non-terminal descendant,
+// deepest first so a settlement can close children before the parents that own
+// them. Recursion stops at a terminal Run: it holds no live work, and continuing
+// through it would resurrect rows under a parent that already settled. The depth
+// bound only guards a corrupt parent_run_id cycle, which must terminate instead
+// of spinning; real delegation nests a handful of levels.
+var runSubtreeSQL = `
+	WITH RECURSIVE subtree(id, depth) AS (
+		SELECT id, 0 FROM agent_runs WHERE id = ?
+		UNION ALL
+		SELECT child.id, subtree.depth + 1
+		FROM agent_runs AS child JOIN subtree ON child.parent_run_id = subtree.id
+		WHERE subtree.depth < 64 AND child.status IN ` + nonTerminalRunStatusesSQL + `
+	)
+	SELECT id FROM subtree WHERE depth > 0 ORDER BY depth DESC, id`
+
+// OwnedRunSubtreeIDs returns every non-terminal Run below parentRunID — children,
+// grandchildren, and deeper — before a cancel transition changes their durable
+// status. Coordinator uses this snapshot to cancel the corresponding runtime
+// contexts as part of the same user action.
+//
+// It is the whole subtree and not the direct children because a cancellation is
+// one action: a grandchild still queued under a child parked in waiting_children
+// is work the user asked to stop.
+func (r *RunRepo) OwnedRunSubtreeIDs(ctx context.Context, parentRunID string) ([]string, error) {
+	rows, err := r.DB.QueryContext(ctx, runSubtreeSQL, parentRunID)
 	if err != nil {
 		return nil, err
 	}
@@ -491,7 +510,7 @@ func (r *RunRepo) IsWaitingChildren(ctx context.Context, runID string) bool {
 
 func (r *RunRepo) FindActiveBySession(ctx context.Context, sessionID string) (*domain.AgentRun, error) {
 	run, err := scanAgentRun(r.DB.QueryRowContext(ctx, runSelect+
-		` WHERE session_id=? AND status IN ('queued','running','waiting_for_approval','waiting_delegation_admission','waiting_children') AND parent_run_id IS NULL ORDER BY created_at DESC LIMIT 1`, sessionID))
+		` WHERE session_id=? AND status IN `+nonTerminalRunStatusesSQL+` AND parent_run_id IS NULL ORDER BY created_at DESC LIMIT 1`, sessionID))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -761,11 +780,14 @@ func linkToolResultArtifactsTx(ctx context.Context, tx *sql.Tx, messageID, sessi
 }
 
 // requireNoOwnedChildrenTx fails when a Run still owns non-terminal children.
-// Parents cannot terminalize while children are queued/running/waiting.
+// Parents cannot terminalize while any child is live — the same five statuses
+// cancellation walks, read from domain.NonTerminalRunStatuses rather than spelled
+// out here, because a hand-written subset is how a parent came to be allowed to
+// settle out from under a child parked in waiting_children.
 func requireNoOwnedChildrenTx(ctx context.Context, tx *sql.Tx, runID string) error {
 	var children int
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM agent_runs WHERE parent_run_id=?
-		AND status IN ('queued','running','waiting_for_approval')`, runID).Scan(&children); err != nil {
+		AND status IN `+nonTerminalRunStatusesSQL+``, runID).Scan(&children); err != nil {
 		return err
 	}
 	if children != 0 {
@@ -778,65 +800,62 @@ func (r *RunRepo) Fail(ctx context.Context, runID, code, message string) error {
 	return r.transition(ctx, runID, domain.RunFailed, "run_failed", &code, &message)
 }
 
+// sqlStringPlaceholders renders ids as an IN list — "(?,?,?)" — and the
+// arguments that fill it. The caller always passes at least the Run being
+// cancelled, so the list is never empty.
+func sqlStringPlaceholders(values []string) (string, []any) {
+	marks := strings.TrimSuffix(strings.Repeat("?,", len(values)), ",")
+	args := make([]any, 0, len(values))
+	for _, value := range values {
+		args = append(args, value)
+	}
+	return "(" + marks + ")", args
+}
+
 func (r *RunRepo) Cancel(ctx context.Context, runID string) error {
-	// Structured concurrency: propagate cancel to children, items, and the
-	// group before the parent itself terminalizes. Children are terminalized
-	// through applyTerminalTx so their approvals, attention rows, active calls,
-	// and events settle in this same transaction; child budget reservations are
-	// reconciled here too. Over-cancellation is safe.
+	// Structured concurrency: one cancellation settles the whole Run tree — every
+	// non-terminal descendant, then the Run itself — in a single transaction.
+	// Descendants go through applyTerminalTx so their approvals, attention rows,
+	// active calls, and events settle in this same transaction, and their budget
+	// reservations are reconciled here too. Over-cancellation is safe.
+	//
+	// A single generation was not enough. A grandchild queued under a child parked
+	// in waiting_children stayed alive, that child's settlement then moved it back
+	// to queued, and the work the user cancelled resumed and billed for it.
 	now := time.Now().UTC().Format(time.RFC3339Nano)
 	tx, err := r.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	rows, err := tx.QueryContext(ctx, `SELECT id FROM agent_runs WHERE parent_run_id=?
-		AND status IN ('queued','running','waiting_for_approval')`, runID)
+	rows, err := tx.QueryContext(ctx, runSubtreeSQL, runID)
 	if err != nil {
 		return err
 	}
-	childIDs := make([]string, 0)
+	descendantIDs := make([]string, 0)
 	for rows.Next() {
 		var id string
 		if err := rows.Scan(&id); err != nil {
 			rows.Close()
 			return err
 		}
-		childIDs = append(childIDs, id)
+		descendantIDs = append(descendantIDs, id)
 	}
 	if err := rows.Close(); err != nil {
 		return err
 	}
 	var childEvents []domain.RunEvent
-	for _, childID := range childIDs {
-		current, turnID, err := loadRunStateTx(ctx, tx, childID)
+	for _, descendantID := range descendantIDs {
+		events, err := cancelDescendantTx(ctx, tx, descendantID, now)
 		if err != nil {
 			return err
 		}
-		if current == domain.RunCancelled {
-			continue
-		}
-		if !domain.CanTransitionRun(current, domain.RunCancelled) {
-			return fmt.Errorf("%w: %s -> %s", ErrInvalidRunState, current, domain.RunCancelled)
-		}
-		callEvents, err := applyTerminalTx(ctx, tx, childID, turnID, domain.RunCancelled, nil, nil, now)
-		if err != nil {
-			return err
-		}
-		pending := append(callEvents, runStatusEvent("run_cancelled", domain.RunCancelled, nil, nil))
-		committed, err := appendEventsTx(ctx, tx, childID, pending...)
-		if err != nil {
-			return err
-		}
-		childEvents = append(childEvents, committed...)
-		if _, err := tx.ExecContext(ctx, `UPDATE delegation_item_attempts SET status='cancelled',finished_at=?,error_code='run_cancelled'
-			WHERE child_run_id=? AND status IN ('queued','running')`, now, childID); err != nil {
-			return err
-		}
-		if err := reconcileRootBudgetTx(ctx, tx, childID); err != nil {
-			return err
-		}
+		childEvents = append(childEvents, events...)
 	}
+	subtree := make([]string, 0, len(descendantIDs)+1)
+	subtree = append(subtree, descendantIDs...)
+	subtree = append(subtree, runID)
+	placeholders, subtreeArgs := sqlStringPlaceholders(subtree)
 	// Settle the cancelled Run's own delegation attempt when it is itself a
 	// delegated child (direct pre-dispatch child cancellation). Without this, a
 	// queued attempt remains and the sibling's settlement never settles the
@@ -846,21 +865,22 @@ func (r *RunRepo) Cancel(ctx context.Context, runID string) error {
 		WHERE child_run_id=? AND status IN ('queued','running')`, now, runID); err != nil {
 		return err
 	}
+	// Delegation bookkeeping covers the same subtree. Items, groups, and
+	// generations belonging to grandchildren would otherwise stay queued or
+	// waiting_children, and the settlement path would keep scheduling a tree whose
+	// every Run is cancelled.
 	if _, err := tx.ExecContext(ctx, `UPDATE delegation_items SET status='cancelled'
-		WHERE child_run_id=? AND status IN ('pending','running')`, runID); err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE delegation_items SET status='cancelled'
-		WHERE child_run_id IN (SELECT id FROM agent_runs WHERE parent_run_id=? AND status='cancelled')`, runID); err != nil {
+		WHERE child_run_id IN `+placeholders+` AND status IN ('pending','running')`, subtreeArgs...); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE delegation_groups SET status='cancelled'
-		WHERE parent_run_id=? AND status IN ('pending','waiting_children')`, runID); err != nil {
+		WHERE parent_run_id IN `+placeholders+` AND status IN ('pending','waiting_children')`, subtreeArgs...); err != nil {
 		return err
 	}
+	generationArgs := append([]any{now}, append(subtreeArgs, subtreeArgs...)...)
 	if _, err := tx.ExecContext(ctx, `UPDATE delegation_group_generations SET status='cancelled',completed_at=?
-		WHERE group_id IN (SELECT id FROM delegation_groups WHERE parent_run_id=? AND status='cancelled')
-		  AND status IN ('queued','running','awaiting_authorization')`, now, runID); err != nil {
+		WHERE group_id IN (SELECT id FROM delegation_groups WHERE parent_run_id IN `+placeholders+` AND status='cancelled')
+		  AND status IN ('queued','running','awaiting_authorization')`, generationArgs...); err != nil {
 		return err
 	}
 	// The cancelled Run terminalizes in this same transaction. Committing the
@@ -888,9 +908,46 @@ func (r *RunRepo) Interrupt(ctx context.Context, runID, message string) error {
 	return r.transition(ctx, runID, domain.RunInterrupted, "run_interrupted", &code, &message)
 }
 
+// cancelDescendantTx settles one descendant of a cancelled Run: the status, the
+// side effects that close with it, its cancellation events, its delegation
+// attempt, and its budget reservation.
+//
+// runSubtreeSQL only returns non-terminal Runs, so every transition here is
+// legal; the guards stay because an unexpected state must abort the whole tree
+// cancel rather than leave half of it cancelled.
+func cancelDescendantTx(ctx context.Context, tx *sql.Tx, runID, now string) ([]domain.RunEvent, error) {
+	current, turnID, err := loadRunStateTx(ctx, tx, runID)
+	if err != nil {
+		return nil, err
+	}
+	if current == domain.RunCancelled {
+		return nil, nil
+	}
+	if !domain.CanTransitionRun(current, domain.RunCancelled) {
+		return nil, fmt.Errorf("%w: %s -> %s", ErrInvalidRunState, current, domain.RunCancelled)
+	}
+	callEvents, err := applyTerminalTx(ctx, tx, runID, turnID, domain.RunCancelled, nil, nil, now)
+	if err != nil {
+		return nil, err
+	}
+	pending := append(callEvents, runStatusEvent("run_cancelled", domain.RunCancelled, nil, nil))
+	committed, err := appendEventsTx(ctx, tx, runID, pending...)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE delegation_item_attempts SET status='cancelled',finished_at=?,error_code='run_cancelled'
+		WHERE child_run_id=? AND status IN ('queued','running')`, now, runID); err != nil {
+		return nil, err
+	}
+	if err := reconcileRootBudgetTx(ctx, tx, runID); err != nil {
+		return nil, err
+	}
+	return committed, nil
+}
+
 func (r *RunRepo) RecoverActive(ctx context.Context) ([]string, error) {
 	rows, err := r.DB.QueryContext(ctx,
-		`SELECT id,status FROM agent_runs WHERE status IN ('queued','running','waiting_for_approval','waiting_delegation_admission','waiting_children') ORDER BY created_at`,
+		`SELECT id,status FROM agent_runs WHERE status IN `+nonTerminalRunStatusesSQL+` ORDER BY created_at`,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("list recoverable runs: %w", err)

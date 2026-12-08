@@ -737,3 +737,56 @@ func newSessionDB(t *testing.T) (*sql.DB, *sessionstore.Manager, domain.Session)
 	require.NoError(t, err)
 	return db, sessions, *session
 }
+
+// TestCoordinatorParentCancelStopsGrandchildContext pins the runtime half of the
+// tree walk: a grandchild executing in this process must lose its context in the
+// same action that cancels the tree durably. Cancelling only the direct children
+// left the deepest level running — and billing — after the user stopped the root.
+func TestCoordinatorParentCancelStopsGrandchildContext(t *testing.T) {
+	repo := setupRunDB(t)
+	parent, child := setupDelegatedCoordinatorTree(t, repo, "deep-cancel")
+	grandchildID := insertGrandchildRun(t, repo.DB, parent.Run.SessionID, child.ID, parent.Run.ID)
+
+	started := make(chan struct{})
+	stopped := make(chan struct{})
+	executor := resultExecutorFunc(func(ctx context.Context, run *domain.AgentRun) (domain.RunOutput, error) {
+		if run.ID != grandchildID {
+			return domain.RunOutput{}, nil
+		}
+		close(started)
+		<-ctx.Done()
+		close(stopped)
+		return domain.RunOutput{}, ctx.Err()
+	})
+	coordinator := NewCoordinator(repo, executor, 2)
+	require.NoError(t, coordinator.Enqueue(context.Background(), grandchildID))
+	<-started
+	require.NoError(t, coordinator.Cancel(context.Background(), parent.Run.ID))
+	select {
+	case <-stopped:
+	case <-time.After(time.Second):
+		t.Fatal("grandchild runtime context was not cancelled")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	require.NoError(t, coordinator.Wait(ctx, grandchildID))
+	for name, runID := range map[string]string{"root": parent.Run.ID, "child": child.ID, "grandchild": grandchildID} {
+		stored, err := repo.Get(context.Background(), runID)
+		require.NoError(t, err)
+		assert.Equal(t, domain.RunCancelled, stored.Status, "%s must be cancelled", name)
+	}
+}
+
+// insertGrandchildRun seeds the third level directly: a delegated agent cannot
+// open a delegation group of its own in this product, and the walk is what this
+// test observes.
+func insertGrandchildRun(t *testing.T, db *sql.DB, sessionID, parentRunID, rootRunID string) string {
+	t.Helper()
+	runID := uuid.NewString()
+	_, err := db.Exec(`INSERT INTO agent_runs
+		(id,session_id,run_kind,status,parent_run_id,root_run_id,execution_depth,publish_mode,created_at)
+		VALUES (?,?,'delegated_agent','queued',?,?,2,'private_to_parent','2026-12-07T00:00:00Z')`,
+		runID, sessionID, parentRunID, rootRunID)
+	require.NoError(t, err)
+	return runID
+}

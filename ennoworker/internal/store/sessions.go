@@ -138,7 +138,7 @@ func transitionSessionStatus(ctx context.Context, db *sql.DB, sessionID, expecte
 	result, err := tx.ExecContext(ctx, `UPDATE sessions SET status=?,updated_at=?
 		WHERE id=? AND status=? AND NOT EXISTS (
 			SELECT 1 FROM agent_runs WHERE session_id=?
-			AND status IN ('queued','running','waiting_for_approval','waiting_delegation_admission','waiting_children') AND parent_run_id IS NULL
+			AND status IN `+nonTerminalRunStatusesSQL+` AND parent_run_id IS NULL
 		)`, target, timestamp, sessionID, expected, sessionID)
 	if err != nil {
 		return nil, err

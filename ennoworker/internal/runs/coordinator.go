@@ -53,8 +53,8 @@ type successorResolver interface {
 	ReadySuccessorRuns(context.Context, string) ([]string, error)
 }
 
-type childRunResolver interface {
-	OwnedChildIDs(context.Context, string) ([]string, error)
+type runSubtreeResolver interface {
+	OwnedRunSubtreeIDs(context.Context, string) ([]string, error)
 }
 
 // ClassifyRun decides a Run's class from its own persisted facts, and it is the
@@ -381,12 +381,15 @@ func (c *Coordinator) enqueueReadySuccessors(childRunID string) error {
 
 func (c *Coordinator) Cancel(ctx context.Context, runID string) error {
 	ids := []string{runID}
-	if resolver, ok := c.lifecycle.(childRunResolver); ok {
-		children, err := resolver.OwnedChildIDs(ctx, runID)
+	if resolver, ok := c.lifecycle.(runSubtreeResolver); ok {
+		// Every live Run in the tree, not just the direct children: a grandchild
+		// executing in this process must lose its context in the same action that
+		// cancels the tree durably.
+		descendants, err := resolver.OwnedRunSubtreeIDs(ctx, runID)
 		if err != nil {
 			return err
 		}
-		ids = append(ids, children...)
+		ids = append(ids, descendants...)
 	}
 	c.mu.Lock()
 	for _, id := range ids {

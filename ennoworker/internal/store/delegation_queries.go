@@ -273,7 +273,7 @@ func (r *DelegationRepo) WorktreeForChild(ctx context.Context, childRunID string
 // ListOwnedChildren returns every non-terminal child Run of a parent.
 func (r *DelegationRepo) ListOwnedChildren(ctx context.Context, parentRunID string) ([]domain.AgentRun, error) {
 	rows, err := r.DB.QueryContext(ctx, runSelect+` WHERE parent_run_id=?
-		AND status IN ('queued','running','waiting_for_approval') ORDER BY created_at`, parentRunID)
+		AND status IN `+nonTerminalRunStatusesSQL+` ORDER BY created_at`, parentRunID)
 	if err != nil {
 		return nil, err
 	}

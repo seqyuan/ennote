@@ -29,7 +29,7 @@ func (r *DelegationRepo) TickSession(ctx context.Context, sessionID string) (*do
 	var active int
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM agent_runs
 		WHERE session_id=? AND parent_run_id IS NULL
-		  AND status IN ('queued','running','waiting_for_approval','waiting_delegation_admission','waiting_children')`,
+		  AND status IN `+nonTerminalRunStatusesSQL+``,
 		sessionID).Scan(&active); err != nil {
 		return nil, err
 	}

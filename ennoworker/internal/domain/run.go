@@ -71,6 +71,42 @@ func CanTransitionRun(from, to RunStatus) bool {
 	}
 }
 
+// NonTerminalRunStatuses is every status in which a Run may still schedule or
+// execute work: it is the one definition of "this Run is live".
+//
+// It exists because the queries that ask that question each used to spell out
+// their own subset, and they disagreed: cancellation looked for three statuses
+// while the child-ownership snapshot looked for five, so a Run parked in
+// waiting_children survived a cancellation its children did not, resumed when
+// they settled, and billed for work the user had already stopped. Being a slice
+// also means a new status has to be classified here once instead of in every
+// query.
+var NonTerminalRunStatuses = []RunStatus{
+	RunQueued, RunRunning, RunWaitingForApproval, RunWaitingDelegationAdmit, RunWaitingChildren,
+}
+
+// TerminalRunStatuses is the complement: the statuses after which a Run holds no
+// work. Terminal() remains the per-value question; this slice exists for the
+// queries that need to name the whole set, and a test pins the two views to each
+// other so they cannot drift.
+var TerminalRunStatuses = []RunStatus{RunSucceeded, RunFailed, RunCancelled, RunInterrupted}
+
+// IsNonTerminalRunStatus reports whether status appears in
+// NonTerminalRunStatuses. It is the Go-side counterpart of the SQL list the
+// store renders from the same slice.
+
+// IsNonTerminalRunStatus reports whether status appears in
+// NonTerminalRunStatuses. It is the Go-side counterpart of the SQL list the
+// store renders from the same slice.
+func IsNonTerminalRunStatus(status RunStatus) bool {
+	for _, candidate := range NonTerminalRunStatuses {
+		if candidate == status {
+			return true
+		}
+	}
+	return false
+}
+
 type TurnStatus string
 
 const (

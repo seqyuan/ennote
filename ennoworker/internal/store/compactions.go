@@ -92,7 +92,7 @@ func (r *CompactionRepo) CreateManual(ctx context.Context, input domain.ManualCo
 	}
 	var activeKind sql.NullString
 	_ = tx.QueryRowContext(ctx, `SELECT run_kind FROM agent_runs WHERE session_id=?
-		AND status IN ('queued','running','waiting_for_approval','waiting_delegation_admission','waiting_children') AND parent_run_id IS NULL LIMIT 1`, input.SessionID).Scan(&activeKind)
+		AND status IN `+nonTerminalRunStatusesSQL+` AND parent_run_id IS NULL LIMIT 1`, input.SessionID).Scan(&activeKind)
 	if activeKind.Valid {
 		if activeKind.String == string(domain.RunKindContextCompaction) {
 			return nil, ErrSessionCompacting

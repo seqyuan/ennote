@@ -403,7 +403,7 @@ func (r *AgentFlowRunRepo) TerminateAnchor(ctx context.Context, runID string, st
 	}
 	defer tx.Rollback()
 	res, err := tx.ExecContext(ctx, `UPDATE agent_runs SET status=?, error_code=?, error_message=?,
-		finished_at=? WHERE id=? AND status NOT IN ('succeeded','failed','cancelled','interrupted')`,
+		finished_at=? WHERE id=? AND status NOT IN `+terminalRunStatusesSQL+``,
 		status, code, message, heroTime(time.Now().UTC()), runID)
 	if err != nil {
 		return err

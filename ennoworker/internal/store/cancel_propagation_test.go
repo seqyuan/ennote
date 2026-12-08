@@ -2,10 +2,12 @@ package store_test
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"path/filepath"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
 	"github.com/seqyuan/ennote/ennoworker/internal/fileconfig"
 	"github.com/seqyuan/ennote/ennoworker/internal/store"
@@ -156,4 +158,108 @@ func TestCancelIsAtomicAcrossParentAndChildren(t *testing.T) {
 	require.NoError(t, runs.DB.QueryRow(`SELECT status FROM agent_runs WHERE id=?`, parentID).Scan(&parentStatus))
 	assert.Equal(t, "cancelled", childStatus)
 	assert.Equal(t, "cancelled", parentStatus)
+}
+
+// TestCancelReachesGrandchildren pins the fix for cancellation that stopped at
+// the first generation. A child parks in waiting_children while its own children
+// run, so the old single-generation query matched nothing: the grandchild kept
+// executing, and settling it moved the child back to queued — the tree resumed
+// and kept billing after the user asked it to stop.
+//
+// The grandchild is seeded directly: a delegated agent cannot open a delegation
+// group of its own in this product (agentflow task runs are the real grandchild
+// path), and what this test is about is the tree walk, not how the third level
+// came to exist.
+func TestCancelReachesGrandchildren(t *testing.T) {
+	runs, _, submission, childID := setupParentWithChild(t)
+	ctx := context.Background()
+	rootID := runsMustGetParentID(t, runs, childID)
+	grandchildID := insertQueuedGrandchildRun(t, runs.DB, submission.Run.SessionID, childID, rootID)
+
+	require.Equal(t, domain.RunWaitingChildren, runStatusOf(t, runs.DB, rootID),
+		"precondition: the root waits on its children")
+	require.Equal(t, domain.RunQueued, runStatusOf(t, runs.DB, childID))
+	require.Equal(t, domain.RunQueued, runStatusOf(t, runs.DB, grandchildID))
+
+	require.NoError(t, runs.Cancel(ctx, rootID))
+
+	for name, runID := range map[string]string{"root": rootID, "child": childID, "grandchild": grandchildID} {
+		assert.Equal(t, domain.RunCancelled, runStatusOf(t, runs.DB, runID), "%s must be cancelled", name)
+		var events int
+		require.NoError(t, runs.DB.QueryRow(
+			`SELECT COUNT(*) FROM run_events WHERE run_id=? AND event_type='run_cancelled'`, runID).Scan(&events))
+		assert.Equal(t, 1, events, "%s must announce its cancellation", name)
+	}
+
+	// Nothing in the tree may stay schedulable: the whole point of the walk is
+	// that no run under the cancelled root survives in a live status.
+	var live int
+	require.NoError(t, runs.DB.QueryRow(`SELECT COUNT(*) FROM agent_runs WHERE root_run_id=? AND status IN `+
+		"('queued','running','waiting_for_approval','waiting_delegation_admission','waiting_children')", rootID).Scan(&live))
+	assert.Zero(t, live, "cancel must leave no non-terminal Run in the tree")
+
+	// Delegation bookkeeping for the child generation travels with it.
+	var itemStatus, attemptStatus, groupStatus string
+	require.NoError(t, runs.DB.QueryRow(`SELECT status FROM delegation_items WHERE child_run_id=?`, childID).Scan(&itemStatus))
+	require.NoError(t, runs.DB.QueryRow(`SELECT status FROM delegation_item_attempts WHERE child_run_id=?`, childID).Scan(&attemptStatus))
+	require.NoError(t, runs.DB.QueryRow(`SELECT status FROM delegation_groups WHERE parent_run_id=?`, rootID).Scan(&groupStatus))
+	assert.Equal(t, "cancelled", itemStatus)
+	assert.Equal(t, "cancelled", attemptStatus)
+	assert.Equal(t, "cancelled", groupStatus)
+}
+
+// TestCancelReachesGrandchildOfWaitingChild covers the exact shape the old query
+// missed: the child is already parked in waiting_children, which the
+// single-generation status list did not match.
+func TestCancelReachesGrandchildOfWaitingChild(t *testing.T) {
+	runs, _, submission, childID := setupParentWithChild(t)
+	ctx := context.Background()
+	rootID := runsMustGetParentID(t, runs, childID)
+	grandchildID := insertQueuedGrandchildRun(t, runs.DB, submission.Run.SessionID, childID, rootID)
+	_, err := runs.DB.Exec(`UPDATE agent_runs SET status='waiting_children' WHERE id=?`, childID)
+	require.NoError(t, err)
+
+	require.NoError(t, runs.Cancel(ctx, rootID))
+
+	for name, runID := range map[string]string{"root": rootID, "child": childID, "grandchild": grandchildID} {
+		assert.Equal(t, domain.RunCancelled, runStatusOf(t, runs.DB, runID), "%s must be cancelled", name)
+	}
+}
+
+// TestParentCannotSucceedWhileAChildWaits pins the other half of the same
+// invariant: liveness is five statuses everywhere. A child parked in
+// waiting_children is going to resume, so the parent may not settle out from
+// under it.
+func TestParentCannotSucceedWhileAChildWaits(t *testing.T) {
+	runs, _, _, childID := setupParentWithChild(t)
+	ctx := context.Background()
+	parentID := runsMustGetParentID(t, runs, childID)
+	// The parent is waiting on the group the helper created; put it back to
+	// running so the only thing standing between it and succeeded is the guard.
+	_, err := runs.DB.Exec(`UPDATE agent_runs SET status='running' WHERE id=?`, parentID)
+	require.NoError(t, err)
+	_, err = runs.DB.Exec(`UPDATE agent_runs SET status='waiting_children' WHERE id=?`, childID)
+	require.NoError(t, err)
+
+	err = runs.Succeed(ctx, parentID)
+	require.Error(t, err, "a parent must not succeed while a child is parked in waiting_children")
+	require.Contains(t, err.Error(), "non-terminal children")
+}
+
+func runStatusOf(t *testing.T, db *sql.DB, runID string) domain.RunStatus {
+	t.Helper()
+	var status domain.RunStatus
+	require.NoError(t, db.QueryRow(`SELECT status FROM agent_runs WHERE id=?`, runID).Scan(&status))
+	return status
+}
+
+func insertQueuedGrandchildRun(t *testing.T, db *sql.DB, sessionID, parentRunID, rootRunID string) string {
+	t.Helper()
+	runID := uuid.NewString()
+	_, err := db.Exec(`INSERT INTO agent_runs
+		(id,session_id,run_kind,status,parent_run_id,root_run_id,execution_depth,publish_mode,created_at)
+		VALUES (?,?,'delegated_agent','queued',?,?,2,'private_to_parent','2026-12-07T00:00:00Z')`,
+		runID, sessionID, parentRunID, rootRunID)
+	require.NoError(t, err)
+	return runID
 }
