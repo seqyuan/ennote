@@ -990,16 +990,42 @@ func (s *Server) writeStoreError(w http.ResponseWriter, r *http.Request, err err
 
 type requestIDKey struct{}
 
+// maxJSONBodyBytes is the size limit every JSON request body is read under. It is
+// generous for the largest legitimate payload (a Graph definition, a Skill body)
+// and small enough that a hostile or accidental body cannot be buffered.
+const maxJSONBodyBytes = 1 << 20
+
+// decodeJSON reads one JSON value into target under the default body limit. It
+// reports whether the request may continue: on failure it has already written the
+// response, so handlers stay three lines instead of repeating a decoder setup
+// that most of them used to repeat wrongly — without a limit, and with a 400 that
+// told the client its JSON was malformed when the body was merely oversized.
 func decodeJSON(w http.ResponseWriter, r *http.Request, target any) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	return decodeJSONWithLimit(w, r, target, maxJSONBodyBytes)
+}
+
+// decodeJSONWithLimit is the one place a JSON body is read. The limit is applied
+// to the reader, so an oversized body is refused as it arrives instead of being
+// buffered first; the 413 is what tells a client its request was too large rather
+// than malformed. Unknown fields are refused because every handler here is typed
+// by the contract, and a body that does not match it is a bug worth surfacing.
+func decodeJSONWithLimit(w http.ResponseWriter, r *http.Request, target any, limit int64) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(target); err != nil {
+		var maxBytesErr *http.MaxBytesError
+		if errors.As(err, &maxBytesErr) {
+			writeError(w, r, http.StatusRequestEntityTooLarge, "payload_too_large",
+				"request body exceeds size limit", false)
+			return false
+		}
 		writeError(w, r, http.StatusBadRequest, "invalid_json", err.Error(), false)
 		return false
 	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		writeError(w, r, http.StatusBadRequest, "invalid_json", "request body must contain one JSON value", false)
+	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		writeError(w, r, http.StatusBadRequest, "invalid_json",
+			"request body must contain one JSON value", false)
 		return false
 	}
 	return true

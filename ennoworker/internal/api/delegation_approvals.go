@@ -1,7 +1,6 @@
 package api
 
 import (
-	"encoding/json"
 	"net/http"
 
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
@@ -28,8 +27,7 @@ func (s *Server) decideDelegationApproval(w http.ResponseWriter, r *http.Request
 		return
 	}
 	var input decideDelegationApprovalRequest
-	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
-		writeError(w, r, http.StatusBadRequest, "invalid_request", "invalid decision payload", false)
+	if !decodeJSON(w, r, &input) {
 		return
 	}
 	if input.Decision != domain.DecisionApproved && input.Decision != domain.DecisionRejected {

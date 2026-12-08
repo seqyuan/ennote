@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -128,8 +127,7 @@ func (s *Server) dismissAttention(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var input dismissAttentionRequest
-	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
-		writeError(w, r, http.StatusBadRequest, "invalid_request", "invalid dismiss payload", false)
+	if !decodeJSON(w, r, &input) {
 		return
 	}
 	if input.ClientRequestID == "" {

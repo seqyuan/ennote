@@ -1,7 +1,6 @@
 package api
 
 import (
-	"encoding/json"
 	"net/http"
 
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
@@ -18,8 +17,7 @@ func (s *Server) continueDelegationItem(w http.ResponseWriter, r *http.Request) 
 	itemID := r.PathValue("itemID")
 	command := r.PathValue("command")
 	var input domain.DelegationInputCommand
-	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
-		writeError(w, r, http.StatusBadRequest, "invalid_request", "invalid continuation payload", false)
+	if !decodeJSON(w, r, &input) {
 		return
 	}
 	if input.ClientRequestID == "" {

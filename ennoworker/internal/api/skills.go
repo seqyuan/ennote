@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -143,8 +142,7 @@ func (s *Server) toggleSkillDisabled(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Disabled bool `json:"disabled"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, r, http.StatusBadRequest, "invalid_body", "body must be JSON with a disabled boolean", false)
+	if !decodeJSON(w, r, &body) {
 		return
 	}
 	if _, err := s.Skills.ToggleDisabled(dir, body.Disabled); err != nil {
@@ -177,8 +175,7 @@ func (s *Server) installSkill(w http.ResponseWriter, r *http.Request) {
 		Scope     string `json:"scope"`
 		ProjectID string `json:"projectId"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, r, http.StatusBadRequest, "invalid_body", "body must be JSON", false)
+	if !decodeJSON(w, r, &body) {
 		return
 	}
 	pkg := strings.TrimSpace(body.Package)
@@ -225,8 +222,7 @@ func (s *Server) checkSkillUpdates(w http.ResponseWriter, r *http.Request) {
 		Package   string `json:"package"`
 		Scope     string `json:"scope"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, r, http.StatusBadRequest, "invalid_body", "body must be JSON", false)
+	if !decodeJSON(w, r, &body) {
 		return
 	}
 	if (body.Package == "") != (body.Scope == "") {
@@ -268,8 +264,7 @@ func (s *Server) updateSkill(w http.ResponseWriter, r *http.Request) {
 		Package   string `json:"package"`
 		Scope     string `json:"scope"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, r, http.StatusBadRequest, "invalid_body", "body must be JSON", false)
+	if !decodeJSON(w, r, &body) {
 		return
 	}
 	if body.Package == "" || (body.Scope != "global" && body.Scope != "project") {
@@ -364,8 +359,7 @@ func (s *Server) createSkillRoot(w http.ResponseWriter, r *http.Request) {
 		Priority  int    `json:"priority"`
 		Enabled   *bool  `json:"enabled"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, r, http.StatusBadRequest, "invalid_body", "body must be JSON", false)
+	if !decodeJSON(w, r, &body) {
 		return
 	}
 	path, kind, err := resolveSkillRootPath(body.Path, body.AgentKind, s.Skills.HomeDir)
@@ -403,8 +397,7 @@ func (s *Server) updateSkillRoot(w http.ResponseWriter, r *http.Request) {
 		Priority  *int    `json:"priority"`
 		Enabled   *bool   `json:"enabled"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, r, http.StatusBadRequest, "invalid_body", "body must be JSON", false)
+	if !decodeJSON(w, r, &body) {
 		return
 	}
 	patch := struct {

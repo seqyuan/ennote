@@ -1,7 +1,6 @@
 package api
 
 import (
-	"encoding/json"
 	"net/http"
 
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
@@ -55,8 +54,7 @@ func (s *Server) retryDelegation(w http.ResponseWriter, r *http.Request) {
 	}
 	groupID := r.PathValue("groupID")
 	var input domain.RetryDelegationInput
-	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
-		writeError(w, r, http.StatusBadRequest, "invalid_request", "invalid retry payload", false)
+	if !decodeJSON(w, r, &input) {
 		return
 	}
 	if input.ClientRequestID == "" {

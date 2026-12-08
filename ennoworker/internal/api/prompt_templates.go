@@ -1,10 +1,8 @@
 package api
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"path"
 	"strings"
@@ -169,29 +167,6 @@ func (s *Server) deletePromptTemplate(w http.ResponseWriter, r *http.Request) {
 }
 
 // ——— helpers ———
-
-// decodeJSONWithLimit is like decodeJSON but with a custom size limit.
-func decodeJSONWithLimit(w http.ResponseWriter, r *http.Request, target any, limit int64) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, limit)
-	decoder := json.NewDecoder(r.Body)
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(target); err != nil {
-		var maxBytesErr *http.MaxBytesError
-		if errors.As(err, &maxBytesErr) {
-			writeError(w, r, http.StatusRequestEntityTooLarge, "payload_too_large",
-				"request body exceeds size limit", false)
-			return false
-		}
-		writeError(w, r, http.StatusBadRequest, "invalid_json", err.Error(), false)
-		return false
-	}
-	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-		writeError(w, r, http.StatusBadRequest, "invalid_json",
-			"request body must contain one JSON value", false)
-		return false
-	}
-	return true
-}
 
 // promptAPIError maps prompts package errors to HTTP error codes.
 func promptAPIError(w http.ResponseWriter, r *http.Request, err error) {
