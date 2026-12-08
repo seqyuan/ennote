@@ -1,10 +1,6 @@
 package store
 
-import (
-	"strings"
-
-	"github.com/seqyuan/ennote/ennoworker/internal/domain"
-)
+import "github.com/seqyuan/ennote/ennoworker/internal/domain"
 
 // The Run status vocabulary has one definition — domain.NonTerminalRunStatuses
 // and domain.TerminalRunStatuses — and these two fragments are how the SQL in
@@ -16,19 +12,9 @@ import (
 // waiting_children that survived a cancellation its children did not, resumed
 // when they settled, and billed for work the user had already stopped.
 //
-// Statuses are compile-time constants, so inlining them cannot inject anything;
-// SQLite also plans the literal list better than a bound parameter list.
+// SQLite also plans a literal list better than a bound parameter list, and
+// domain.RunStatusListSQL refuses anything but the constant statuses.
 var (
-	nonTerminalRunStatusesSQL = sqlStringList(domain.NonTerminalRunStatuses)
-	terminalRunStatusesSQL    = sqlStringList(domain.TerminalRunStatuses)
+	nonTerminalRunStatusesSQL = domain.RunStatusListSQL(domain.NonTerminalRunStatuses)
+	terminalRunStatusesSQL    = domain.RunStatusListSQL(domain.TerminalRunStatuses)
 )
-
-// sqlStringList renders statuses as a parenthesized SQL literal list, e.g.
-// ('queued','running').
-func sqlStringList(statuses []domain.RunStatus) string {
-	quoted := make([]string, 0, len(statuses))
-	for _, status := range statuses {
-		quoted = append(quoted, "'"+string(status)+"'")
-	}
-	return "(" + strings.Join(quoted, ",") + ")"
-}

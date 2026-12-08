@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -105,6 +106,20 @@ func IsNonTerminalRunStatus(status RunStatus) bool {
 		}
 	}
 	return false
+}
+
+// RunStatusListSQL renders statuses as a parenthesized SQL literal list, e.g.
+// ('queued','running'). Packages that ask a liveness question in SQL render it
+// from these slices rather than spelling out their own subset, which is how the
+// subsets drifted apart in the first place. Callers pass the status constants and
+// nothing else — no value here reaches it from a request — so inlining them into
+// the statement cannot inject anything.
+func RunStatusListSQL(statuses []RunStatus) string {
+	quoted := make([]string, 0, len(statuses))
+	for _, status := range statuses {
+		quoted = append(quoted, "'"+string(status)+"'")
+	}
+	return "(" + strings.Join(quoted, ",") + ")"
 }
 
 type TurnStatus string

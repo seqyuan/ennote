@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
 	"github.com/seqyuan/ennote/ennoworker/internal/projectstore"
@@ -150,4 +151,28 @@ func sessionTitles(values []domain.Session) []string {
 		result[index] = values[index].Title
 	}
 	return result
+}
+
+// TestArchiveReleasesTheSessionsIdleConnection pins the lifecycle half of the
+// handle bound: archiving gives back the Session's descriptors immediately
+// instead of waiting for the idle timeout, and the handle stays usable so a
+// caller that reads the archived Session still works.
+func TestArchiveReleasesTheSessionsIdleConnection(t *testing.T) {
+	manager, projectID := newSessionManager(t)
+	ctx := context.Background()
+	sessions := &store.SessionRepo{Files: manager}
+	session, err := sessions.Create(ctx, domain.CreateSessionInput{ProjectID: projectID, Title: "Archive release"})
+	require.NoError(t, err)
+	db, err := manager.OpenSession(ctx, session.ID)
+	require.NoError(t, err)
+	require.Equal(t, 1, db.Stats().OpenConnections)
+
+	_, err = sessions.Archive(ctx, session.ID)
+	require.NoError(t, err)
+	assert.Eventually(t, func() bool { return db.Stats().OpenConnections == 0 }, time.Second, 5*time.Millisecond,
+		"archiving must return the connection instead of holding it until the idle timeout")
+
+	var rows int
+	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM messages WHERE session_id=?`, session.ID).Scan(&rows),
+		"the handle must stay usable: released, not closed")
 }

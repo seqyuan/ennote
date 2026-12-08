@@ -27,6 +27,23 @@ type handle struct {
 	lastUsed  time.Time
 }
 
+const (
+	// DefaultIdleHandleTTL is how long a Session database's connection may sit
+	// unused before the pool closes it. Every open Session holds three file
+	// descriptors — the database, its write-ahead log, and its shared-memory
+	// index — and a long-lived Worker opens a Session for every one the user has
+	// ever visited, so without a bound the count only grows.
+	DefaultIdleHandleTTL = 5 * time.Minute
+	// sweepInterval throttles the opportunistic sweep that runs after an open: it
+	// walks every handle, and a busy Worker opens Sessions constantly.
+	sweepInterval = time.Minute
+	// maxSweepsPerPass bounds what one sweep costs the request that triggered it.
+	// Each candidate needs a liveness query, and a Worker returning from an idle
+	// afternoon could otherwise pay for hundreds of them in one open. Sweeps are
+	// frequent enough that the rest follow shortly.
+	maxSweepsPerPass = 8
+)
+
 // sessionOpen is one in-flight cold open. Waiters block on done instead of
 // repeating the file I/O, then read the winner's handle (or error).
 type sessionOpen struct {
@@ -39,12 +56,17 @@ type Manager struct {
 	Projects     *projectstore.Store
 	Now          func() time.Time
 
+	// IdleHandleTTL bounds how long an open Session database may sit unused before
+	// its connection is closed; zero means DefaultIdleHandleTTL.
+	IdleHandleTTL time.Duration
+
 	mu        sync.Mutex
 	handles   map[string]*handle
 	opening   map[string]*sessionOpen
 	index     map[string]string
 	owners    map[string]string
 	listCache map[string][]domain.Session
+	lastSweep time.Time
 }
 
 func NewManager(projectsRoot string, projects *projectstore.Store) *Manager {
@@ -247,6 +269,7 @@ func (m *Manager) OpenSession(ctx context.Context, sessionID string) (*sql.DB, e
 				existing.lastUsed = m.now()
 				db = existing.db
 			} else {
+				m.applyHandlePolicy(opened.db)
 				opened.lastUsed = m.now()
 				m.handles[sessionID] = opened
 				db = opened.db
@@ -255,6 +278,7 @@ func (m *Manager) OpenSession(ctx context.Context, sessionID string) (*sql.DB, e
 		pending.err = err
 		m.mu.Unlock()
 		close(pending.done)
+		m.maybeSweep()
 		return db, err
 	}
 }
@@ -545,6 +569,150 @@ func (m *Manager) Close() error {
 		delete(m.handles, sessionID)
 	}
 	return first
+}
+
+// applyHandlePolicy bounds how long a handle's connection may sit idle. The
+// Session's pragmas travel in the DSN, so a connection database/sql closes and
+// reopens later comes back with foreign keys, WAL, and the busy timeout already
+// applied: nothing has to run again in between.
+func (m *Manager) applyHandlePolicy(db *sql.DB) {
+	db.SetMaxIdleConns(1)
+	db.SetConnMaxIdleTime(m.idleHandleTTL())
+}
+
+func (m *Manager) idleHandleTTL() time.Duration {
+	if m.IdleHandleTTL > 0 {
+		return m.IdleHandleTTL
+	}
+	return DefaultIdleHandleTTL
+}
+
+// OpenHandleCount reports how many Session databases this process keeps open.
+func (m *Manager) OpenHandleCount() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return len(m.handles)
+}
+
+// ReleaseSession asks a Session's handle to give up its idle connection now.
+// Archiving calls it: the Session will not be read again until it is restored,
+// and its three descriptors should not wait for the idle timeout to lapse.
+//
+// Unlike closing the handle this is safe for anyone still holding the *sql.DB —
+// the pool reopens a connection on demand — so a request that archives a Session
+// and then reads it again keeps working, and only the idle descriptors go away.
+func (m *Manager) ReleaseSession(sessionID string) {
+	m.mu.Lock()
+	current := m.handles[sessionID]
+	m.mu.Unlock()
+	if current == nil {
+		return
+	}
+	current.db.SetMaxIdleConns(0)
+}
+
+// SweepHandles releases Session handles nothing can still be using and returns
+// how many it closed. It runs opportunistically after an open (see maybeSweep);
+// it is exported so a periodic caller can drive it instead.
+//
+// Eviction needs proof. A *sql.DB handed to a request cannot be recalled, and
+// closing one under a live consumer turns that consumer's next query into
+// "database is closed". Three conditions together are the proof this uses:
+//
+//   - OpenConnections() == 0. database/sql closes a connection once it has been
+//     idle for IdleHandleTTL, so a zero count means nothing has queried this
+//     Session in that window. A streaming Session polls every 250 ms and keeps
+//     its connection: it is never a candidate.
+//   - lastUsed is older than IdleHandleTTL. Redundant with the count while
+//     IdleHandleTTL bounds the connection, and load-bearing if a caller disables
+//     that bound.
+//   - The Session holds no non-terminal Run. A Run parked on an approval queries
+//     nothing for hours while its executor keeps the handle, so the Run table —
+//     not the connection — is what says whether the work is over.
+//
+// A handle that fails any test is skipped, and a liveness query that fails counts
+// as live: a sweep never guesses about work it cannot see. One pass examines at
+// most maxSweepsPerPass handles, so the request that triggered the sweep pays a
+// bounded price; the next sweep takes the rest.
+func (m *Manager) SweepHandles() int {
+	now := m.now()
+	ttl := m.idleHandleTTL()
+	type candidate struct {
+		sessionID string
+		handle    *handle
+		// lastUsed is the value the decision was made on. An open refreshes it, so
+		// comparing it at close time is how a stale decision is caught.
+		lastUsed time.Time
+	}
+	candidates := make([]candidate, 0, 4)
+	m.mu.Lock()
+	m.lastSweep = now
+	for sessionID, current := range m.handles {
+		if current.db.Stats().OpenConnections != 0 || now.Sub(current.lastUsed) < ttl {
+			continue
+		}
+		candidates = append(candidates, candidate{sessionID: sessionID, handle: current, lastUsed: current.lastUsed})
+	}
+	m.mu.Unlock()
+	sort.Slice(candidates, func(i, j int) bool {
+		return candidates[i].handle.lastUsed.Before(candidates[j].handle.lastUsed)
+	})
+	closed, examined := 0, 0
+	for _, entry := range candidates {
+		if examined >= maxSweepsPerPass {
+			break
+		}
+		examined++
+		if sessionHasLiveRun(entry.handle.db) {
+			continue
+		}
+		// Re-decide under the lock. A concurrent open either replaced the entry or
+		// refreshed its lastUsed, and either way the handle it just handed out is
+		// not the one this sweep examined: closing it would break that caller. The
+		// connection count is deliberately not re-read here — the liveness query
+		// above just opened one, and a cold handle proves itself cold by not having
+		// one in the first place.
+		m.mu.Lock()
+		stillCurrent := m.handles[entry.sessionID] == entry.handle &&
+			entry.handle.lastUsed.Equal(entry.lastUsed)
+		if stillCurrent {
+			delete(m.handles, entry.sessionID)
+		}
+		m.mu.Unlock()
+		if !stillCurrent {
+			continue
+		}
+		if err := entry.handle.db.Close(); err != nil {
+			continue
+		}
+		closed++
+	}
+	return closed
+}
+
+// maybeSweep runs SweepHandles at most once per sweepInterval. Opens are the only
+// thing that grows the handle table, so piggybacking the sweep on them keeps it
+// bounded without a background goroutine the Manager would also have to own,
+// stop, and reason about during shutdown.
+func (m *Manager) maybeSweep() {
+	m.mu.Lock()
+	due := m.now().Sub(m.lastSweep) >= sweepInterval
+	m.mu.Unlock()
+	if due {
+		m.SweepHandles()
+	}
+}
+
+// sessionHasLiveRun reports whether the Session still holds a Run that can do
+// work. A liveness query that cannot be answered counts as live.
+func sessionHasLiveRun(db *sql.DB) bool {
+	var live int
+	if err := db.QueryRow(
+		`SELECT COUNT(*) FROM agent_runs WHERE status IN ` + domain.RunStatusListSQL(domain.NonTerminalRunStatuses),
+	).Scan(&live); err != nil {
+		return true
+	}
+	return live > 0
 }
 
 // locate runs its directory scan unlocked; the index is read and written under

@@ -119,6 +119,13 @@ func (r *SessionRepo) transitionStatus(ctx context.Context, sessionID, expected,
 			// Best-effort projection: cache invalidation must not ride on it.
 			_ = queueSessionProjection(ctx, db, session)
 			r.Files.InvalidateSession(sessionID)
+			if target == SessionStatusArchived {
+				// An archived Session is not read again until it is restored, so give
+				// back its idle connection now instead of when the idle timeout lapses.
+				// The handle stays usable: a caller that reads the Session again after
+				// archiving just reopens one connection.
+				r.Files.ReleaseSession(sessionID)
+			}
 		} else {
 			err = queueSessionProjection(ctx, db, session)
 		}
