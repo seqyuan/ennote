@@ -188,6 +188,12 @@ export function ChatWindow({
         </div>}
         {history.loading && <div className="history-state">{t("conversation.chat.loading")}</div>}
         {history.error && <div className="history-state history-state-error">{t("conversation.chat.historyUnavailable", { message: history.error === "history-out-of-order" ? t("conversation.chat.historyOutOfOrder") : history.error })}</div>}
+        {/* The change feed's own failure. It is a notice rather than a blocking
+            error: the transcript that is already loaded stays readable, and what
+            the reader needs to know is whether it will catch up or not. */}
+        {history.streamError && <div className="history-state history-state-error" role="status">{
+          t(history.streamRetrying ? "conversation.chat.streamRetrying" : "conversation.chat.streamStopped", { message: history.streamError })
+        }</div>}
         {!history.loading && history.messages.length === 0 && !history.error && !run.pendingApproval && <div className="history-empty">
           <strong>{t("conversation.chat.newConversation")}</strong><span>{t("conversation.chat.startHint")}</span>
         </div>}

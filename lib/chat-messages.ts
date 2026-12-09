@@ -141,13 +141,28 @@ export function prependCanonicalMessages(current: CanonicalMessage[], older: Can
   });
 }
 
-export function reconcileLatestMessages(current: CanonicalMessage[], latest: CanonicalMessage[]): CanonicalMessage[] {
-  if (current.length === 0) return latest;
-  if (latest.length === 0) return current;
+/**
+ * The outcome of re-reading the newest page over an existing window.
+ *
+ * `replaced` is the part the caller cannot derive from `messages` alone: when the
+ * page shares no message with the window, the window is no longer an extension of
+ * the older pages, so the cursor that pointed at the boundary of the old window
+ * describes a boundary that is no longer there. A caller that keeps that cursor
+ * asks for "older than a message I no longer show" and gets a page that does not
+ * connect to anything — the history it appends has a hole in it.
+ */
+export interface ReconciledLatest {
+  messages: CanonicalMessage[];
+  replaced: boolean;
+}
+
+export function reconcileLatestWindow(current: CanonicalMessage[], latest: CanonicalMessage[]): ReconciledLatest {
+  if (current.length === 0) return { messages: latest, replaced: false };
+  if (latest.length === 0) return { messages: current, replaced: false };
   const latestIDs = new Set(latest.map(message => message.id));
   const overlap = current.findIndex(message => latestIDs.has(message.id));
-  if (overlap < 0) return latest;
-  return [...current.slice(0, overlap), ...latest];
+  if (overlap < 0) return { messages: latest, replaced: true };
+  return { messages: [...current.slice(0, overlap), ...latest], replaced: false };
 }
 
 /**

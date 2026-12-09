@@ -4,7 +4,8 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
 
 import { applyTransient, projectBase, type ConversationNode, type ModelResolver, type TimelineBase, type TurnMessage } from "@/lib/chat-messages";
 import { useTurnMetrics } from "@/hooks/useTurnMetrics";
-import { sessionRegistry, type SessionStoreSnapshot } from "@/lib/session-store";
+import { sessionRegistry } from "@/lib/session-registry";
+import type { SessionStoreSnapshot } from "@/lib/session-store";
 import type { components } from "@/lib/worker-api.gen";
 
 type AgentRun = components["schemas"]["AgentRun"];
@@ -32,6 +33,8 @@ const NO_SNAPSHOT: SessionStoreSnapshot = {
   lastSeq: 0,
   workerInstanceId: null,
   streamOpen: false,
+  streamError: null,
+  streamRetrying: false,
 };
 
 const noopSubscribe = (): (() => void) => () => {};
@@ -63,6 +66,8 @@ export interface UseSessionStoreResult {
   lastSeq: number;
   workerInstanceId: string | null;
   streamOpen: boolean;
+  streamError: string | null;
+  streamRetrying: boolean;
 }
 
 /**
@@ -133,5 +138,7 @@ export function useSessionStore(
     lastSeq: snapshot.lastSeq,
     workerInstanceId: snapshot.workerInstanceId,
     streamOpen: snapshot.streamOpen,
+    streamError: snapshot.streamError,
+    streamRetrying: snapshot.streamRetrying,
   };
 }

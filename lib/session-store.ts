@@ -1,14 +1,14 @@
 import type { components } from "@/lib/worker-api.gen";
 import {
   prependCanonicalMessages,
-  reconcileLatestMessages,
+  reconcileLatestWindow,
   type CanonicalMessage,
   type CanonicalMessagePage,
   type ContextCheckpoint,
   type TurnMessage,
 } from "@/lib/chat-messages";
 import { WindowRefresh } from "@/lib/session-window-refresh";
-import { apiEventStream, apiFetch, type WorkerSSEEvent } from "@/lib/worker-api.client";
+import { apiEventStream, apiFetch, WorkerGenerationChangedError, WorkerRequestError, type WorkerSSEEvent } from "@/lib/worker-api.client";
 
 type ContextCompaction = components["schemas"]["ContextCompaction"];
 type AgentRun = components["schemas"]["AgentRun"];
@@ -25,11 +25,6 @@ type SessionStreamFrame = components["schemas"]["SessionEventStreamFrame"];
 
 const PAGE_SIZE = 50;
 
-// Phase A residency cap (design §7): stores are kept in the module-level
-// registry and evicted least-recently-used once this limit is crossed. Only the
-// selected session keeps its change feed open (see pauseStream), so this is a
-// memory cap, not a connection cap.
-const STORE_LIMIT = 8;
 
 export interface SessionStoreSnapshot {
   sessionId: string;
@@ -51,6 +46,15 @@ export interface SessionStoreSnapshot {
   lastSeq: number;
   workerInstanceId: string | null;
   streamOpen: boolean;
+  /**
+   * Why the change feed is not delivering, or null while it is healthy. A message
+   * rather than a boolean because the reason matters to the reader: a dropped
+   * connection that is being retried is a different situation from a session the
+   * Worker refuses to serve.
+   */
+  streamError: string | null;
+  /** Whether the store is retrying the feed. False with a streamError means it stopped. */
+  streamRetrying: boolean;
 }
 
 type Listener = () => void;
@@ -104,6 +108,8 @@ export class SessionStore {
   private reconnectAttempt = 0;
   private eventCursor: string | undefined;
   private streamPaused = false;
+  private streamError: string | null = null;
+  private streamRetrying = false;
   private disposed = false;
   private readonly windowRefresh = new WindowRefresh(() => this.refreshLatest());
 
@@ -219,11 +225,17 @@ export class SessionStore {
       ]);
       if (controller.signal.aborted || this.requestVersion !== version) return;
       const replacingUnloaded = !this.loaded;
-      this.canonical = replacingUnloaded
-        ? (page.messages ?? [])
-        : reconcileLatestMessages(this.canonical, page.messages ?? []);
+      const reconciled = replacingUnloaded
+        ? { messages: page.messages ?? [], replaced: true }
+        : reconcileLatestWindow(this.canonical, page.messages ?? []);
+      this.canonical = reconciled.messages;
       this.checkpoints = values ?? [];
-      if (replacingUnloaded) {
+      // The page's pagination wins whenever the window was replaced, not only when
+      // it was empty: a refresh that shares no message with the window it replaced
+      // (history rewritten, a branch switch under it, a trimmed window) leaves the
+      // old cursor pointing at a boundary that no longer exists, and "load older"
+      // would append a page that does not connect to anything.
+      if (replacingUnloaded || reconciled.replaced) {
         this.nextCursor = page.nextCursor;
         this.hasMore = page.hasMore;
       }
@@ -346,13 +358,25 @@ export class SessionStore {
         (event) => this.handleStreamFrame(event),
         { signal: controller.signal, headers },
       );
-    } catch {
+    } catch (cause) {
+      // An abort is the store closing the stream on purpose (pause, branch reset,
+      // dispose); it is not a failure and must not be reported as one.
+      if (controller.signal.aborted || this.disposed) return;
       // A Worker generation change is not handled inside the store, deliberately.
       // WorkerGenerationGuard listens for WORKER_GENERATION_CHANGED_EVENT and
       // reloads the whole page, which rebuilds every cache row (canonical window,
       // checkpoints, transient projection) from the new Worker. A partial reset
       // here would be exactly the state that reload throws away, so generation
       // recovery lives in one place: the reload. Do not add an in-store reset.
+      if (!(cause instanceof WorkerGenerationChangedError)) {
+        // Everything else is reported. Silence here was the bug: the feed could
+        // stop for good — the gate answering 401 after a restart, a persistent
+        // 500 — and the reader kept a window that quietly stopped updating. A
+        // refused session is not retried, because retrying a 401 forever hides the
+        // one thing the reader can act on.
+        this.streamError = cause instanceof Error && cause.message ? cause.message : String(cause);
+        this.streamRetrying = !isTerminalStreamFailure(cause);
+      }
     } finally {
       // A pause (or a newer stream) may already own the slot; the stale stream
       // must not clobber the current one's state or schedule a reconnect.
@@ -360,7 +384,8 @@ export class SessionStore {
         this.streamController = null;
         this.streamOpen = false;
         this.notify();
-        if (!this.disposed && !this.streamPaused) this.scheduleReconnect();
+        // Retry a dropped feed; do not retry one that was refused.
+        if (!this.disposed && !this.streamPaused && (!this.streamError || this.streamRetrying)) this.scheduleReconnect();
       }
     }
   }
@@ -368,6 +393,11 @@ export class SessionStore {
   private handleStreamFrame(event: WorkerSSEEvent<SessionStreamFrame>): void {
     if (event.id) this.eventCursor = event.id;
     this.reconnectAttempt = 0;
+    if (this.streamError) {
+      // A frame is proof the feed is delivering again; the notice has done its job.
+      this.streamError = null;
+      this.streamRetrying = false;
+    }
     const data = event.data;
     if (!data || typeof data !== "object") return;
     switch (data.type) {
@@ -530,6 +560,8 @@ export class SessionStore {
       lastSeq: this.lastSeq,
       workerInstanceId: this.workerInstanceId,
       streamOpen: this.streamOpen,
+      streamError: this.streamError,
+      streamRetrying: this.streamRetrying,
     };
   }
 
@@ -562,58 +594,11 @@ export class SessionStore {
 }
 
 /**
- * SessionRegistry is the module-level residency holder: a Map keyed by
- * sessionId plus LRU eviction. It is deliberately a small registry, not a
- * connection manager — each SessionStore owns its own fetch/connection
- * lifecycle (design §D3). Phase 2 (global mux) can swap the registry internals
- * without changing call sites.
+ * Whether a change-feed failure will not heal by retrying. An authentication or
+ * authorization answer is the gate refusing this page, not the network dropping a
+ * socket: every retry meets the same answer, and the retry loop is what keeps the
+ * reader from doing the one thing that helps — reloading to sign in again.
  */
-export class SessionRegistry {
-  private stores = new Map<string, SessionStore>();
-  private order: string[] = [];
-
-  getStore = (sessionId: string): SessionStore => {
-    let store = this.stores.get(sessionId);
-    if (!store) {
-      store = new SessionStore(sessionId);
-      this.stores.set(sessionId, store);
-      this.order.push(sessionId);
-      this.prune(STORE_LIMIT);
-    }
-    this.touch(sessionId);
-    return store;
-  };
-
-  has = (sessionId: string): boolean => this.stores.has(sessionId);
-
-  disposeStore = (sessionId: string): void => {
-    const store = this.stores.get(sessionId);
-    if (store) {
-      store.dispose();
-      this.stores.delete(sessionId);
-    }
-    const index = this.order.indexOf(sessionId);
-    if (index >= 0) this.order.splice(index, 1);
-  };
-
-  prune = (limit: number): void => {
-    while (this.order.length > limit) {
-      const id = this.order.shift();
-      if (id !== undefined) this.disposeStore(id);
-    }
-  };
-
-  private touch(sessionId: string): void {
-    const index = this.order.indexOf(sessionId);
-    if (index >= 0) this.order.splice(index, 1);
-    this.order.push(sessionId);
-  }
+function isTerminalStreamFailure(reason: unknown): boolean {
+  return reason instanceof WorkerRequestError && (reason.status === 401 || reason.status === 403 || reason.status === 428);
 }
-
-export function createSessionRegistry(): SessionRegistry {
-  return new SessionRegistry();
-}
-
-// Default singleton: the app has one Worker origin, so one registry is enough.
-// Tests construct fresh registries via createSessionRegistry().
-export const sessionRegistry = createSessionRegistry();

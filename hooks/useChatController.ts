@@ -135,6 +135,8 @@ export function useChatController(deps: ChatControllerDeps) {
     loading: messagesData.loading,
     loadingOlder: messagesData.loadingOlder,
     error: messagesData.historyError,
+    streamError: messagesData.streamError,
+    streamRetrying: messagesData.streamRetrying,
     hasMore: messagesData.hasMore,
     loadOlder: messagesData.loadOlder,
   };

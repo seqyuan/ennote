@@ -572,6 +572,8 @@ export const en: Record<string, string> = {
   "conversation.tool.characterCount": "{count} characters",
   "conversation.tool.omittedCharacters": "[{count} characters omitted]",
   "conversation.chat.historyOutOfOrder": "History window is out of order; re-open the session to re-sync.",
+  "conversation.chat.streamRetrying": "Live updates dropped ({message}); reconnecting.",
+  "conversation.chat.streamStopped": "Live updates stopped ({message}); reload to reconnect.",
   "worker.error.generationChanged": "Worker restarted; discarding data from the previous connection",
   "worker.error.unreachable": "The Worker is unreachable. Ennote is read-only until it returns.",
   "worker.error.noEventBody": "Worker event stream has no response body",

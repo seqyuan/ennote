@@ -18,6 +18,14 @@ export type HistoryView = {
   loading: boolean;
   loadingOlder: boolean;
   error: string | null;
+  /**
+   * Why the change feed is not delivering, and whether it is retrying. A loaded
+   * transcript survives a dead feed, so this is a notice rather than the blocking
+   * `error`: the reader needs to know whether what they are looking at will keep
+   * up or is frozen at the moment the feed stopped.
+   */
+  streamError: string | null;
+  streamRetrying: boolean;
   hasMore: boolean;
   loadOlder: () => Promise<boolean>;
 };

@@ -42,6 +42,24 @@ describe("worker API response formats", () => {
     ]);
   });
 
+  it("keeps the status and code of a refused event stream", async () => {
+    // The event stream is how a session stays live; its failures are branched on
+    // (retry, or stop and ask the reader to reload). A bare Error took the branch
+    // information with it, so the stream path and the request path disagreed about
+    // what a 401 meant.
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(
+      JSON.stringify({ error: { code: "unauthorized", message: "worker authentication failed" } }),
+      { status: 401, headers: { "Content-Type": "application/json" } },
+    )));
+    const { apiEventStream, WorkerRequestError } = await import("@/lib/worker-api.client");
+
+    const failure = await apiEventStream("/v1/sessions/s1/events", () => undefined).catch(error => error);
+    expect(failure).toBeInstanceOf(WorkerRequestError);
+    expect((failure as InstanceType<typeof WorkerRequestError>).status).toBe(401);
+    expect((failure as InstanceType<typeof WorkerRequestError>).code).toBe("unauthorized");
+    expect((failure as Error).message).toBe("worker authentication failed");
+  });
+
   it("rejects responses from a replaced or retired Worker instance", async () => {
     const instances = ["worker-1", "worker-2", "worker-1", "worker-2"];
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ data: { ok: true } }), {

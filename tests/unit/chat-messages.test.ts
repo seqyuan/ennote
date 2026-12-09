@@ -5,7 +5,7 @@ import {
   mergeTimeline,
   prependCanonicalMessages,
   projectBase,
-  reconcileLatestMessages,
+  reconcileLatestWindow,
   type CanonicalMessage,
   type ContextCheckpoint,
   type TurnMessage,
@@ -326,8 +326,31 @@ describe("canonical history reconciliation", () => {
   it("reconciles the latest page while preserving loaded ancestors", () => {
     const current = [message("m1", "user", "one"), message("m2", "assistant", "two"), message("m3", "user", "three")];
     const latest = [message("m2", "assistant", "two updated"), message("m3", "user", "three"), message("m4", "assistant", "four")];
-    const result = reconcileLatestMessages(current, latest);
-    expect(result.map(item => item.id)).toEqual(["m1", "m2", "m3", "m4"]);
-    expect(result[1].parts[0]).toEqual({ type: "text", text: "two updated" });
+    const result = reconcileLatestWindow(current, latest);
+    expect(result.messages.map(item => item.id)).toEqual(["m1", "m2", "m3", "m4"]);
+    expect(result.messages[1].parts[0]).toEqual({ type: "text", text: "two updated" });
+    expect(result.replaced).toBe(false);
+    // Reference preservation: the ancestor that the page did not touch is the same
+    // object, which is what keeps the timeline projection referentially stable.
+    expect(result.messages[0]).toBe(current[0]);
+  });
+
+  it("reports a replaced window when the page shares no message with it", () => {
+    // A branch switch, a rewritten history, or a trimmed window: the new page is
+    // not an extension of the old one, so pagination computed for the old window
+    // no longer describes it. The caller has to adopt the page's cursor, and this
+    // flag is how it learns that.
+    const current = [message("old-1", "user", "gone"), message("old-2", "assistant", "gone too")];
+    const latest = [message("new-1", "user", "fresh"), message("new-2", "assistant", "fresher")];
+    const result = reconcileLatestWindow(current, latest);
+    expect(result.messages).toBe(latest);
+    expect(result.replaced).toBe(true);
+  });
+
+  it("keeps the window and its pagination when a page comes back empty", () => {
+    const current = [message("m1", "user", "one")];
+    const result = reconcileLatestWindow(current, []);
+    expect(result.messages).toBe(current);
+    expect(result.replaced).toBe(false);
   });
 });

@@ -21,10 +21,20 @@ vi.mock("@/lib/worker-api.client", () => ({
   apiFetch,
   apiEventStream,
   WorkerGenerationChangedError: class WorkerGenerationChangedError extends Error {},
+  WorkerRequestError: class WorkerRequestError extends Error {
+    readonly status: number;
+    readonly code?: string;
+    constructor(message: string, status: number, code?: string) {
+      super(message);
+      this.name = "WorkerRequestError";
+      this.status = status;
+      this.code = code;
+    }
+  },
 }));
 
-import { WorkerGenerationChangedError } from "@/lib/worker-api.client";
-import { createSessionRegistry } from "@/lib/session-store";
+import { WorkerGenerationChangedError, WorkerRequestError } from "@/lib/worker-api.client";
+import { createSessionRegistry } from "@/lib/session-registry";
 
 function messageCalls(): number {
   return apiFetch.mock.calls.filter((call) => String(call[0]).includes("/messages")).length;
@@ -450,6 +460,124 @@ describe("SessionStore change feed (phase C)", () => {
     expect(snap.activeRun?.id).toBe("run-1");
     await store.ensureLoaded("b1");
     expect(messageCalls()).toBe(1);
+
+    registry.disposeStore("s1");
+  });
+});
+
+describe("SessionStore change-feed failures (phase C)", () => {
+  beforeEach(() => {
+    apiFetch.mockReset();
+    apiEventStream.mockClear();
+    streamOnEvent.handler = null;
+    stubApi([{ id: "m1" }]);
+  });
+
+  it("reports a dropped feed and keeps retrying", async () => {
+    const registry = createSessionRegistry();
+    const store = registry.getStore("s1");
+    await store.ensureLoaded("b1");
+    await vi.waitFor(() => expect(streamReject.reject).not.toBeNull());
+
+    streamReject.reject!(new Error("network down"));
+    await vi.waitFor(() => expect(store.getSnapshot().streamError).toBe("network down"));
+    // A transport failure heals by reconnecting, and the reader is told so.
+    expect(store.getSnapshot().streamRetrying).toBe(true);
+
+    registry.disposeStore("s1");
+  });
+
+  it("stops retrying a refused session and says the feed stopped", async () => {
+    const registry = createSessionRegistry();
+    const store = registry.getStore("s1");
+    await store.ensureLoaded("b1");
+    await vi.waitFor(() => expect(streamReject.reject).not.toBeNull());
+    const callsBefore = apiEventStream.mock.calls.length;
+
+    streamReject.reject!(new WorkerRequestError("unauthorized", 401, "unauthorized"));
+    await vi.waitFor(() => expect(store.getSnapshot().streamError).toBe("unauthorized"));
+    expect(store.getSnapshot().streamRetrying).toBe(false);
+
+    // The point of the classification: no reconnect loop against an answer that
+    // will not change. A retry here would hide the reload that actually helps.
+    await new Promise(resolve => setTimeout(resolve, 30));
+    expect(apiEventStream.mock.calls.length).toBe(callsBefore);
+
+    registry.disposeStore("s1");
+  });
+
+  it("clears the notice once a frame arrives", async () => {
+    const registry = createSessionRegistry();
+    const store = registry.getStore("s1");
+    await store.ensureLoaded("b1");
+    await vi.waitFor(() => expect(streamReject.reject).not.toBeNull());
+
+    streamReject.reject!(new Error("network down"));
+    await vi.waitFor(() => expect(store.getSnapshot().streamError).toBe("network down"));
+
+    streamOnEvent.handler!({ id: "7", data: snapshot("run-1") });
+    await vi.waitFor(() => expect(store.getSnapshot().streamError).toBeNull());
+    expect(store.getSnapshot().streamRetrying).toBe(false);
+
+    registry.disposeStore("s1");
+  });
+});
+
+describe("SessionStore window refresh pagination", () => {
+  beforeEach(() => {
+    apiFetch.mockReset();
+    streamOnEvent.handler = null;
+  });
+
+  it("adopts the page's cursor when the refreshed window is replaced", async () => {
+    const registry = createSessionRegistry();
+    const store = registry.getStore("s1");
+    const page = (id: string, nextCursor: string | undefined, hasMore: boolean) => async (path: unknown) => {
+      const value = String(path);
+      if (value.includes("/compactions")) return [];
+      if (value.includes("/messages")) return { messages: [{ id }], nextCursor, hasMore };
+      throw new Error(`unexpected path: ${value}`);
+    };
+
+    apiFetch.mockImplementation(page("old-1", "cursor-old", true));
+    await store.ensureLoaded("b1");
+    expect(store.getSnapshot().nextCursor).toBe("cursor-old");
+    expect(store.getSnapshot().hasMore).toBe(true);
+
+    // The refresh shares no message with the window: the old cursor described a
+    // boundary that is gone, so keeping it would page "older than a message that
+    // is no longer shown" and append a hole.
+    apiFetch.mockImplementation(page("new-1", "cursor-new", false));
+    await store.refreshLatest();
+    expect(store.getSnapshot().canonical).toEqual([{ id: "new-1" }]);
+    expect(store.getSnapshot().nextCursor).toBe("cursor-new");
+    expect(store.getSnapshot().hasMore).toBe(false);
+
+    registry.disposeStore("s1");
+  });
+
+  it("keeps the window's cursor when the refresh overlaps it", async () => {
+    const registry = createSessionRegistry();
+    const store = registry.getStore("s1");
+    apiFetch.mockImplementation(async (path: unknown) => {
+      const value = String(path);
+      if (value.includes("/compactions")) return [];
+      if (value.includes("/messages")) return { messages: [{ id: "m1" }, { id: "m2" }], nextCursor: "cursor-first", hasMore: true };
+      throw new Error(`unexpected path: ${value}`);
+    });
+    await store.ensureLoaded("b1");
+
+    apiFetch.mockImplementation(async (path: unknown) => {
+      const value = String(path);
+      if (value.includes("/compactions")) return [];
+      // Same oldest id: the older pages still connect, so the cursor stays.
+      if (value.includes("/messages")) return { messages: [{ id: "m1" }, { id: "m2" }, { id: "m3" }], nextCursor: "cursor-second", hasMore: false };
+      throw new Error(`unexpected path: ${value}`);
+    });
+    await store.refreshLatest();
+    expect(store.getSnapshot().canonical).toEqual([{ id: "m1" }, { id: "m2" }, { id: "m3" }]);
+    expect(store.getSnapshot().nextCursor).toBe("cursor-first");
+    expect(store.getSnapshot().hasMore).toBe(true);
 
     registry.disposeStore("s1");
   });

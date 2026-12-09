@@ -568,6 +568,8 @@ export const zhCN: Record<string, string> = {
   "conversation.tool.characterCount": "{count} 字符",
   "conversation.tool.omittedCharacters": "[已省略 {count} 字符]",
   "conversation.chat.historyOutOfOrder": "历史窗口顺序错乱，请重新打开会话以同步。",
+  "conversation.chat.streamRetrying": "实时更新中断（{message}），正在重连。",
+  "conversation.chat.streamStopped": "实时更新已停止（{message}），请重新加载页面以恢复。",
   "worker.error.generationChanged": "Worker 已重启，丢弃上一连接的数据",
   "worker.error.unreachable": "Worker 不可达，Ennote 在恢复前为只读。",
   "worker.error.noEventBody": "Worker 事件流没有响应体",

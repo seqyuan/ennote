@@ -293,9 +293,7 @@ export async function apiEventStream<T>(
   const headers = new Headers(init?.headers);
   if (!headers.has("Accept")) headers.set("Accept", "text/event-stream");
   const response = await apiResponse(path, { ...init, headers });
-  if (!response.ok) {
-    throw new Error(await responseErrorMessage(response));
-  }
+  if (!response.ok) throw await responseError(response);
   const reader = response.body?.getReader();
   if (!reader) throw new Error(translate(readLocale(), "worker.error.noEventBody"));
 
@@ -366,7 +364,19 @@ function acceptWorkerGeneration(response: Response, requestGeneration: number): 
   if (requestGeneration !== workerGeneration) throw new WorkerGenerationChangedError();
 }
 
-async function responseErrorMessage(response: Response): Promise<string> {
+/**
+ * Builds the typed error a failed response throws. The status and the envelope's
+ * code are what callers branch on — a 401 from the gate is not a transient blip,
+ * and a 409 run_not_active is a specific outcome — so a path that degrades them
+ * into a bare message takes the ability to branch with them. The event stream used
+ * to do exactly that, which left its consumer unable to tell "reconnect" from
+ * "the session is gone".
+ */
+async function responseError(response: Response): Promise<WorkerRequestError> {
   const body = await response.json().catch(() => ({})) as APIEnvelope;
-  return body.error?.message ?? `HTTP ${response.status}`;
+  return new WorkerRequestError(body.error?.message ?? `HTTP ${response.status}`, response.status, body.error?.code);
+}
+
+async function responseErrorMessage(response: Response): Promise<string> {
+  return (await responseError(response)).message;
 }
