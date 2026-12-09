@@ -1,4 +1,5 @@
 import type { Translator } from "./messages";
+import { WorkerRequestError } from "./worker-api.client";
 
 const messageKeys: Record<string, string> = {
   provider_configuration_invalid: "conversation.providerError.configurationInvalid",
@@ -34,4 +35,13 @@ export function errorMessage(reason: unknown, fallback: string): string {
   if (typeof reason === "string" && reason.trim()) return reason;
   console.warn("[ennote] non-Error rejection captured", reason);
   return fallback;
+}
+
+// isRunNotActive reports whether a submit failed because the Run ended under the
+// caller. The Worker says so with 409 and the code run_not_active, and the code is
+// the contract: the composer used to match the sentence against /not active/,
+// which tied a control-flow decision — resubmit as a turn, or show an error — to
+// English copy that a translation or a rewording would break.
+export function isRunNotActive(reason: unknown): boolean {
+  return reason instanceof WorkerRequestError && reason.code === "run_not_active";
 }

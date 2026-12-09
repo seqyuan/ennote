@@ -6,7 +6,7 @@ import { useT } from "@/components/LocaleProvider";
 import type { AgentRun, ApprovalDecision, QuestionAnswer, ToolApprovalRequest } from "@/lib/approval";
 import type { RunUsage, SessionContextUsage } from "@/hooks/chat-controller-types";
 import type { TurnMessage } from "@/lib/chat-messages";
-import { runFailureMessage, errorMessage } from "@/lib/provider-errors";
+import { runFailureMessage, errorMessage, isRunNotActive } from "@/lib/provider-errors";
 import type { Translator } from "@/lib/messages";
 import { registerChildProgress } from "@/hooks/useChildProgress";
 import { apiFetch, apiResponse } from "@/lib/worker-api.client";
@@ -261,9 +261,11 @@ export function useAgentSession({ sessionId, lineageId, appendMessage, upsertMes
     } catch (err) {
       // The run ended between render and submit: the caller can fall back to a
       // normal turn submission instead of dropping the message.
-      const message = errorMessage(err, t("conversation.error.followUp"));
-      const runEnded = /not active|not_active/i.test(message);
-      if (!runEnded) setError(message);
+      //
+      // The Worker answers a follow-up on a finished Run with 409 run_not_active;
+      // isRunNotActive reads the code, not the sentence.
+      const runEnded = isRunNotActive(err);
+      if (!runEnded) setError(errorMessage(err, t("conversation.error.followUp")));
       return { queued: false, runEnded };
     }
   }, [activeRun, pendingApproval, queueFollowUp, t]);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { errorMessage, runFailureMessage } from "../../lib/provider-errors";
+import { errorMessage, isRunNotActive, runFailureMessage } from "../../lib/provider-errors";
+import { WorkerRequestError } from "../../lib/worker-api.client";
 import { translate } from "../../lib/messages";
 
 const t = (key: string, params?: Record<string, string | number>) => translate("en", key, params);
@@ -35,5 +36,17 @@ describe("errorMessage", () => {
 
   it("ignores an empty Error message and uses the fallback", () => {
     expect(errorMessage(new Error(""), "fallback")).toBe("fallback");
+  });
+});
+
+describe("isRunNotActive", () => {
+  it("reads the Worker's code, not its sentence", () => {
+    expect(isRunNotActive(new WorkerRequestError("Run is not active", 409, "run_not_active"))).toBe(true);
+    // The same sentence with a different code is not this outcome: the browser is
+    // deciding whether to resubmit a turn, and the code is the decision's source.
+    expect(isRunNotActive(new WorkerRequestError("Run is not active", 409, "conflict"))).toBe(false);
+    expect(isRunNotActive(new WorkerRequestError("Run is not active", 500))).toBe(false);
+    expect(isRunNotActive(new Error("run_not_active"))).toBe(false);
+    expect(isRunNotActive("run_not_active")).toBe(false);
   });
 });
