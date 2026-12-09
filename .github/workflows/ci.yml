@@ -30,7 +30,7 @@ jobs:
       - name: Summarize Go coverage
         if: matrix.cover != ''
         run: cd ennoworker && go tool cover -func=coverage.out > go-coverage-summary.txt
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.cover != ''
         with:
           name: go-coverage-summary
@@ -130,7 +130,7 @@ jobs:
       # artifact, never a gate (R8). Uploaded only on success — a failed run's
       # partial summary would pollute the trend baseline.
       - run: npm run test:coverage
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: js-coverage-summary
           path: .coverage/coverage-summary.json
@@ -179,7 +179,7 @@ jobs:
       - name: Report e2e flakes
         if: always()
         run: node scripts/report-e2e-flakes.mjs
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: playwright-report
