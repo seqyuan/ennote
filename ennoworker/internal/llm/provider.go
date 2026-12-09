@@ -102,13 +102,18 @@ func ClassifyProviderFailure(err error) domain.ProviderFailure {
 	if errors.As(err, &providerErr) {
 		failure.Retryable = providerErr.Retryable
 		failure.RequestID = providerErr.RequestID
-		value := strings.ToLower(providerErr.Code + " " + providerErr.Message)
+		// A code the provider chose outranks the sentence it sent with it; the
+		// message is evidence only when the code names a category rather than a
+		// cause (see provider_codes.go).
+		code := normalizeProviderCode(providerErr.Code)
+		generic := isGenericProviderCode(code)
+		message := strings.ToLower(providerErr.Message)
 		var networkErr net.Error
 		switch {
 		case providerErr.StatusCode == http.StatusUnauthorized || providerErr.StatusCode == http.StatusForbidden:
 			failure.Category = domain.ProviderFailureAuthentication
 			failure.Message = "The provider rejected the configured credential."
-		case containsAny(value, "model_not_found", "unknown_model", "unknown model", "model does not exist", "model not found"):
+		case providerModelNotFoundCodes[code] || (generic && containsAny(message, providerModelNotFoundMarkers...)):
 			failure.Category = domain.ProviderFailureModelNotFound
 			failure.Message = "The configured model was not found by the provider."
 			failure.Retryable = false
@@ -118,8 +123,8 @@ func ClassifyProviderFailure(err error) domain.ProviderFailure {
 		case providerErr.StatusCode == http.StatusTooManyRequests:
 			failure.Category = domain.ProviderFailureRateLimited
 			failure.Message = "The provider rate limit was reached."
-		case providerErr.StatusCode == http.StatusRequestTimeout || containsAny(value, "timeout", "timed out") ||
-			errors.As(providerErr.Cause, &networkErr) && networkErr.Timeout():
+		case providerErr.StatusCode == http.StatusRequestTimeout || providerTimeoutCodes[code] ||
+			(errors.As(providerErr.Cause, &networkErr) && networkErr.Timeout()):
 			failure.Category = domain.ProviderFailureTimeout
 			failure.Message = "The provider did not respond before the timeout."
 			failure.Retryable = true
@@ -156,18 +161,26 @@ func containsAny(value string, markers ...string) bool {
 	return false
 }
 
+// IsContextOverflow reports whether the provider refused the request because the
+// input exceeded the model's context window. The decision order mirrors
+// ClassifyProviderFailure: a named code decides, status 413 decides, and the
+// message is read only when the provider named a category instead of a cause —
+// which is the case for Anthropic, whose over-long prompt arrives as
+// invalid_request_error with the reason in the sentence.
 func IsContextOverflow(err error) bool {
 	var providerErr *ProviderError
 	if !errors.As(err, &providerErr) {
 		return false
 	}
-	value := strings.ToLower(providerErr.Code + " " + providerErr.Message)
-	for _, marker := range []string{"context_length_exceeded", "context window", "maximum context", "too many tokens", "prompt is too long", "request too large"} {
-		if strings.Contains(value, marker) {
-			return true
-		}
+	code := normalizeProviderCode(providerErr.Code)
+	if providerContextOverflowCodes[code] {
+		return true
 	}
-	return providerErr.StatusCode == 413
+	if providerErr.StatusCode == http.StatusRequestEntityTooLarge {
+		return true
+	}
+	return isGenericProviderCode(code) &&
+		containsAny(strings.ToLower(providerErr.Message), providerContextOverflowMarkers...)
 }
 
 func IsRetryable(err error) bool {
