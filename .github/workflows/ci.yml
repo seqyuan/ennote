@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
-        with: { go-version: "1.25" }
+        with: { go-version: "1.26" }
       - run: cd ennoworker && go test ./... ${{ matrix.flags }} ${{ matrix.cover }}
       # Coverage rides the plain (non-race) leg's existing test run — measured,
       # never gated (R8). Uploaded only on success: a failed run's partial
@@ -42,7 +42,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
-        with: { go-version: "1.25" }
+        with: { go-version: "1.26" }
       - name: Install bubblewrap
         run: sudo apt-get update && sudo apt-get install -y bubblewrap
       # Ubuntu 24.04 restricts unprivileged user namespaces through AppArmor.
@@ -62,7 +62,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
-        with: { go-version: "1.25" }
+        with: { go-version: "1.26" }
       - run: cd ennoworker && go vet ./...
 
   go-build:
@@ -70,7 +70,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
-        with: { go-version: "1.25" }
+        with: { go-version: "1.26" }
       - run: cd ennoworker && go build ./cmd/ennogate && go build ./cmd/ennoworker
 
   # AGENTS.md "Repository Hygiene": formatting drift is invisible until someone
@@ -82,7 +82,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
-        with: { go-version: "1.25" }
+        with: { go-version: "1.26" }
       - name: Check Go formatting
         run: |
           cd ennoworker
@@ -141,7 +141,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
-        with: { go-version: "1.25" }
+        with: { go-version: "1.26" }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
@@ -191,7 +191,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
-        with: { go-version: "1.25" }
+        with: { go-version: "1.26" }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
