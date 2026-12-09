@@ -269,7 +269,14 @@ func (o *Orchestrator) run(ctx context.Context, runID string) {
 		if converged {
 			continue // nodes changed by the back-edge reset; re-read them
 		}
-		ready := readyHeroTasks(nodes, byHandle, &def, o.now())
+		// One clock reading per tick: readiness and the held-flow check below must
+		// agree on the same instant. Two readings let resume_at elapse between
+		// them — the ready set excludes the node (resume still future at T0) while
+		// pollHeldFlow no longer sees a hold (resume past at T1), and a dispatchable
+		// node falls through to "no runnable task". The fake-clock tests amplify
+		// this microsecond race; it is real on the wall clock too.
+		nowTick := o.now()
+		ready := readyHeroTasks(nodes, byHandle, &def, nowTick)
 
 		// Recorded-verdict settlement. A failed checkpoint that says the task's
 		// report was not acceptable (acceptance_failed, report_contract_violation)
@@ -338,7 +345,7 @@ func (o *Orchestrator) run(ctx context.Context, runID string) {
 			// An infrastructure-held node is pending but not yet dispatchable: the
 			// flow is delayed, not failed. Poll until resume_at elapses, reusing the
 			// existing poll cadence rather than a second scheduling channel.
-			if o.pollHeldFlow(ctx, nodes) {
+			if o.pollHeldFlow(ctx, nodes, nowTick) {
 				continue
 			}
 			// Terminal gate: once every runnable task has settled, the terminal

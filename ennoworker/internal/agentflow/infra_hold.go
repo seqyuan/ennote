@@ -71,10 +71,13 @@ func (o *Orchestrator) holdInfraFailure(ctx context.Context, runID string, def *
 
 // pollHeldFlow waits out one poll interval when a node is infrastructure-held,
 // reporting whether it waited (the dispatch loop continues instead of failing a
-// flow whose only remaining task is delayed). A cancelled caller context ends the
-// wait; the loop top then terminalizes through the ordinary cancellation path.
-func (o *Orchestrator) pollHeldFlow(ctx context.Context, nodes []*domain.RunAgentFlowNode) bool {
-	if _, held := nextHoldResume(nodes, o.now()); !held {
+// flow whose only remaining task is delayed). now is the dispatch loop's single
+// per-tick clock reading — the same instant the ready set was computed against,
+// so a resume_at that elapses mid-tick cannot make the node invisible to both
+// checks at once. A cancelled caller context ends the wait; the loop top then
+// terminalizes through the ordinary cancellation path.
+func (o *Orchestrator) pollHeldFlow(ctx context.Context, nodes []*domain.RunAgentFlowNode, now time.Time) bool {
+	if _, held := nextHoldResume(nodes, now); !held {
 		return false
 	}
 	select {
