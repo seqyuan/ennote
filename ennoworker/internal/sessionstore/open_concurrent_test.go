@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
 	"github.com/seqyuan/ennote/ennoworker/internal/projectstore"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -35,48 +36,65 @@ type openOutcome struct {
 }
 
 func TestOpenSessionColdOpenDeduplicatesConcurrentCallers(t *testing.T) {
-	manager, _, sessionID := setupOpenManager(t)
-	ctx := context.Background()
+	// The in-flight window is observed by polling, so on a loaded runner the
+	// leader can complete before the first poll sees the registry entry. That
+	// is a missed observation, not a dedup failure: retry with a fresh fixture
+	// a bounded number of times. A leader that actually errored fails the test
+	// immediately with its cause, so a real regression cannot hide in a retry.
+	const maxAttempts = 8
+	for attempt := 1; attempt <= maxAttempts; attempt++ {
+		manager, _, sessionID := setupOpenManager(t)
+		ctx := context.Background()
 
-	leader := make(chan openOutcome, 1)
-	go func() {
-		db, err := manager.OpenSession(ctx, sessionID)
-		leader <- openOutcome{db, err}
-	}()
-
-	// Catch the in-flight registration, then hold the write-back lock: callers
-	// arriving now must queue on the one registered call, not start their own.
-	require.Eventually(t, func() bool {
-		manager.mu.Lock()
-		defer manager.mu.Unlock()
-		return manager.opening[sessionID] != nil
-	}, 5*time.Second, 50*time.Microsecond)
-	manager.mu.Lock()
-	if manager.handles[sessionID] == nil {
-		require.Len(t, manager.opening, 1)
-	}
-	const waiters = 8
-	results := make(chan openOutcome, waiters)
-	for range waiters {
+		leader := make(chan openOutcome, 1)
 		go func() {
 			db, err := manager.OpenSession(ctx, sessionID)
-			results <- openOutcome{db, err}
+			leader <- openOutcome{db, err}
 		}()
-	}
-	manager.mu.Unlock()
 
-	first := <-leader
-	require.NoError(t, first.err)
-	require.NotNil(t, first.db)
-	for range waiters {
-		got := <-results
-		require.NoError(t, got.err)
-		require.Same(t, first.db, got.db)
+		// Catch the in-flight registration, then hold the write-back lock: callers
+		// arriving now must queue on the one registered call, not start their own.
+		caught := assert.Eventually(t, func() bool {
+			manager.mu.Lock()
+			defer manager.mu.Unlock()
+			return manager.opening[sessionID] != nil
+		}, 5*time.Second, 50*time.Microsecond)
+		if !caught {
+			// Drain the leader so no open stays in flight across the retry, and
+			// surface a genuine open error instead of silently retrying it.
+			r := <-leader
+			require.NoError(t, r.err, "cold open failed before the in-flight window could be observed")
+			continue
+		}
+		manager.mu.Lock()
+		if manager.handles[sessionID] == nil {
+			require.Len(t, manager.opening, 1)
+		}
+		const waiters = 8
+		results := make(chan openOutcome, waiters)
+		for range waiters {
+			go func() {
+				db, err := manager.OpenSession(ctx, sessionID)
+				results <- openOutcome{db, err}
+			}()
+		}
+		manager.mu.Unlock()
+
+		first := <-leader
+		require.NoError(t, first.err)
+		require.NotNil(t, first.db)
+		for range waiters {
+			got := <-results
+			require.NoError(t, got.err)
+			require.Same(t, first.db, got.db)
+		}
+		manager.mu.Lock()
+		require.Empty(t, manager.opening)
+		require.Len(t, manager.handles, 1)
+		manager.mu.Unlock()
+		return
 	}
-	manager.mu.Lock()
-	require.Empty(t, manager.opening)
-	require.Len(t, manager.handles, 1)
-	manager.mu.Unlock()
+	t.Fatalf("never observed the in-flight open window in %d attempts", maxAttempts)
 }
 
 func TestOpenSessionConcurrentFailureSharesErrorAndClearsRegistry(t *testing.T) {
