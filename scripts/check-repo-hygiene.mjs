@@ -42,6 +42,22 @@ for (const entry of UNTRACKED_ONLY) {
 }
 
 const pkg = JSON.parse(readFileSync(`${ROOT}/package.json`, "utf8"));
+
+// A declared license is a claim about what a reader may do with the code, and
+// package metadata is not where the terms live: without the file the default is
+// "all rights reserved", which is the opposite of what package.json says. The
+// README and package.json both said MIT for months before the file existed.
+if (typeof pkg.license === "string" && pkg.license.trim() !== "") {
+  const tracked = git(["ls-files", "--", "LICENSE", "LICENSE.md", "LICENSE.txt"], ROOT);
+  const candidates = tracked.stdout.split("\n").filter(Boolean);
+  if (candidates.length === 0) {
+    errors.push(`package.json declares ${pkg.license} but no LICENSE file is tracked`);
+  } else {
+    const body = readFileSync(`${ROOT}/${candidates[0]}`, "utf8").trim();
+    if (body === "") errors.push(`${candidates[0]} is empty; it has to carry the declared ${pkg.license} terms`);
+  }
+}
+
 const lock = JSON.parse(readFileSync(`${ROOT}/package-lock.json`, "utf8"));
 const lockVersions = [lock.version, lock.packages?.[""]?.version].filter(
   (version) => typeof version === "string",

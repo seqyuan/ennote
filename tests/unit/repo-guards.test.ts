@@ -77,6 +77,33 @@ describe("repository hygiene guard", () => {
     expect(result.stderr).toContain("out/index.html is tracked");
   });
 
+  it("fails when a declared license has no LICENSE file", () => {
+    const repository = temporaryGitRepository();
+    commit(repository, "chore: seed", {
+      "package.json": JSON.stringify({ version: "1.0.0", license: "MIT" }),
+      "package-lock.json": lockfile("1.0.0"),
+    });
+
+    const result = runGuard("check-repo-hygiene.mjs", [], repository);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("declares MIT but no LICENSE file is tracked");
+  });
+
+  it("accepts a declared license that ships its terms", () => {
+    const repository = temporaryGitRepository();
+    commit(repository, "chore: seed", {
+      "package.json": JSON.stringify({ version: "1.0.0", license: "MIT" }),
+      "package-lock.json": lockfile("1.0.0"),
+      LICENSE: "MIT License\n\nCopyright (c) 2026 seqyuan\n",
+    });
+
+    const result = runGuard("check-repo-hygiene.mjs", [], repository);
+
+    expect(result.stderr).toBe("");
+    expect(result.status).toBe(0);
+  });
+
   it("fails when package-lock.json drifts from package.json", () => {
     const repository = temporaryGitRepository();
     commit(repository, "chore: seed", {
