@@ -455,6 +455,8 @@ export const settingsEn: Record<string, string> = {
   "settings.heroes.description": "Description",
   "settings.heroes.runtime": "Runtime",
   "settings.heroes.model": "Model",
+  "settings.heroes.modelUnavailableOption": "{ref} (unavailable)",
+  "settings.heroes.modelUnavailableHint": "This model is unavailable. Choose another model before saving.",
   "settings.heroes.thinking": "Thinking",
   "settings.heroes.permissionCeiling": "Permission ceiling",
   "settings.heroes.executionContext": "Execution context",

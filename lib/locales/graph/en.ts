@@ -52,6 +52,8 @@ export const graphEn: Record<string, string> = {
   "graph.task.cancel": "Cancel",
   "graph.localHero.waiting": "Waiting for Hero {id}…",
   "graph.localHero.model": "Model",
+  "graph.localHero.modelUnavailableOption": "{ref} (unavailable)",
+  "graph.localHero.modelUnavailable": "This model is unavailable. Choose another model for this Task.",
   "graph.localHero.prompt": "Prompt",
   "graph.localHero.allowedTools": "Allowed tools",
   "graph.localHero.authority": "Authority",

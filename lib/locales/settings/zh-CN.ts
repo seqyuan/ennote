@@ -455,6 +455,8 @@ export const settingsZhCN: Record<string, string> = {
   "settings.heroes.description": "描述",
   "settings.heroes.runtime": "运行时",
   "settings.heroes.model": "模型",
+  "settings.heroes.modelUnavailableOption": "{ref}（不可用）",
+  "settings.heroes.modelUnavailableHint": "当前模型不可用，请另选模型后再保存。",
   "settings.heroes.thinking": "思考强度",
   "settings.heroes.permissionCeiling": "权限上限",
   "settings.heroes.executionContext": "执行上下文",

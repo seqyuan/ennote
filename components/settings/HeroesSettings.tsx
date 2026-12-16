@@ -11,7 +11,7 @@ import { apiFetch, isSourceDigestConflict } from "@/lib/worker-api.client";
 import {
   ROLE_CONTEXT_MODES, PERMISSION_CEILINGS,
   isValidHandle, slugifyHandle, nextDefaultMode, defaultHero, mergeSkillBindings,
-  createSaveGate, mergeSavedDetail, heroSaveState, dirtyAfterRefusal,
+  createSaveGate, mergeSavedDetail, heroSaveState, dirtyAfterRefusal, isModelRefAvailable,
   type HeroContextMode, type HeroDocument, type HeroDetail, type HeroSummary,
   type CatalogSkill, type SkillBinding, type ThinkingEffort,
 } from "./hero-model";
@@ -20,7 +20,7 @@ import {
 // tests) keep resolving these from HeroesSettings after the model split.
 export {
   isValidHandle, slugifyHandle, nextDefaultMode, mergeSkillBindings,
-  createSaveGate, mergeSavedDetail, heroSaveState, dirtyAfterRefusal,
+  createSaveGate, mergeSavedDetail, heroSaveState, dirtyAfterRefusal, isModelRefAvailable,
 } from "./hero-model";
 export type { SkillBinding, HeroSaveState } from "./hero-model";
 
@@ -156,6 +156,14 @@ export function HeroesSettings({ models, setError }: {
   // with the digest the previous round returned.
   const save = async (document: HeroDocument) => {
     if (!detail) return;
+    // A ref the catalog no longer lists is shown as unavailable in the select.
+    // Saving it back (or letting a blur on another field commit it) would keep
+    // the file on a model the reader cannot see chosen; require a real pick.
+    if (!isModelRefAvailable(options, document.model.ref)) {
+      setError(t("settings.heroes.modelUnavailableHint"));
+      setDirtyTick(dirtyAfterRefusal);
+      return;
+    }
     const gate = saveGate.current;
     latestDocument.current = document;
     if (!gate.enter()) {
@@ -294,7 +302,9 @@ export function HeroesSettings({ models, setError }: {
       .filter((binding) => !skills.some((skill) => skill.skillId === binding.id))
       .map((binding) => ({ skillId: binding.id, name: binding.id, description: "" })),
   ];
-  const canCreate = Boolean(draft && draft.name.trim() && isValidHandle(draft.handle.trim()));
+  const identityValid = Boolean(draft && draft.name.trim() && isValidHandle(draft.handle.trim()));
+  const modelUnavailable = activeDoc !== null && !isModelRefAvailable(options, activeDoc.model.ref);
+  const canCreate = identityValid && Boolean(draft && isModelRefAvailable(options, draft.model.ref));
 
   return (
     <div className={`global-heroes ${selected || isDraft ? "has-selection" : ""}`}>
@@ -334,15 +344,21 @@ export function HeroesSettings({ models, setError }: {
               <label>{t("settings.heroes.description")}<input value={activeDoc.description} onChange={(event) => updateLocal((document) => ({ ...document, description: event.target.value }))} onBlur={commitText} placeholder={t("settings.heroes.descriptionPlaceholder")} /></label>
               <label>{t("settings.heroes.handle")}
                 {isDraft
-                  ? <input value={activeDoc.handle} onChange={(event) => updateHandle(event.target.value)} placeholder={t("settings.heroes.handlePlaceholder")} aria-describedby={canCreate ? "hero-handle-hint" : "hero-handle-hint hero-create-hint"} />
+                  ? <input value={activeDoc.handle} onChange={(event) => updateHandle(event.target.value)} placeholder={t("settings.heroes.handlePlaceholder")} aria-describedby={identityValid ? "hero-handle-hint" : "hero-handle-hint hero-create-hint"} />
                   : <input value={activeDoc.handle} disabled aria-describedby="hero-handle-hint" />}
               </label>
               <span id="hero-handle-hint" className="global-hero-hint">{t("settings.heroes.handleHint")}</span>
               {/* Explains the disabled Create button instead of leaving it dead. */}
-              {isDraft && !canCreate && <span id="hero-create-hint" className="global-hero-hint is-invalid">{t("settings.heroes.createInvalid")}</span>}
+              {isDraft && !identityValid && <span id="hero-create-hint" className="global-hero-hint is-invalid">{t("settings.heroes.createInvalid")}</span>}
             </div></section>
             <section><h3>{t("settings.heroes.runtime")}</h3><div className="global-hero-grid">
-              <label className="wide">{t("settings.heroes.model")}<select value={activeDoc.model.ref} onChange={(event) => updateAndSave((document) => ({ ...document, model: { ...document.model, ref: event.target.value } }))}>{options.map((option) => <option key={option.ref} value={option.ref}>{option.label} · {option.ref}</option>)}</select></label>
+              <label className="wide">{t("settings.heroes.model")}<select value={activeDoc.model.ref} onChange={(event) => updateAndSave((document) => ({ ...document, model: { ...document.model, ref: event.target.value } }))}>
+                {/* The stored ref may have left the catalog. Show it as unavailable
+                  instead of letting the select fall back to the first option. */}
+                {modelUnavailable && <option value={activeDoc.model.ref} disabled>{t("settings.heroes.modelUnavailableOption", { ref: activeDoc.model.ref })}</option>}
+                {options.map((option) => <option key={option.ref} value={option.ref}>{option.label} · {option.ref}</option>)}
+              </select></label>
+              {modelUnavailable && <span className="global-hero-hint is-invalid wide">{t("settings.heroes.modelUnavailableHint")}</span>}
               <label>{t("settings.heroes.thinking")}<select value={activeDoc.model.thinkingEffort} onChange={(event) => updateAndSave((document) => ({ ...document, model: { ...document.model, thinkingEffort: event.target.value as ThinkingEffort } }))}>{(["default", "low", "medium", "high"] as const).map((effort) => <option key={effort}>{effort}</option>)}</select></label>
               {/* Ordered by strictness, and labelled with the same names the composer chip uses:
                 a Hero's ceiling and a Run's mode are the same three values. */}

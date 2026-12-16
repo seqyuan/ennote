@@ -96,6 +96,15 @@ export function defaultHero(handle: string, name: string, model: string): HeroDo
   };
 }
 
+// A saved model ref can leave the active catalog (provider removed, model
+// deactivated). The select must show that ref as unavailable instead of
+// falling back to the first option, and a save must not proceed until the
+// author picks a model that exists — otherwise the displayed value and the
+// stored value silently diverge.
+export function isModelRefAvailable(options: { ref: string }[], ref: string): boolean {
+  return options.some((option) => option.ref === ref);
+}
+
 // Merges a re-typed skill list back onto the existing bindings so that editing
 // the Skills field keeps each skill's mode. Ids the user kept take their previous
 // mode; ids that are genuinely new default to "available"; removed ids disappear.

@@ -94,6 +94,15 @@ export function LocalHeroPanel({ graphId, heroId, models, onError, onSaved }: {
 
   const save = useCallback(async () => {
     if (savingRef.current) return;
+    // A stored ref that left the model catalog is shown as unavailable in the
+    // select; autosaving it back would keep the Task on a model the reader
+    // cannot see chosen. Require a real pick first.
+    const pending = document.current;
+    if (pending && !models.some((option) => option.ref === pending.model.ref)) {
+      setError(t("graph.localHero.modelUnavailable"));
+      setDirty(true);
+      return;
+    }
     savingRef.current = true;
     setSaving(true);
     try {
@@ -132,7 +141,7 @@ export function LocalHeroPanel({ graphId, heroId, models, onError, onSaved }: {
       savingRef.current = false;
       setSaving(false);
     }
-  }, [graphId, heroId, onError, onSaved]);
+  }, [graphId, heroId, models, t, onError, onSaved]);
 
   /** Adopt the disk's document, dropping what the reader typed. */
   const reloadFromDisk = useCallback(async () => {
@@ -188,6 +197,9 @@ export function LocalHeroPanel({ graphId, heroId, models, onError, onSaved }: {
       </header>
       <label>{t("graph.localHero.model")}
         <select value={current.model.ref} onChange={(event) => update((doc) => ({ ...doc, model: { ...doc.model, ref: event.target.value } }))}>
+          {!models.some((option) => option.ref === current.model.ref) && (
+            <option value={current.model.ref} disabled>{t("graph.localHero.modelUnavailableOption", { ref: current.model.ref })}</option>
+          )}
           {models.map((option) => <option key={option.ref} value={option.ref}>{option.label}</option>)}
         </select>
       </label>

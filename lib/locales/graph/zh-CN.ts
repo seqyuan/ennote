@@ -52,6 +52,8 @@ export const graphZhCN: Record<string, string> = {
   "graph.task.cancel": "取消",
   "graph.localHero.waiting": "等待英雄 {id}…",
   "graph.localHero.model": "模型",
+  "graph.localHero.modelUnavailableOption": "{ref}（不可用）",
+  "graph.localHero.modelUnavailable": "当前模型不可用，请为该 Task 另选模型。",
   "graph.localHero.prompt": "提示词",
   "graph.localHero.allowedTools": "允许的工具",
   "graph.localHero.authority": "权限",
