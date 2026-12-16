@@ -1,15 +1,17 @@
 "use client";
 
 import { useState } from "react";
+import { ArrowUpRight } from "lucide-react";
 import { useT } from "@/components/LocaleProvider";
 import { SecretTextInput } from "@/components/settings/SecretTextInput";
 import { ModelListEditor } from "@/components/settings/models/ModelListEditor";
 import { apiFetch } from "@/lib/worker-api.client";
 import { apiKeyFailure } from "@/lib/api-key";
+import { providerTestFailureMessage } from "@/lib/provider-errors";
 import { createProviderWithModels } from "@/lib/provider-create";
 import { validateModels, type ModelDraft } from "@/lib/model-draft";
 import { planModelSync, type BeforeModel } from "@/lib/model-sync";
-import type { ModelProfile, ProviderProfile } from "@/components/settings/types";
+import type { ModelProfile, ProviderDiagnostic, ProviderProfile } from "@/components/settings/types";
 
 function toDrafts(models: readonly ModelProfile[]): ModelDraft[] {
   return models.map(model => ({
@@ -17,6 +19,11 @@ function toDrafts(models: readonly ModelProfile[]): ModelDraft[] {
     ...(model.displayName && model.displayName !== model.modelName ? { name: model.displayName } : {}),
     contextWindow: model.contextWindow,
     maxTokens: model.maxOutputTokens,
+    supportsVision: model.supportsVision,
+    supportsToolUse: model.supportsToolUse,
+    supportsThinking: model.supportsThinking,
+    thinkingDialect: model.thinkingDialect,
+    supportedThinkingEfforts: model.supportedThinkingEfforts,
   }));
 }
 
@@ -55,6 +62,9 @@ export function ProviderEditor({ provider, models, creating, hideTitle, onClose,
   const [drafts, setDrafts] = useState<readonly ModelDraft[]>(() => creating ? [] : toDrafts(models));
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | undefined>(undefined);
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState<ProviderDiagnostic | null>(null);
+  const [testError, setTestError] = useState<string | undefined>(undefined);
 
   const keyFailure = apiKeyFailure(keyDraft);
   const modelFailure = validateModels(drafts);
@@ -65,6 +75,11 @@ export function ProviderEditor({ provider, models, creating, hideTitle, onClose,
     displayName: model.displayName,
     contextWindow: model.contextWindow,
     maxOutputTokens: model.maxOutputTokens,
+    supportsVision: model.supportsVision,
+    supportsToolUse: model.supportsToolUse,
+    supportsThinking: model.supportsThinking,
+    thinkingDialect: model.thinkingDialect,
+    supportedThinkingEfforts: model.supportedThinkingEfforts,
   }));
 
   async function apply(): Promise<void> {
@@ -103,6 +118,28 @@ export function ProviderEditor({ provider, models, creating, hideTitle, onClose,
     }
   }
 
+  // Tests the saved provider configuration (stored key + first active model)
+  // through the Worker's diagnostic endpoint. Only offered for saved providers;
+  // an unsaved key draft would make the result describe stale credentials, so
+  // the action waits until the draft is applied.
+  const testPendingKey = keyDraft.trim().length > 0;
+  async function testConnection(): Promise<void> {
+    setTesting(true);
+    setTestResult(null);
+    setTestError(undefined);
+    try {
+      const diagnostic = await apiFetch<ProviderDiagnostic>(
+        `/v1/provider-profiles/${encodeURIComponent(provider.id)}/test`,
+        { method: "POST" },
+      );
+      setTestResult(diagnostic);
+    } catch (reason) {
+      setTestError((reason as Error).message);
+    } finally {
+      setTesting(false);
+    }
+  }
+
   const submitDisabled = busy || keyFailure !== undefined || modelFailure !== undefined;
   const keyPlaceholder = provider.credentialConfigured
     ? t("settings.models.keyStored")
@@ -119,10 +156,42 @@ export function ProviderEditor({ provider, models, creating, hideTitle, onClose,
         </div>
       )}
       <div className="settings-models-field">
-        <span className="settings-models-fieldlabel">{t("settings.models.keyInput")}</span>
+        <span className="settings-models-fieldlabel">
+          {t("settings.models.keyInput")}
+          {provider.keyUrl ? (
+            <a
+              className="settings-models-keylink"
+              href={provider.keyUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t("settings.models.getKey")}
+              <ArrowUpRight size={12} aria-hidden="true" />
+            </a>
+          ) : null}
+        </span>
         <SecretTextInput value={keyDraft} onChange={setKeyDraft} placeholder={keyPlaceholder} ariaLabel={t("settings.models.keyInput")} />
         {keyFailure === undefined ? null
           : <p className="settings-models-error">{t(`settings.models.${keyFailure}`)}</p>}
+        {!creating && (
+          <div className="settings-models-test">
+            <button
+              type="button"
+              className="settings-models-link"
+              disabled={busy || testing || testPendingKey}
+              title={testPendingKey ? t("settings.models.testNeedsApply") : undefined}
+              onClick={() => { void testConnection(); }}
+            >
+              {testing ? t("settings.models.testing") : t("settings.models.testConnection")}
+            </button>
+            {testResult !== null && (
+              testResult.status === "ready"
+                ? <p className="settings-models-test-ok" role="status">{t("settings.models.testReady", { ms: String(testResult.latencyMs) })}</p>
+                : <p className="settings-models-error" role="status">{providerTestFailureMessage(testResult.failure ?? { message: testResult.stages.find(stage => stage.status === "failed")?.message }, t)}</p>
+            )}
+            {testError !== undefined && <p className="settings-models-error" role="status">{testError}</p>}
+          </div>
+        )}
       </div>
       <details className="settings-models-customized">
         <summary className="settings-models-customized-summary">{t("settings.models.customized")}</summary>

@@ -431,6 +431,93 @@
   color: var(--stg-text-secondary);
 }
 
+/* Read-only model summary under a closed provider row: name + default marker,
+   a context-window display bar, and capability badges. The bar visualizes the
+   stored (freely editable) value on a log scale; it is not a selector. */
+.settings-models-inherited {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 18px;
+  color: var(--stg-text-tertiary);
+}
+.settings-models-summary {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.settings-models-summary-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 6px 0;
+  border-top: 1px solid var(--stg-border-l2);
+}
+.settings-models-summary-row:first-child { border-top: none; }
+.settings-models-summary-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.settings-models-summary-label {
+  font-size: var(--text-md);
+  line-height: 20px;
+  color: var(--stg-text-primary);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.settings-models-default-tag {
+  flex: none;
+  padding: 0 6px;
+  border-radius: var(--radius-xs);
+  background: var(--accent-soft);
+  color: var(--stg-brand);
+  font-size: var(--text-xs);
+  line-height: 16px;
+}
+.settings-models-window {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.settings-models-window-track {
+  flex: 1;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.settings-models-window-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--stg-brand);
+}
+.settings-models-window-label {
+  flex: none;
+  min-width: 34px;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 16px;
+  color: var(--stg-text-tertiary);
+}
+.settings-models-caps {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.settings-models-cap {
+  display: inline-flex;
+  align-items: center;
+  color: var(--stg-text-tertiary);
+}
+
 .settings-models-rowactions {
   display: inline-flex;
   align-items: center;
@@ -530,7 +617,8 @@
 }
 
 .settings-models-fieldlabel {
-  display: inline-flex;
+  display: flex;
+  width: 100%;
   align-items: center;
   gap: 10px;
   font-size: var(--text-sm);
@@ -538,6 +626,21 @@
   font-weight: 500;
   color: var(--stg-text-secondary);
 }
+
+/* "Get API key" console link: pushed to the label row's right edge. A plain
+   outbound URL in a new tab — it carries no credential or identity. */
+.settings-models-keylink {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  color: var(--stg-brand);
+  font-size: var(--text-sm);
+  line-height: 18px;
+  font-weight: 400;
+  text-decoration: none;
+}
+.settings-models-keylink:hover { text-decoration: underline; }
 
 .settings-models-input {
   box-sizing: border-box;
@@ -638,6 +741,21 @@
   font-size: var(--text-sm);
   line-height: 18px;
   color: var(--stg-text-tertiary);
+}
+
+/* Connection test: a link-style action under the key field with an inline
+   ready/failed verdict, so the credential can be verified without leaving. */
+.settings-models-test {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+.settings-models-test-ok {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 18px;
+  color: var(--success);
 }
 
 .settings-models-editor-actions {
@@ -796,6 +914,39 @@
   font-size: var(--text-sm);
   line-height: 18px;
 }
+
+/* Capability declaration toggles (vision / tool use) in a model's advanced
+   fold. Pressed = accent-tinted capsule; these declare a capability, they are
+   not the per-run effort control (which lives in the composer). */
+.settings-models-entry-caps { grid-column: 1 / -1; }
+.settings-models-cap-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.settings-models-cap-toggle {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--control-h-sm);
+  padding: 0 12px;
+  border: 1px solid var(--stg-border-l2);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--stg-text-secondary);
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: 18px;
+  cursor: pointer;
+}
+.settings-models-cap-toggle:hover:not(:disabled) { background: var(--stg-hover); }
+.settings-models-cap-toggle[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--stg-brand);
+  color: var(--stg-brand);
+}
+.settings-models-cap-toggle:disabled { opacity: 0.4; cursor: default; }
 
 .settings-models-icon {
   box-sizing: border-box;

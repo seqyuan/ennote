@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useT } from "@/components/LocaleProvider";
 import { useSettingsStatus } from "@/components/settings/SettingsStatus";
 import { CredentialDot } from "@/components/settings/models/CredentialDot";
+import { ModelSummary } from "@/components/settings/models/ModelSummary";
 import { CustomProviderCard } from "@/components/settings/models/CustomProviderCard";
 import { DeleteProviderModal } from "@/components/settings/models/DeleteProviderModal";
 import { ProviderEditor } from "@/components/settings/models/ProviderEditor";
@@ -149,7 +150,7 @@ export function ModelsSettings({ providers, models, refresh, setError }: {
                 )}
               </span>
             </div>
-            {open && (
+            {open ? (
               // A dismissed directory row reopens through Edit in create
               // mode: no stored profile exists yet, so the card must POST.
               <ProviderEditor
@@ -161,6 +162,8 @@ export function ModelsSettings({ providers, models, refresh, setError }: {
                 onSaved={announceSaved}
                 onClose={() => { setEditing(null); }}
               />
+            ) : (
+              <ModelSummary models={models.filter(model => model.providerId === provider.id)} />
             )}
           </li>
         );

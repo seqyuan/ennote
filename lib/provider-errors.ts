@@ -45,3 +45,32 @@ export function errorMessage(reason: unknown, fallback: string): string {
 export function isRunNotActive(reason: unknown): boolean {
   return reason instanceof WorkerRequestError && reason.code === "run_not_active";
 }
+
+// The connection-test surface maps the Worker's diagnostic failure category to
+// localized, actionable copy (what to do next), rather than echoing the raw
+// English diagnostic sentence. This mirrors the run-error table's closed-template
+// philosophy but is a separate surface: a test is a one-shot probe with no retry
+// semantics, so it does not reuse runFailureMessage's run-error codes.
+const testFailureKeys: Record<string, string> = {
+  configuration_invalid: "settings.models.testFailure.configurationInvalid",
+  credential_unavailable: "settings.models.testFailure.credentialUnavailable",
+  endpoint_unreachable: "settings.models.testFailure.endpointUnreachable",
+  authentication_failed: "settings.models.testFailure.authenticationFailed",
+  model_not_found: "settings.models.testFailure.modelNotFound",
+  rate_limited: "settings.models.testFailure.rateLimited",
+  request_timeout: "settings.models.testFailure.requestTimeout",
+  provider_internal_error: "settings.models.testFailure.providerInternalError",
+  request_rejected: "settings.models.testFailure.requestRejected",
+};
+
+// providerTestFailureMessage turns a diagnostic failure into a localized verdict.
+// Known categories get actionable copy; anything else falls back to the Worker's
+// (already cleaned) diagnostic message, then to a generic line.
+export function providerTestFailureMessage(
+  failure: { category?: string; message?: string } | null | undefined,
+  t: Translator,
+): string {
+  const key = testFailureKeys[failure?.category ?? ""];
+  if (key) return t(key);
+  return failure?.message || t("settings.models.testFailure.generic");
+}

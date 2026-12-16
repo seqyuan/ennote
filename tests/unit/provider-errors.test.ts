@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { errorMessage, isRunNotActive, runFailureMessage } from "../../lib/provider-errors";
+import { errorMessage, isRunNotActive, providerTestFailureMessage, runFailureMessage } from "../../lib/provider-errors";
 import { WorkerRequestError } from "../../lib/worker-api.client";
 import { translate } from "../../lib/messages";
 
@@ -48,5 +48,32 @@ describe("isRunNotActive", () => {
     expect(isRunNotActive(new WorkerRequestError("Run is not active", 500))).toBe(false);
     expect(isRunNotActive(new Error("run_not_active"))).toBe(false);
     expect(isRunNotActive("run_not_active")).toBe(false);
+  });
+});
+
+describe("providerTestFailureMessage", () => {
+  it("maps a known diagnostic category to localized actionable copy, not the raw sentence", () => {
+    expect(providerTestFailureMessage({ category: "authentication_failed", message: "raw backend words" }, t))
+      .toBe("The API key was rejected. Check the key and try again.");
+    expect(providerTestFailureMessage({ category: "model_not_found" }, t))
+      .toBe("The model wasn't found. Check that the model ID matches the provider's catalog.");
+    expect(providerTestFailureMessage({ category: "endpoint_unreachable" }, t))
+      .toBe("Can't reach the provider endpoint. Check the base URL, network, and proxy.");
+  });
+
+  it("localizes the verdict in zh-CN as well", () => {
+    const zh = (key: string, params?: Record<string, string | number>) => translate("zh-CN", key, params);
+    expect(providerTestFailureMessage({ category: "authentication_failed" }, zh)).toBe("API Key 被拒绝。请检查密钥后重试。");
+  });
+
+  it("falls back to the Worker's cleaned message for an unmapped category", () => {
+    expect(providerTestFailureMessage({ category: "context_overflow", message: "Context window exceeded." }, t))
+      .toBe("Context window exceeded.");
+  });
+
+  it("uses a generic line when there is no failure detail", () => {
+    expect(providerTestFailureMessage(null, t)).toBe("The connection test failed. Check the configuration and try again.");
+    expect(providerTestFailureMessage(undefined, t)).toBe("The connection test failed. Check the configuration and try again.");
+    expect(providerTestFailureMessage({}, t)).toBe("The connection test failed. Check the configuration and try again.");
   });
 });

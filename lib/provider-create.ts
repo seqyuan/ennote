@@ -37,7 +37,17 @@ export async function createProviderWithModels(input: {
       ...(typeof model.name === "string" && model.name.length > 0 ? { displayName: model.name } : {}),
       contextWindow: typeof model.contextWindow === "number" ? model.contextWindow : DEFAULT_CONTEXT_WINDOW,
       maxOutputTokens: typeof model.maxTokens === "number" ? model.maxTokens : DEFAULT_MAX_TOKENS,
-      supportsToolUse: true,
+      // Capabilities are declared only when explicitly enabled, so a custom
+      // model can carry tool use / vision. An omitted capability lets the
+      // Worker's catalog overlay supply the truth for catalog-known models;
+      // the create path cannot express an explicit false (update can).
+      ...(model.supportsVision === true ? { supportsVision: true } : {}),
+      ...(model.supportsToolUse === true ? { supportsToolUse: true } : {}),
+      ...(model.supportsThinking === true ? {
+        supportsThinking: true,
+        thinkingDialect: typeof model.thinkingDialect === "string" && model.thinkingDialect.length > 0 ? model.thinkingDialect : "openai_reasoning_effort",
+        supportedThinkingEfforts: Array.isArray(model.supportedThinkingEfforts) && model.supportedThinkingEfforts.length > 0 ? model.supportedThinkingEfforts : ["default", "low", "medium", "high"],
+      } : {}),
     }) });
   }
 }

@@ -8,23 +8,42 @@ export interface BeforeModel {
   displayName: string;
   contextWindow: number;
   maxOutputTokens: number;
+  supportsVision: boolean;
+  supportsToolUse: boolean;
+  supportsThinking: boolean;
+  thinkingDialect: string;
+  supportedThinkingEfforts: string[];
 }
 
-/** A model-profile create payload. */
+/** A model-profile create payload. Capabilities are sent only when explicitly
+ *  enabled (true), so a custom model can declare tool use / vision; an omitted
+ *  capability lets the Worker's catalog overlay supply it for catalog-known
+ *  models. The create path cannot express an explicit false. */
 export interface ModelCreateInput {
   providerId: string;
   modelName: string;
   displayName?: string;
   contextWindow: number;
   maxOutputTokens: number;
-  supportsToolUse: boolean;
+  supportsVision?: boolean;
+  supportsToolUse?: boolean;
+  supportsThinking?: boolean;
+  thinkingDialect?: string;
+  supportedThinkingEfforts?: string[];
 }
 
-/** A model-profile update payload (null clears the field to its default). */
+/** A model-profile update payload (null clears name/capacity to its default).
+ *  Capabilities use patch semantics: present = declare explicitly (incl. false),
+ *  absent = leave the stored declaration untouched. */
 export interface ModelUpdateInput {
   displayName: string | null;
   contextWindow: number | null;
   maxOutputTokens: number | null;
+  supportsVision?: boolean;
+  supportsToolUse?: boolean;
+  supportsThinking?: boolean;
+  thinkingDialect?: string;
+  supportedThinkingEfforts?: string[];
 }
 
 /** What a provider-edit Apply must do to reconcile the drafted list. */
@@ -47,6 +66,18 @@ function numberField(draft: ModelDraft, key: string): number | undefined {
   return typeof value === "number" ? value : undefined;
 }
 
+function boolField(draft: ModelDraft, key: string): boolean | undefined {
+  const value = draft[key];
+  return typeof value === "boolean" ? value : undefined;
+}
+
+function stringArrayField(draft: ModelDraft, key: string): string[] | undefined {
+  const value = draft[key];
+  return Array.isArray(value) && value.every(entry => typeof entry === "string")
+    ? value as string[]
+    : undefined;
+}
+
 /**
  * Whether the draft's edited fields differ from the existing resolved model.
  * A cleared field (absent from the draft) reads as a change when the existing
@@ -64,6 +95,12 @@ export function draftChanged(draft: ModelDraft, before: BeforeModel): boolean {
   if (contextWindow !== before.contextWindow) return true;
   const maxTokens = numberField(draft, "maxTokens");
   if (maxTokens !== before.maxOutputTokens) return true;
+  const vision = boolField(draft, "supportsVision");
+  if (vision !== undefined && vision !== before.supportsVision) return true;
+  const toolUse = boolField(draft, "supportsToolUse");
+  if (toolUse !== undefined && toolUse !== before.supportsToolUse) return true;
+  const thinking = boolField(draft, "supportsThinking");
+  if (thinking !== undefined && thinking !== before.supportsThinking) return true;
   return false;
 }
 
@@ -100,7 +137,13 @@ export function planModelSync(
         ...(textField(draft, "name") === undefined ? {} : { displayName: textField(draft, "name") }),
         contextWindow: numberField(draft, "contextWindow") ?? fallbackContextWindow,
         maxOutputTokens: numberField(draft, "maxTokens") ?? fallbackMaxTokens,
-        supportsToolUse: true,
+        ...(boolField(draft, "supportsVision") === true ? { supportsVision: true } : {}),
+        ...(boolField(draft, "supportsToolUse") === true ? { supportsToolUse: true } : {}),
+        ...(boolField(draft, "supportsThinking") === true ? {
+          supportsThinking: true,
+          thinkingDialect: textField(draft, "thinkingDialect") ?? "openai_reasoning_effort",
+          supportedThinkingEfforts: stringArrayField(draft, "supportedThinkingEfforts") ?? ["default", "low", "medium", "high"],
+        } : {}),
       });
       continue;
     }
@@ -111,6 +154,13 @@ export function planModelSync(
           displayName: textField(draft, "name") ?? null,
           contextWindow: numberField(draft, "contextWindow") ?? null,
           maxOutputTokens: numberField(draft, "maxTokens") ?? null,
+          ...(boolField(draft, "supportsVision") === undefined ? {} : { supportsVision: boolField(draft, "supportsVision") }),
+          ...(boolField(draft, "supportsToolUse") === undefined ? {} : { supportsToolUse: boolField(draft, "supportsToolUse") }),
+          ...(boolField(draft, "supportsThinking") === undefined ? {} : {
+            supportsThinking: boolField(draft, "supportsThinking"),
+            thinkingDialect: textField(draft, "thinkingDialect"),
+            supportedThinkingEfforts: stringArrayField(draft, "supportedThinkingEfforts"),
+          }),
         },
       });
     }

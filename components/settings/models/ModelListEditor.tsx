@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { Brain, ChevronRight, Eye, Wrench } from "lucide-react";
 import { useState } from "react";
 import { useT } from "@/components/LocaleProvider";
 import { FetchModelsButton } from "@/components/settings/models/FetchModelsButton";
@@ -64,7 +64,7 @@ export function ModelListEditor({ models, onChange, overridden, onReset, disable
 
   const bufferKey = (index: number, field: CapacityField): string => `${String(index)}:${field}`;
 
-  const patch = (index: number, next: Record<string, string | number | undefined>): void => {
+  const patch = (index: number, next: Record<string, string | number | boolean | string[] | undefined>): void => {
     onChange(models.map((model, at) => {
       if (at !== index) return model;
       const cleared = new Set(
@@ -225,6 +225,50 @@ export function ModelListEditor({ models, onChange, overridden, onReset, disable
                   onChange={(event) => { editCapacity(index, "maxTokens", event.target.value); }}
                 />
               </label>
+              <div className="settings-models-entry-field settings-models-entry-caps">
+                <span className="settings-models-entry-field-label">{t("settings.models.capabilities")}</span>
+                <div className="settings-models-cap-toggles">
+                  <button
+                    type="button"
+                    className="settings-models-cap-toggle"
+                    aria-pressed={model.supportsVision === true}
+                    disabled={disabled}
+                    onClick={() => { patch(index, { supportsVision: !(model.supportsVision === true) }); }}
+                  >
+                    <Eye size={13} aria-hidden="true" />
+                    {t("settings.models.capVision")}
+                  </button>
+                  <button
+                    type="button"
+                    className="settings-models-cap-toggle"
+                    aria-pressed={model.supportsToolUse === true}
+                    disabled={disabled}
+                    onClick={() => { patch(index, { supportsToolUse: !(model.supportsToolUse === true) }); }}
+                  >
+                    <Wrench size={13} aria-hidden="true" />
+                    {t("settings.models.capToolUse")}
+                  </button>
+                  <button
+                    type="button"
+                    className="settings-models-cap-toggle"
+                    aria-pressed={model.supportsThinking === true}
+                    disabled={disabled}
+                    onClick={() => {
+                      // Thinking is a coupled triple: enabling it declares the
+                      // reasoning-effort dialect and a default effort ladder;
+                      // disabling returns to the none dialect. validateThinking
+                      // on the Worker rejects any inconsistent combination.
+                      const on = !(model.supportsThinking === true);
+                      patch(index, on
+                        ? { supportsThinking: true, thinkingDialect: "openai_reasoning_effort", supportedThinkingEfforts: ["default", "low", "medium", "high"] }
+                        : { supportsThinking: false, thinkingDialect: "none", supportedThinkingEfforts: ["default"] });
+                    }}
+                  >
+                    <Brain size={13} aria-hidden="true" />
+                    {t("settings.models.capThinking")}
+                  </button>
+                </div>
+              </div>
             </div>
           )}
         </div>
