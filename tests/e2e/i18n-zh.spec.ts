@@ -28,8 +28,13 @@ const KEPT = new Set([
   "Configured", "openai", "compatible", "gpt", "Main",
   // Worker API tool identifiers (KNOWN_TOOL_NAMES, lib/policy-config.ts): the
   // tool-policy chips render them verbatim because they are what the API
-  // accepts, not UI copy. "edit" collides with the UI vocabulary; the
-  // snake_case names (publish_artifact, …) stay intact via the word split below.
+  // accepts, not UI copy. "edit" collides with the UI vocabulary. KEPT is
+  // case-sensitive, so this keeps exactly the lowercase chip spelling. The
+  // phrase regex has no underscore in its word class, so a run can stop
+  // mid-identifier ("edit, publish" out of "edit, publish_artifact"); keeping
+  // "edit" drops that run to one meaningful word, under the two-word phrase
+  // threshold. The single-word split below keeps underscores, so
+  // publish_artifact is never broken into the UI word "publish".
   "edit",
 ]);
 

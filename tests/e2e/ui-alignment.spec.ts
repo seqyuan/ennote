@@ -95,6 +95,7 @@ test("settings search filters sections and clears before closing", async ({ page
   await expect(page.getByRole("region", { name: "Settings" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("region", { name: "Settings" })).toHaveCount(0);
+  await expect(page.locator(".app-shell")).not.toHaveAttribute("inert", "");
 });
 
 test.describe("mobile", () => {
