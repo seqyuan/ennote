@@ -142,7 +142,7 @@ export const settingsZhCN: Record<string, string> = {
 
   // Context
   "settings.context.title": "上下文与会话",
-  "settings.context.desc": "压缩策略的版本与默认值，将固化进下一次 Session 运行。",
+  "settings.context.desc": "压缩策略的版本与默认值，将固化进每个新的 Session 运行；已在执行的运行保持其启动时冻结的配置。",
   "settings.context.currentSession": "当前会话",
   "settings.context.selectSession": "选择一个会话以配置其默认值。",
   "settings.context.defaultModel": "默认模型",

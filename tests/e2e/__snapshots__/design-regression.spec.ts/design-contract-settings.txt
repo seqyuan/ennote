@@ -19,7 +19,7 @@
   "tab": {
     "height": "40px",
     "border-radius": "12px",
-    "background-color": "rgba(24, 24, 27, 0.08)",
+    "background-color": "rgba(37, 99, 235, 0.1)",
     "font-size": "14px"
   }
 }

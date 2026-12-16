@@ -142,7 +142,7 @@ export const settingsEn: Record<string, string> = {
 
   // Context
   "settings.context.title": "Context & session",
-  "settings.context.desc": "Compaction policy versions and defaults frozen into the next Session Run.",
+  "settings.context.desc": "Compaction policy versions and defaults frozen into each new Session Run. A Run already executing keeps the configuration it froze at start.",
   "settings.context.currentSession": "Current session",
   "settings.context.selectSession": "Select a Session to configure its defaults.",
   "settings.context.defaultModel": "Default model",

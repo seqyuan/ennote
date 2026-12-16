@@ -211,6 +211,6 @@
   justify-content: space-between;
   gap: 8px;
 }
-.settingsTitle { color: var(--text); font-size: var(--text-md); font-weight: 700; }
-.settingsDescription { margin-top: 2px; color: var(--text-dim); font-size: var(--text-xs); }
+.settingsTitle { color: var(--text); font-size: var(--text-lg); line-height: 24px; font-weight: 500; }
+.settingsDescription { margin-top: 2px; color: var(--text-dim); font-size: var(--text-base); line-height: 22px; }
 .bindings { display: flex; flex-direction: column; gap: 8px; }

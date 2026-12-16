@@ -18,7 +18,7 @@ export function McpSettings({ projectId, setError }: {
   }
 
   return (
-    <div className={styles.settingsRoot}>
+    <section className={`settings-tab-section ${styles.settingsRoot}`} aria-labelledby="settings-mcp-heading">
       {/* Section header */}
       <div className={styles.settingsHeader}>
         <div>
@@ -49,6 +49,6 @@ export function McpSettings({ projectId, setError }: {
       {/* Discovered candidates (project file, bundled, managed) */}
       <McpCandidateSection mcp={mcp} />
       {mcp.loading && <SettingsLoading label={t("settings.common.loading")} />}
-    </div>
+    </section>
   );
 }

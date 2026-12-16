@@ -6,7 +6,7 @@
   --stg-text-tertiary: var(--content-3);
   --stg-hover: var(--surface-hover);
   --stg-nav-hover: var(--surface-hover);
-  --stg-nav-active: var(--surface-selected);
+  --stg-nav-active: var(--accent-soft);
   --stg-border-l2: var(--stroke-hairline);
   --stg-border-l3: var(--stroke-strong);
   --stg-fill: var(--surface-0);
@@ -267,6 +267,18 @@
   outline: none;
   border-color: var(--stg-brand);
 }
+/* Keyboard focus keeps the global ring: the :focus rules above drop the outline
+   for a subtle pointer-focus border, but :focus-visible must stay auditable.
+   Placed after the :focus block so it wins at equal specificity. */
+.settings-dialog-shell .settings-form input:focus-visible,
+.settings-dialog-shell .settings-form select:focus-visible,
+.settings-dialog-shell .settings-form textarea:focus-visible,
+.settings-dialog-shell .settings-models-input:focus-visible,
+.settings-dialog-shell .settings-models-secret input:focus-visible,
+.settings-dialog-shell .session-model-select select:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
 .settings-dialog-shell .settings-form button {
   min-height: var(--control-h-xl);
   padding: 0 14px;
@@ -287,6 +299,42 @@
   line-height: 18px;
 }
 .settings-dialog-shell .settings-form [aria-invalid="true"] { border-color: var(--stg-danger); }
+
+/* ---- Context: current-session default model / compaction selects ----
+   These labels live outside .settings-form, so they need their own field and
+   control styling to match the rest of the dialog instead of rendering as
+   unstyled native selects. */
+.settings-dialog-shell .session-default-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-3);
+}
+.settings-dialog-shell .session-model-select {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--stg-text-secondary);
+  font-size: var(--text-sm);
+  line-height: 18px;
+  font-weight: 500;
+}
+.settings-dialog-shell .session-model-select select {
+  height: var(--control-h-lg);
+  padding: 0 10px;
+  border: 1px solid var(--stg-border-l2);
+  border-radius: var(--radius-sm);
+  background: var(--stg-input-fill);
+  color: var(--stg-text-primary);
+  font: var(--text-base)/22px var(--font-sans);
+}
+.settings-dialog-shell .session-model-select select:focus {
+  outline: none;
+  border-color: var(--stg-brand);
+}
+.settings-dialog-shell .session-model-select select:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
 
 /* ---- Secondary capsule buttons ---- */
 .settings-dialog-shell .secondary-btn {
@@ -367,7 +415,7 @@
 .settings-dialog-shell .appearance-cube:hover { background: var(--stg-hover); }
 .settings-dialog-shell .appearance-cube.selected {
   background: var(--stg-nav-active);
-  border-color: var(--stg-border-l3);
+  border-color: color-mix(in srgb, var(--stg-brand) 40%, transparent);
   color: var(--stg-text-primary);
 }
 .settings-dialog-shell .appearance-cube.selected svg { color: var(--stg-brand); }
