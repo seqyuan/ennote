@@ -472,6 +472,95 @@ func TestUpdateModelRejectsUnknownModel(t *testing.T) {
 	assert.Contains(t, err.Error(), "not found")
 }
 
+func TestUpdateModelCapabilityOverrides(t *testing.T) {
+	store := newModelStore(t)
+	ctx := context.Background()
+	_, err := store.CreateProvider(ctx, fileconfig.CreateProviderInput{
+		Key: "deepseek", Name: "DeepSeek", ProviderType: domain.ProviderOpenAICompatible,
+		BaseURL: "https://api.deepseek.com",
+	})
+	require.NoError(t, err)
+	_, err = store.CreateModel(ctx, fileconfig.CreateModelInput{
+		ProviderID: "deepseek", ModelName: "deepseek-chat",
+		ContextWindow: 64000, MaxOutputTokens: 4000, SupportsToolUse: true,
+		ThinkingDialect:          domain.ThinkingDialectNone,
+		SupportedThinkingEfforts: []domain.ThinkingEffort{domain.ThinkingDefault},
+	})
+	require.NoError(t, err)
+
+	// An explicit false is expressible via update (the create path cannot).
+	off := false
+	updated, err := store.UpdateModel(ctx, "deepseek/deepseek-chat", fileconfig.UpdateModelInput{SupportsToolUse: &off})
+	require.NoError(t, err)
+	assert.False(t, updated.SupportsToolUse)
+
+	// A vision-only patch declares vision and preserves the tool-use override.
+	on := true
+	updated, err = store.UpdateModel(ctx, "deepseek/deepseek-chat", fileconfig.UpdateModelInput{SupportsVision: &on})
+	require.NoError(t, err)
+	assert.True(t, updated.SupportsVision)
+	assert.False(t, updated.SupportsToolUse)
+
+	// A name-only edit must not silently clear the capability declarations.
+	name := "Renamed"
+	updated, err = store.UpdateModel(ctx, "deepseek/deepseek-chat", fileconfig.UpdateModelInput{DisplayName: &name})
+	require.NoError(t, err)
+	assert.True(t, updated.SupportsVision)
+	assert.False(t, updated.SupportsToolUse)
+}
+
+func TestUpdateModelThinkingOverride(t *testing.T) {
+	store := newModelStore(t)
+	ctx := context.Background()
+	_, err := store.CreateProvider(ctx, fileconfig.CreateProviderInput{
+		Key: "deepseek", Name: "DeepSeek", ProviderType: domain.ProviderOpenAICompatible,
+		BaseURL: "https://api.deepseek.com",
+	})
+	require.NoError(t, err)
+	_, err = store.CreateModel(ctx, fileconfig.CreateModelInput{
+		ProviderID: "deepseek", ModelName: "deepseek-chat",
+		ContextWindow: 64000, MaxOutputTokens: 4000,
+		ThinkingDialect:          domain.ThinkingDialectNone,
+		SupportedThinkingEfforts: []domain.ThinkingEffort{domain.ThinkingDefault},
+	})
+	require.NoError(t, err)
+
+	// Enabling thinking declares the coupled triple (enabled + dialect + efforts).
+	on := true
+	dialect := domain.ThinkingDialectOpenAIReasoningEffort
+	efforts := []domain.ThinkingEffort{domain.ThinkingDefault, domain.ThinkingLow, domain.ThinkingMedium, domain.ThinkingHigh}
+	updated, err := store.UpdateModel(ctx, "deepseek/deepseek-chat", fileconfig.UpdateModelInput{
+		SupportsThinking: &on, ThinkingDialect: &dialect, SupportedThinkingEfforts: &efforts,
+	})
+	require.NoError(t, err)
+	assert.True(t, updated.SupportsThinking)
+	assert.Equal(t, domain.ThinkingDialectOpenAIReasoningEffort, updated.ThinkingDialect)
+	assert.Equal(t, efforts, updated.SupportedThinkingEfforts)
+
+	// A name-only edit preserves the thinking declaration.
+	name := "Renamed"
+	updated, err = store.UpdateModel(ctx, "deepseek/deepseek-chat", fileconfig.UpdateModelInput{DisplayName: &name})
+	require.NoError(t, err)
+	assert.True(t, updated.SupportsThinking)
+
+	// An inconsistent combination (thinking on, none dialect) is rejected.
+	noneDialect := domain.ThinkingDialectNone
+	_, err = store.UpdateModel(ctx, "deepseek/deepseek-chat", fileconfig.UpdateModelInput{
+		SupportsThinking: &on, ThinkingDialect: &noneDialect,
+	})
+	require.Error(t, err)
+
+	// Disabling thinking returns to the none dialect with the default effort.
+	off := false
+	defaultEfforts := []domain.ThinkingEffort{domain.ThinkingDefault}
+	updated, err = store.UpdateModel(ctx, "deepseek/deepseek-chat", fileconfig.UpdateModelInput{
+		SupportsThinking: &off, ThinkingDialect: &noneDialect, SupportedThinkingEfforts: &defaultEfforts,
+	})
+	require.NoError(t, err)
+	assert.False(t, updated.SupportsThinking)
+	assert.Equal(t, domain.ThinkingDialectNone, updated.ThinkingDialect)
+}
+
 func TestCreateProviderRejectsPrivateAndMetadataURLs(t *testing.T) {
 	store := newModelStore(t)
 	_, err := store.CreateProvider(context.Background(), fileconfig.CreateProviderInput{

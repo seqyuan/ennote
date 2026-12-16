@@ -4,6 +4,7 @@
       "name": "DeepSeek",
       "api": "openai-completions",
       "baseUrl": "https://api.deepseek.com",
+      "keyUrl": "https://platform.deepseek.com/api_keys",
       "models": {
         "deepseek-chat": {
           "contextWindow": 131072,
@@ -44,6 +45,7 @@
       "name": "OpenAI",
       "api": "openai-completions",
       "baseUrl": "https://api.openai.com/v1",
+      "keyUrl": "https://platform.openai.com/api-keys",
       "models": {
         "gpt-4o": {
           "contextWindow": 128000,
@@ -95,6 +97,7 @@
       "name": "Anthropic",
       "api": "anthropic-messages",
       "baseUrl": "https://api.anthropic.com",
+      "keyUrl": "https://console.anthropic.com/settings/keys",
       "models": {
         "claude-sonnet-4-5": {
           "contextWindow": 200000,

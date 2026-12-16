@@ -97,6 +97,17 @@ type UpdateModelInput struct {
 	DisplayName   *string
 	ContextWindow *int
 	MaxTokens     *int
+	// Capability overrides use patch semantics: nil leaves the on-disk
+	// declaration untouched (so a name/capacity edit cannot silently clear a
+	// capability), a non-nil value declares it explicitly — including false,
+	// which the create path cannot express. Thinking is a coupled triple
+	// (enabled + dialect + efforts); callers must send it consistent with
+	// validateThinking, which rejects an inconsistent combination.
+	SupportsVision           *bool
+	SupportsToolUse          *bool
+	SupportsThinking         *bool
+	ThinkingDialect          *domain.ThinkingDialect
+	SupportedThinkingEfforts *[]domain.ThinkingEffort
 }
 
 type ModelStore struct {
@@ -360,6 +371,23 @@ func (s *ModelStore) UpdateModel(_ context.Context, ref string, input UpdateMode
 		}
 		model.ContextWindow = intOrNil(input.ContextWindow)
 		model.MaxTokens = intOrNil(input.MaxTokens)
+		if input.SupportsVision != nil {
+			model.Vision = boolOrNil(input.SupportsVision)
+		}
+		if input.SupportsToolUse != nil {
+			model.ToolUse = boolOrNil(input.SupportsToolUse)
+		}
+		if input.SupportsThinking != nil {
+			model.Thinking = boolOrNil(input.SupportsThinking)
+		}
+		if input.ThinkingDialect != nil {
+			dialect := *input.ThinkingDialect
+			model.ThinkingDialect = &dialect
+		}
+		if input.SupportedThinkingEfforts != nil {
+			efforts := append([]domain.ThinkingEffort(nil), (*input.SupportedThinkingEfforts)...)
+			model.ThinkingEfforts = &efforts
+		}
 		resolved := overlayModel(providerID, *model)
 		if err := validateModel(resolved); err != nil {
 			return nil, err
@@ -379,6 +407,15 @@ func (s *ModelStore) UpdateModel(_ context.Context, ref string, input UpdateMode
 
 // intOrNil copies a nullable int, returning nil when the pointer is nil.
 func intOrNil(value *int) *int {
+	if value == nil {
+		return nil
+	}
+	copy := *value
+	return &copy
+}
+
+// boolOrNil copies a nullable bool, returning nil when the pointer is nil.
+func boolOrNil(value *bool) *bool {
 	if value == nil {
 		return nil
 	}

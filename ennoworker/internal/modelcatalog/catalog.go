@@ -43,6 +43,7 @@ type providerEntry struct {
 	Name    string                   `json:"name"`
 	API     string                   `json:"api"`
 	BaseURL string                   `json:"baseUrl"`
+	KeyURL  string                   `json:"keyUrl"`
 	Models  map[string]ModelDefaults `json:"models"`
 }
 
@@ -238,4 +239,15 @@ func ProviderDefaultBaseURL(providerKey string) (string, bool) {
 		return "", false
 	}
 	return provider.BaseURL, true
+}
+
+// ProviderKeyURL returns the provider's API-key console page, or ok=false when
+// the catalog does not describe the provider or ships no console link. It is
+// public metadata for a "get an API key" affordance, never a credential.
+func ProviderKeyURL(providerKey string) (string, bool) {
+	provider, ok := catalog.Providers[providerKey]
+	if !ok || strings.TrimSpace(provider.KeyURL) == "" {
+		return "", false
+	}
+	return provider.KeyURL, true
 }

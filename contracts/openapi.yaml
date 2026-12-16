@@ -989,6 +989,18 @@ paths:
                 displayName: { type: string, nullable: true }
                 contextWindow: { type: integer, minimum: 1, nullable: true }
                 maxOutputTokens: { type: integer, minimum: 1, nullable: true }
+                # Capability overrides (patch semantics: omit to keep, explicit
+                # value to declare). Thinking is a coupled triple (enabled +
+                # dialect + efforts) and must be sent consistent with the
+                # Worker's thinking validation.
+                supportsVision: { type: boolean, nullable: true }
+                supportsToolUse: { type: boolean, nullable: true }
+                supportsThinking: { type: boolean, nullable: true }
+                thinkingDialect: { type: string, enum: [none, openai_reasoning_effort], nullable: true }
+                supportedThinkingEfforts:
+                  type: array
+                  nullable: true
+                  items: { type: string, enum: [default, low, medium, high] }
       responses:
         "200":
           description: Model profile updated
@@ -4659,6 +4671,9 @@ components:
         # yet); stored profiles never set it. Drives the Models tab's adopt
         # and first-run setup-card postures, mirroring dsh's provider rows.
         directory: { type: boolean }
+        # Public API-key console page for catalog-known providers; a "get a
+        # key" affordance only, never a credential. Empty for hand-declared routes.
+        keyUrl: { type: string, format: uri }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
     DiscoveredModel:

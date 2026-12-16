@@ -112,9 +112,13 @@ type ProviderProfile struct {
 	Directory bool `json:"directory,omitempty"`
 	// ModelsCustomized is true when the provider declares its own model list;
 	// false means an empty list, which serves the built-in catalog for known keys.
-	ModelsCustomized bool      `json:"modelsCustomized"`
-	CreatedAt        time.Time `json:"createdAt"`
-	UpdatedAt        time.Time `json:"updatedAt"`
+	ModelsCustomized bool `json:"modelsCustomized"`
+	// KeyURL is the provider's public API-key console page, supplied by the
+	// built-in catalog for known keys. It is a "get a key" affordance only and
+	// never carries a credential; empty for hand-declared routes.
+	KeyURL    string    `json:"keyUrl,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 type ModelProfile struct {

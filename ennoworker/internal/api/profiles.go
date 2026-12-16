@@ -57,6 +57,11 @@ func (s *Server) listProviderProfiles(w http.ResponseWriter, r *http.Request) {
 		configured[profiles[index].ID] = true
 		profiles[index].CredentialConfigured = profiles[index].CredentialConfigured || profiles[index].APIKey != ""
 		profiles[index].APIKey = ""
+		// A stored catalog-known provider keeps its console link so the key can
+		// be rotated from the same affordance as a dormant directory row.
+		if keyURL, ok := modelcatalog.ProviderKeyURL(profiles[index].ID); ok {
+			profiles[index].KeyURL = keyURL
+		}
 	}
 	for _, key := range modelcatalog.ProviderKeys() {
 		if configured[key] {
@@ -75,12 +80,14 @@ func directoryProfile(key string) domain.ProviderProfile {
 	name, _ := modelcatalog.ProviderDefaultName(key)
 	api, _ := modelcatalog.ProviderDefaultAPI(key)
 	baseURL, _ := modelcatalog.ProviderDefaultBaseURL(key)
+	keyURL, _ := modelcatalog.ProviderKeyURL(key)
 	return domain.ProviderProfile{
 		ID:                   key,
 		Name:                 name,
 		ProviderType:         directoryProviderType(api),
 		API:                  api,
 		BaseURL:              baseURL,
+		KeyURL:               keyURL,
 		CredentialConfigured: false,
 		Status:               "active",
 		Custom:               false,
@@ -164,12 +171,20 @@ func (s *Server) updateModelProfile(w http.ResponseWriter, r *http.Request) {
 		DisplayName   *string `json:"displayName"`
 		ContextWindow *int    `json:"contextWindow"`
 		MaxTokens     *int    `json:"maxOutputTokens"`
+		SupportsVision  *bool `json:"supportsVision"`
+		SupportsToolUse *bool `json:"supportsToolUse"`
+		SupportsThinking         *bool                    `json:"supportsThinking"`
+		ThinkingDialect          *domain.ThinkingDialect  `json:"thinkingDialect"`
+		SupportedThinkingEfforts *[]domain.ThinkingEffort `json:"supportedThinkingEfforts"`
 	}
 	if !decodeJSON(w, r, &input) {
 		return
 	}
 	profile, err := s.Models.Update(r.Context(), r.PathValue("modelID"), store.UpdateModelInput{
 		DisplayName: input.DisplayName, ContextWindow: input.ContextWindow, MaxTokens: input.MaxTokens,
+		SupportsVision: input.SupportsVision, SupportsToolUse: input.SupportsToolUse,
+		SupportsThinking: input.SupportsThinking, ThinkingDialect: input.ThinkingDialect,
+		SupportedThinkingEfforts: input.SupportedThinkingEfforts,
 	})
 	if err != nil {
 		writeError(w, r, http.StatusBadRequest, "invalid_model_profile", err.Error(), false)

@@ -3049,6 +3049,8 @@ export interface components {
             custom?: boolean;
             modelsCustomized?: boolean;
             directory?: boolean;
+            /** Format: uri */
+            keyUrl?: string;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -6346,6 +6348,12 @@ export interface operations {
                     displayName?: string | null;
                     contextWindow?: number | null;
                     maxOutputTokens?: number | null;
+                    supportsVision?: boolean | null;
+                    supportsToolUse?: boolean | null;
+                    supportsThinking?: boolean | null;
+                    /** @enum {string|null} */
+                    thinkingDialect?: "none" | "openai_reasoning_effort" | null;
+                    supportedThinkingEfforts?: ("default" | "low" | "medium" | "high")[] | null;
                 };
             };
         };
