@@ -199,7 +199,7 @@ export function SkillInstalledList(props: {
 
   return (
     <SettingsSection title={<>{t("settings.skills.installed")} <span className={styles.sectionCount}>{installed.length}</span></>}>
-      {loading && <SettingsLoading label="Loading…" />}
+      {loading && <SettingsLoading label={t("settings.common.loading")} />}
       {!loading && installed.length === 0 && (
         <SettingsEmpty>{t("settings.skills.installedEmpty")}</SettingsEmpty>
       )}
