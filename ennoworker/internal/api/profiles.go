@@ -168,11 +168,11 @@ func (s *Server) deleteModelProfile(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) updateModelProfile(w http.ResponseWriter, r *http.Request) {
 	var input struct {
-		DisplayName   *string `json:"displayName"`
-		ContextWindow *int    `json:"contextWindow"`
-		MaxTokens     *int    `json:"maxOutputTokens"`
-		SupportsVision  *bool `json:"supportsVision"`
-		SupportsToolUse *bool `json:"supportsToolUse"`
+		DisplayName              *string                  `json:"displayName"`
+		ContextWindow            *int                     `json:"contextWindow"`
+		MaxTokens                *int                     `json:"maxOutputTokens"`
+		SupportsVision           *bool                    `json:"supportsVision"`
+		SupportsToolUse          *bool                    `json:"supportsToolUse"`
 		SupportsThinking         *bool                    `json:"supportsThinking"`
 		ThinkingDialect          *domain.ThinkingDialect  `json:"thinkingDialect"`
 		SupportedThinkingEfforts *[]domain.ThinkingEffort `json:"supportedThinkingEfforts"`
