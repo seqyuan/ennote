@@ -1358,3 +1358,77 @@
 
 .templates-diag-block { margin-bottom: var(--space-3); }
 .template-edit-form-inline { width: 100%; margin-top: 6px; }
+
+/* ---- Structured policy & compaction forms ----
+   These boards edit the same config object the Worker validates; the styles
+   below only change how the fields are laid out, not what is submitted. */
+
+/* Two-column grid for numeric fields, so a dozen knobs do not stack into a
+   two-screen column. Collapses to one column on the mobile sheet. */
+.settings-field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.settings-field-grid > label { min-width: 0; }
+
+/* Tool allowlist chips: the same pressed-capsule recipe as the model
+   capability toggles, so a selected tool reads as declared, not as a button. */
+.settings-chip-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.settings-chip {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-h-sm);
+  padding: 0 12px;
+  border: 1px solid var(--stg-border-l2);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--stg-text-secondary);
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: 18px;
+  cursor: pointer;
+}
+.settings-chip:hover { background: var(--stg-hover); }
+.settings-chip[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--stg-brand);
+  color: var(--stg-brand);
+}
+
+/* Model candidate / override pickers: a vertical list of native checkboxes
+   with the dialog's body voice, not the form-label voice. */
+.settings-check-list { display: flex; flex-direction: column; gap: 6px; }
+.settings-dialog-shell .settings-form .settings-check-list label {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--stg-text-primary);
+  font-size: var(--text-sm);
+  line-height: 18px;
+  font-weight: 400;
+}
+.settings-dialog-shell .settings-form .settings-check-list input {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  min-height: 0;
+  padding: 0;
+  accent-color: var(--stg-brand);
+}
+
+/* The advanced JSON view is a synchronized view of the structured config, so
+   it is a tall mono editor rather than the form's single-line field. */
+.settings-dialog-shell .settings-form .policy-json-textarea {
+  height: 180px;
+  padding: var(--space-2) 10px;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  resize: vertical;
+}
+
+@media (max-width: 640px) {
+  .settings-field-grid { grid-template-columns: 1fr; }
+}

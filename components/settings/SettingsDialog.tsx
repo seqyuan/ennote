@@ -300,7 +300,7 @@ function SettingsBody({ onClose, initialTab, providers, models, policies, sessio
             )}
             {activeTab === "policies" && (
               <div className="settings-tab-scroll">
-                <PoliciesSettings policies={policies} refresh={refresh} setError={reportError} />
+                <PoliciesSettings policies={policies} models={models} refresh={refresh} setError={reportError} />
               </div>
             )}
             {activeTab === "context" && (

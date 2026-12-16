@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { validatePolicyConfig } from "@/components/settings/PoliciesSettings";
+import { validatePolicyConfig } from "@/lib/policy-config";
 import { translate } from "@/lib/messages";
 
 // The policy editor is a bare textarea: submit used to be the first reader of
