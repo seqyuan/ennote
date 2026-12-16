@@ -26,6 +26,11 @@ const KEPT = new Set([
   // Values a mocked Worker returns rather than copy.
   "Provider", "global", "project", "user", "builtin", "local", "active", "English",
   "Configured", "openai", "compatible", "gpt", "Main",
+  // Worker API tool identifiers (KNOWN_TOOL_NAMES, lib/policy-config.ts): the
+  // tool-policy chips render them verbatim because they are what the API
+  // accepts, not UI copy. "edit" collides with the UI vocabulary; the
+  // snake_case names (publish_artifact, …) stay intact via the word split below.
+  "edit",
 ]);
 
 /**
@@ -58,8 +63,10 @@ function englishLeft(text: string): string[] {
   }
 
   // A single word is copy only if it belongs to the UI vocabulary; paths, file
-  // names and identifiers in the middle of a Chinese sentence do not.
-  for (const word of text.split(/[^A-Za-z-]+/)) {
+  // names and identifiers in the middle of a Chinese sentence do not. The
+  // split keeps underscores inside a word so a snake_case identifier
+  // (publish_artifact) is not broken into UI words ("publish").
+  for (const word of text.split(/[^A-Za-z_-]+/)) {
     if (word.length >= 3 && UI_WORDS.has(word.toLowerCase()) && !KEPT.has(word)) found.add(word);
   }
 
