@@ -9,7 +9,9 @@
   --picker-active: color-mix(in srgb, var(--text) 9%, transparent);
   position: fixed;
   inset: 0;
-  z-index: var(--layer-menu);
+  /* Modal layer: the picker is a scrimmed dialog and must sit above the
+     flat settings page (--layer-page 550), below confirm (1200). */
+  z-index: var(--layer-modal);
   display: grid;
   place-items: center;
   padding: 16px;
