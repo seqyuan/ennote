@@ -500,8 +500,10 @@ func (g *Gate) proxyWorker(w http.ResponseWriter, r *http.Request) {
 
 	// Inject auth token
 	r.Header.Set("Authorization", "Bearer "+g.Token)
-	// Strip /api/worker prefix
+	// Strip /api/worker from both path forms so an escaped %2F inside a segment
+	// (a "provider/model" id) survives to the Worker's single-segment wildcard.
 	r.URL.Path = strings.TrimPrefix(r.URL.Path, "/api/worker")
+	r.URL.RawPath = strings.TrimPrefix(r.URL.RawPath, "/api/worker")
 	if r.URL.Path == "" {
 		r.URL.Path = "/"
 	}

@@ -552,6 +552,47 @@ func TestProxyFailureCarriesNoWorkerIdentity(t *testing.T) {
 	assert.Empty(t, response.Header().Get("X-Ennote-Worker-Instance"))
 }
 
+// TestProxyWorkerPreservesEscapedSlashInPath pins the model-id routing fix: a
+// model id is "provider/model", so the browser sends it %2F-encoded. The gate
+// strips its /api/worker prefix from the decoded path; if it does not also strip
+// the raw (escaped) path, the %2F is lost and the Worker sees a literal
+// two-segment path that its single-segment {modelID} wildcard cannot match.
+func TestProxyWorkerPreservesEscapedSlashInPath(t *testing.T) {
+	home := t.TempDir()
+	staticDir := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(home, "config"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(staticDir, "index.html"), []byte("STATIC"), 0o600))
+	var gotEscaped, gotPath string
+	worker := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotEscaped = r.URL.EscapedPath()
+		gotPath = r.URL.Path
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"data":{}}`)
+	}))
+	defer worker.Close()
+	gate := &Gate{HomeDir: home, StaticDir: staticDir, WorkerURL: worker.URL, Token: "worker-token", Port: "45131"}
+	handler := gate.handler()
+
+	setup := gateRequest(http.MethodPost, "/api/auth/setup", `{"password":"test-password"}`, "http://127.0.0.1:45131", "127.0.0.1:9")
+	setupResp := httptest.NewRecorder()
+	handler.ServeHTTP(setupResp, setup)
+	require.Equal(t, http.StatusOK, setupResp.Code, setupResp.Body.String())
+	login := gateRequest(http.MethodPost, "/api/auth/login", `{"password":"test-password"}`, "http://127.0.0.1:45131", "127.0.0.1:9")
+	loginResp := httptest.NewRecorder()
+	handler.ServeHTTP(loginResp, login)
+	require.Equal(t, http.StatusOK, loginResp.Code, loginResp.Body.String())
+	cookies := loginResp.Result().Cookies()
+	require.Len(t, cookies, 1)
+
+	req := gateRequest(http.MethodPut, "/api/worker/v1/model-profiles/deepseek%2Fdeepseek-chat", `{"supportsToolUse":false}`, "http://127.0.0.1:45131", "127.0.0.1:9")
+	req.AddCookie(cookies[0])
+	resp := httptest.NewRecorder()
+	handler.ServeHTTP(resp, req)
+	require.Equal(t, http.StatusOK, resp.Code, resp.Body.String())
+	assert.Equal(t, "/v1/model-profiles/deepseek%2Fdeepseek-chat", gotEscaped)
+	assert.Equal(t, "/v1/model-profiles/deepseek/deepseek-chat", gotPath)
+}
+
 // TestUnauthenticatedBodyIsBoundedBeforeItIsBuffered covers the only routes a
 // caller without a session can use to make the gate read a body it chooses the
 // size of. The point is not the status code alone: it is that an unbounded body
