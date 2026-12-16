@@ -10,6 +10,11 @@ async function openCompactionSettings(page: import("@playwright/test").Page) {
   await expect(page.locator('select[name="mode"]')).toHaveValue("manual_only");
   await expect(page.locator('select[name="compactionModelProfileId"]')).toBeVisible();
   await expect(page.getByLabel("History lookup", { exact: true })).toBeChecked();
+  // Overflow recovery only applies to manual_and_auto (the Worker refuses it
+  // otherwise), so the editor discloses it with the auto fields — off by
+  // default in manual_only, still checked when revealed.
+  await expect(page.getByLabel("Overflow recovery", { exact: true })).toHaveCount(0);
+  await page.locator('select[name="mode"]').selectOption("manual_and_auto");
   await expect(page.getByLabel("Overflow recovery", { exact: true })).toBeChecked();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 }
@@ -24,6 +29,8 @@ test.describe("mobile", () => {
   test("context compaction settings remain within the viewport", async ({ page }) => {
     await openCompactionSettings(page);
     await page.getByRole("heading", { name: "Context compaction", exact: true }).scrollIntoViewIfNeeded();
+    // openCompactionSettings switched to manual_and_auto, which discloses the
+    // auto-trigger group.
     await expect(page.locator('input[name="triggerRatio"]')).toBeVisible();
   });
 });

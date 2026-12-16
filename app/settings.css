@@ -1363,6 +1363,23 @@
    These boards edit the same config object the Worker validates; the styles
    below only change how the fields are laid out, not what is submitted. */
 
+/* A labeled group of fields (Trigger / Tail / Summary / Recovery). The legend
+   takes the section-description voice, not a fourth heading level. */
+.settings-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3) 0 0;
+  border: none;
+  border-top: 1px solid var(--stg-border-l2);
+}
+.settings-fieldset > legend {
+  padding: 0;
+  color: var(--stg-text-secondary);
+  font-size: var(--text-sm);
+  line-height: 18px;
+  font-weight: 500;
+}
+
 /* Two-column grid for numeric fields, so a dozen knobs do not stack into a
    two-screen column. Collapses to one column on the mobile sheet. */
 .settings-field-grid {
@@ -1427,6 +1444,58 @@
   font-size: var(--text-sm);
   line-height: 1.5;
   resize: vertical;
+}
+
+/* A styled toggle that keeps the native checkbox (and its label/checked
+   semantics) underneath: the input is visually hidden, the track is drawn by
+   the adjacent span, and focus-visible still rings the track. */
+.settings-switch-row { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.settings-dialog-shell .settings-form label.settings-switch {
+  position: relative;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--stg-text-primary);
+  font-size: var(--text-sm);
+  line-height: 18px;
+  font-weight: 400;
+  cursor: pointer;
+}
+.settings-dialog-shell .settings-form .settings-switch input {
+  position: absolute;
+  width: 32px;
+  height: 18px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.settings-switch-track {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  border-radius: var(--radius-full);
+  background: var(--surface-3);
+  transition: background var(--motion-fast) var(--ease-standard);
+}
+.settings-switch-track::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-full);
+  background: var(--surface-0);
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+.settings-switch input:checked + .settings-switch-track { background: var(--stg-brand); }
+.settings-switch input:checked + .settings-switch-track::before { transform: translateX(14px); }
+.settings-switch input:focus-visible + .settings-switch-track {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 @media (max-width: 640px) {
