@@ -161,7 +161,7 @@ export function AppShell({ initialView = "chat" }: { initialView?: WorkspaceView
   }, [refreshSettings, workspaceOpenSettings]);
 
   // First-run guidance: open Models once with no usable provider; closing the
-  // dialog persists the dismissal, so a refresh never re-opens it.
+  // page persists the dismissal, so a refresh never re-opens it.
   const { closeSettings } = useOnboardingSettings({
     loading: settings.loading,
     error: settings.error,
@@ -181,7 +181,7 @@ export function AppShell({ initialView = "chat" }: { initialView?: WorkspaceView
 
   // Startup auto-connect (useWorkspaceSessionConnect): the project is already
   // selected by WorkspaceProvider, so reuse/create the blank (switching closes
-  // an open Settings dialog).
+  // an open Settings page).
   const connectBlankSession = useCallback(async (projectId: string) => {
     // Reuse-or-create can await a create round-trip; a user (or e2e) picking a
     // sidebar session meanwhile must win, so apply the blank only while the
@@ -465,6 +465,7 @@ export function AppShell({ initialView = "chat" }: { initialView?: WorkspaceView
           filePath={previewFile.path}
           fileName={previewFile.name}
           onClose={() => setPreviewFile(null)}
+          inert={settingsOpen}
         />
       )}
 

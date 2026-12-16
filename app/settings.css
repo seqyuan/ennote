@@ -110,6 +110,8 @@
 }
 
 .settings-page-tab {
+  display: flex;
+  align-items: center;
   height: var(--control-h-2xl);
   padding: 9px var(--space-4) 9px var(--space-3);
   gap: var(--space-2);

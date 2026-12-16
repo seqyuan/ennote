@@ -13,6 +13,9 @@ interface Props {
   filePath: string;
   fileName: string;
   onClose: () => void;
+  /** True while the settings page covers the app: the preview renders outside
+   *  .app-shell, so the shell's inert does not reach it. */
+  inert?: boolean;
 }
 
 interface Bounds {
@@ -26,7 +29,7 @@ interface Bounds {
 const MIN_WIDTH = 360;
 const MIN_HEIGHT = 260;
 
-export function FilePreviewWindow({ projectId, filePath, fileName, onClose }: Props) {
+export function FilePreviewWindow({ projectId, filePath, fileName, onClose, inert }: Props) {
   const t = useT();
   const [bounds, setBounds] = useState<Bounds>(() => initialBounds());
   const restoredBounds = useRef<Bounds | null>(null);
@@ -82,6 +85,7 @@ export function FilePreviewWindow({ projectId, filePath, fileName, onClose }: Pr
       className={`file-preview-window${bounds.maximized ? " is-maximized" : ""}`}
       role="dialog"
       aria-label={`Preview ${fileName}`}
+      inert={inert}
       style={{ left: bounds.x, top: bounds.y, width: bounds.width, height: bounds.height }}
     >
       <header

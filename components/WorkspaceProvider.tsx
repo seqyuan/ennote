@@ -26,7 +26,7 @@ interface WorkspaceValue {
   createProjectBusy: boolean;
   settingsOpen: boolean;
   /** Section the opener asked for (dsh onboarding targets a section);
-   *  undefined means the dialog opens on its first tab. */
+   *  undefined means the page opens on its first tab. */
   settingsTab: SettingsTab | undefined;
   openSettings: (tab?: SettingsTab) => void;
   closeSettings: () => void;
@@ -48,7 +48,7 @@ export function useWorkspace(): WorkspaceValue {
 /**
  * WorkspaceProvider owns the cross-page project navigation state shared by the
  * chat shell (/), the Heroes page (/heroes), and the Graphs page (/graphs):
- * project catalog + selection, project creation dialog, settings dialog
+ * project catalog + selection, project creation dialog, settings page
  * visibility, and the pinned-project list (localStorage).
  *
  * Session selection, session trees, and chat state stay in AppShell.

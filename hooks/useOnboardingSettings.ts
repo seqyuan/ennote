@@ -9,7 +9,7 @@ import type { ProviderProfile, SettingsTab } from "@/components/settings/types";
  * staring at an inert composer. Mirrors dsh's onboarding step, which opens
  * the Models section explicitly; the plain trigger lands on General.
  *
- * The guidance only fires once: closing the dialog is treated as a
+ * The guidance only fires once: closing the page is treated as a
  * deliberate dismissal (persisted in localStorage), so refreshing the
  * page never re-traps the user.
  */

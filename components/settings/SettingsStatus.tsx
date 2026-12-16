@@ -31,7 +31,7 @@ const FALLBACK: SettingsStatusApi = {
 const SettingsStatusContext = createContext<SettingsStatusApi>(FALLBACK);
 
 /**
- * One save-status source for the settings dialog. Panels report a mutation as
+ * One save-status source for the settings page. Panels report a mutation as
  * saving, then saved or failed; the header shows a single live badge instead
  * of leaving each panel to invent its own "Saved" copy.
  */

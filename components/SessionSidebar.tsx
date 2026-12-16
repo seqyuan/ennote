@@ -242,7 +242,6 @@ export function SessionSidebar({
           type="button"
           className={`sidebar-settings-trigger${settingsOpen ? " active" : ""}`}
           onClick={() => openSettings()}
-          aria-haspopup="dialog"
           aria-expanded={settingsOpen}
         >
           <Settings2 size={16} aria-hidden="true" />

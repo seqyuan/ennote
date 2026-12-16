@@ -98,12 +98,18 @@ function SettingsPageBody({ onClose, initialTab, providers, models, policies, se
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab ?? "general");
   const [query, setQuery] = useState("");
   const backRef = useRef<HTMLButtonElement>(null);
+  const mobileBackRef = useRef<HTMLButtonElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   useOverlayLayer(true, onClose);
 
   useEffect(() => {
-    const focusBack = window.requestAnimationFrame(() => backRef.current?.focus());
+    // The rail back button is display:none at ≤640px, where the header's
+    // mobile back arrow is the visible exit; focus must land on a shown control.
+    const focusBack = window.requestAnimationFrame(() => {
+      const target = window.matchMedia("(max-width: 640px)").matches ? mobileBackRef : backRef;
+      target.current?.focus();
+    });
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
@@ -243,7 +249,7 @@ function SettingsPageBody({ onClose, initialTab, providers, models, policies, se
               {tabs.find((tab) => tab.id === activeTab)?.label}
             </span>
           </div>
-          <button type="button" className="settings-page-back-mobile" title={t("settings.page.back")} aria-label={t("settings.page.back")} onClick={onClose}>
+          <button ref={mobileBackRef} type="button" className="settings-page-back-mobile" title={t("settings.page.back")} aria-label={t("settings.page.back")} onClick={onClose}>
             <ArrowLeft size={16} aria-hidden="true" />
           </button>
         </div>
