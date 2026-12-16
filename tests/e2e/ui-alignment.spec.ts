@@ -70,6 +70,10 @@ test("settings is a flat page over an inert shell and the theme preference stays
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(page.getByRole("region", { name: "Settings" })).toBeVisible();
   await expect(page.locator(".app-shell")).toHaveAttribute("inert", "");
+  // The tablist owns only tabs: back link and search are rail chrome outside it.
+  const tablist = page.getByRole("tablist");
+  await expect(tablist.getByRole("button", { name: "Back to app" })).toHaveCount(0);
+  await expect(tablist.getByRole("textbox")).toHaveCount(0);
 });
 
 test("settings search filters sections and clears before closing", async ({ page }) => {

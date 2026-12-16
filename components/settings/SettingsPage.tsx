@@ -159,8 +159,9 @@ function SettingsPageBody({ onClose, initialTab, providers, models, policies, se
 
   return (
     <div className="settings-page" role="region" aria-label={t("settings.dialog.title")}>
-      {/* Navigation rail: back link, search, grouped tabs. */}
-      <div className="settings-page-tabs" role="tablist" aria-label={t("settings.dialog.sectionsAria")}>
+      {/* Navigation rail: back link, search, grouped tabs. The tablist owns
+          only tabs — back/search are rail chrome, not tablist children. */}
+      <div className="settings-page-rail">
         <button ref={backRef} type="button" className="settings-page-back" onClick={onClose}>
           <ArrowLeft size={15} aria-hidden="true" /> {t("settings.page.back")}
         </button>
@@ -193,6 +194,7 @@ function SettingsPageBody({ onClose, initialTab, providers, models, policies, se
           )}
         </label>
         {visibleTabs.length === 0 && <div className="settings-page-empty">{t("settings.search.empty", { query: query.trim() })}</div>}
+        <div className="settings-page-tabs" role="tablist" aria-label={t("settings.dialog.sectionsAria")}>
         {groupSettingsTabs(visibleTabs).map(({ group, tabs: groupTabs }) => (
           <div key={group.id} className="settings-page-group" role="presentation">
             <div className="settings-page-grouptitle" aria-hidden="true">{t(group.labelKey)}</div>
@@ -236,6 +238,7 @@ function SettingsPageBody({ onClose, initialTab, providers, models, policies, se
             })}
           </div>
         ))}
+        </div>
       </div>
 
       {/* Content panel: independent rounded card next to the rail. */}

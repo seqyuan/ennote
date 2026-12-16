@@ -27,7 +27,7 @@
 }
 
 /* Rail: back link, search, grouped nav. Scrolls independently. */
-.settings-page-tabs {
+.settings-page-rail {
   flex: none;
   display: flex;
   flex-direction: column;
@@ -36,6 +36,13 @@
   padding: var(--space-3);
   overflow-y: auto;
   box-sizing: border-box;
+}
+
+/* Tablist: owns only the grouped tabs (ARIA ownership), no rail chrome. */
+.settings-page-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .settings-page-back {
@@ -1185,6 +1192,17 @@
     display: inline-flex;
     width: var(--control-h-2xl);
     height: var(--control-h-2xl);
+  }
+
+  /* Rail on mobile is a tight wrapper around the docked strip: the rail
+     chrome (back/search) is hidden, so the strip keeps the safe-area box. */
+  .settings-page-rail {
+    order: 2;
+    flex: 0 0 auto;
+    width: auto;
+    padding: 0;
+    gap: 0;
+    overflow: visible;
   }
 
   /* Tab strip: horizontal scrollable pills docked at the page bottom. */
