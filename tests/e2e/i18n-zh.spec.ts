@@ -66,15 +66,15 @@ function englishLeft(text: string): string[] {
   return [...found];
 }
 
-/** Every tab of the settings dialog, by its Chinese label. */
+/** Every tab of the settings page, by its Chinese label. */
 const TABS = ["通用", "模型", "策略", "上下文与会话", "模板", "MCP", "技能", "资源包"];
 
 async function openSettings(page: Page) {
   await page.getByRole("button", { name: "设置", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "设置" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "设置" })).toBeVisible();
 }
 
-test("the settings dialog has no English left in the Chinese UI", async ({ page }) => {
+test("the settings page has no English left in the Chinese UI", async ({ page }) => {
   await page.addInitScript(() => window.localStorage.setItem("ennote-locale", "zh-CN"));
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.route("**/api/worker/v1/**", async (route: Route) => {
@@ -105,15 +105,15 @@ test("the settings dialog has no English left in the Chinese UI", async ({ page 
   await page.goto("/");
   await openSettings(page);
 
-  const dialog = page.getByRole("dialog", { name: "设置" });
+  const settingsPage = page.getByRole("region", { name: "设置" });
   const leftovers: string[] = [];
 
   for (const tab of TABS) {
-    await dialog.getByRole("tab", { name: tab, exact: true }).click();
+    await settingsPage.getByRole("tab", { name: tab, exact: true }).click();
     // The panel settles after its own fetch; read the text once it has rendered.
-    await expect(dialog.getByRole("tabpanel")).toBeVisible();
+    await expect(settingsPage.getByRole("tabpanel")).toBeVisible();
     await page.waitForTimeout(150);
-    const text = await dialog.getByRole("tabpanel").innerText();
+    const text = await settingsPage.getByRole("tabpanel").innerText();
     const words = englishLeft(text);
     if (words.length > 0) leftovers.push(`${tab}: ${words.join(", ")}`);
   }

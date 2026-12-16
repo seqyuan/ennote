@@ -124,7 +124,6 @@ export const settingsZhCN: Record<string, string> = {
   "settings.groups.management": "管理",
   "settings.groups.extensions": "扩展",
   "settings.dialog.sectionsAria": "设置分区",
-  "settings.dialog.close": "关闭设置",
   "settings.dialog.dismissError": "关闭错误",
   "settings.tabs.general.label": "通用",
   "settings.tabs.general.description": "外观与主题",

@@ -62,13 +62,14 @@ test("file panel renders Markdown, code, and a floating preview", async ({ page 
   await expect(page.locator(".file-code")).toContainText("ready");
 });
 
-test("settings is modal and the theme preference stays synchronized", async ({ page }) => {
+test("settings is a flat page over an inert shell and the theme preference stays synchronized", async ({ page }) => {
   await mockUI(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Switch to dark mode" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Settings" })).toHaveAttribute("aria-modal", "true");
+  await expect(page.getByRole("region", { name: "Settings" })).toBeVisible();
+  await expect(page.locator(".app-shell")).toHaveAttribute("inert", "");
 });
 
 test("settings search filters sections and clears before closing", async ({ page }) => {
@@ -88,12 +89,12 @@ test("settings search filters sections and clears before closing", async ({ page
   await search.fill("zzz");
   await expect(page.getByText(/No settings match/)).toBeVisible();
 
-  // First Escape clears the query; the second closes the dialog.
+  // First Escape clears the query; the second closes the settings page.
   await search.press("Escape");
   await expect(search).toHaveValue("");
-  await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Settings" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", { name: "Settings" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Settings" })).toHaveCount(0);
 });
 
 test.describe("mobile", () => {

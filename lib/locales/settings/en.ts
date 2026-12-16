@@ -124,7 +124,6 @@ export const settingsEn: Record<string, string> = {
   "settings.groups.management": "Management",
   "settings.groups.extensions": "Extensions",
   "settings.dialog.sectionsAria": "Settings sections",
-  "settings.dialog.close": "Close settings",
   "settings.dialog.dismissError": "Dismiss error",
   "settings.tabs.general.label": "General",
   "settings.tabs.general.description": "Appearance and theme",

@@ -9,6 +9,7 @@ import { RightPanelResizeHandle } from "./RightPanelResizeHandle";
 import { FilePreviewWindow } from "./FilePreviewWindow";
 import { ResizeHandle } from "./ResizeHandle";
 import { AppShellDialogs } from "./AppShellDialogs";
+import { SettingsPage } from "./settings/SettingsPage";
 import { OfflineBanner } from "./OfflineBanner";
 import { useResizable } from "@/hooks/useResizable";
 import { useRightPanelWidth } from "@/hooks/useRightPanelWidth";
@@ -333,7 +334,7 @@ export function AppShell({ initialView = "chat" }: { initialView?: WorkspaceView
   return (
     <ChildProgressProvider>
     <>
-      <div className="app-shell" data-testid="ennote-shell">
+      <div className="app-shell" data-testid="ennote-shell" inert={settingsOpen}>
         {/* Mobile overlay backdrop */}
         <div
           className="sidebar-overlay-backdrop"
@@ -467,21 +468,26 @@ export function AppShell({ initialView = "chat" }: { initialView?: WorkspaceView
         />
       )}
 
-      {/* Settings / confirm / new-project dialogs, in their original overlay order. */}
-      <AppShellDialogs
-        settingsOpen={settingsOpen}
-        settingsTab={settingsTab}
-        onCloseSettings={closeSettings}
-        providers={settings.providers}
-        models={settings.models}
-        policies={settings.policies}
-        session={selectedSessionRecord}
-        projectId={selectedProject}
-        error={settings.error}
-        refresh={settings.refresh}
-        setError={settings.setError}
-        onSessionUpdated={sessionNavigation.replaceSession}
-      />
+      {/* Confirm / new-project dialogs, in their original overlay order. */}
+      <AppShellDialogs />
+
+      {/* Flat settings page: a full-viewport sibling of the (inert) shell, so
+          the chat tree keeps its streaming state and scroll position. */}
+      {settingsOpen && (
+        <SettingsPage
+          onClose={closeSettings}
+          initialTab={settingsTab}
+          providers={settings.providers}
+          models={settings.models}
+          policies={settings.policies}
+          session={selectedSessionRecord}
+          projectId={selectedProject}
+          error={settings.error}
+          refresh={settings.refresh}
+          setError={settings.setError}
+          onSessionUpdated={sessionNavigation.replaceSession}
+        />
+      )}
     </>
     </ChildProgressProvider>
   );

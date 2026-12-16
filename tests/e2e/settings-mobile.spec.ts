@@ -2,13 +2,13 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 import { tryFulfillHarnessRoutes } from "./harness";
 
 /**
- * Mobile settings dialog (≤640px) renders as a full-screen sheet: top bar
- * with the current-section title + close, a horizontally scrollable pill
+ * The mobile settings flat page (≤640px) fills the viewport: top bar with
+ * the current-section title + back arrow, a horizontally scrollable pill
  * tab strip, and a panel that fills the remaining height.
  *
  * Regresses the cascade bug where app/settings.css (loaded after
  * globals.css) silently defeated the globals mobile media query, leaving
- * the desktop 188px vertical nav rail (with 132px-square tabs) on phones.
+ * the desktop vertical nav rail (with 132px-square tabs) on phones.
  */
 
 async function fulfill(route: Route, data: unknown, status = 200) {
@@ -27,40 +27,40 @@ async function mockApp(page: Page) {
   });
 }
 
-test.describe("mobile settings dialog", () => {
+test.describe("mobile settings flat page", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("renders as a full-screen sheet with a horizontal pill tab strip", async ({ page }) => {
+  test("fills the viewport with a horizontal pill tab strip", async ({ page }) => {
     await mockApp(page);
     await page.goto("/");
     // Sidebar trigger: on mobile the navigation is a drawer.
     await page.getByRole("button", { name: "Open navigation" }).click();
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    const shell = page.locator(".settings-dialog-shell");
+    const shell = page.locator(".settings-page");
     await expect(shell).toBeVisible();
 
-    // Full-screen sheet: no rounded card margins on phones.
+    // Full-viewport page: no rounded card margins on phones.
     const box = await shell.boundingBox();
     const viewport = page.viewportSize()!;
     expect(box!.width).toBe(viewport.width);
     expect(box!.height).toBe(viewport.height);
 
-    // Top bar: current-section title + close button above the tab strip.
+    // Top bar: current-section title + back button above the tab strip.
     // The plain trigger lands on General (first-run guidance lands on
     // Models, which the e2e storage state disables).
-    const title = page.locator(".settings-dialog-current");
+    const title = page.locator(".settings-page-current");
     await expect(title).toHaveText("General");
     const titleBox = await title.boundingBox();
-    const closeBox = await page.getByRole("button", { name: "Close settings" }).boundingBox();
-    const stripBox = await page.locator(".settings-dialog-tabs").boundingBox();
+    const closeBox = await page.getByRole("button", { name: "Back to app" }).boundingBox();
+    const stripBox = await page.locator(".settings-page-tabs").boundingBox();
     expect(Math.max(titleBox!.y, closeBox!.y)).toBeLessThan(stripBox!.y);
 
-    // Tab strip is a horizontal row of 40px pills docked at the sheet
+    // Tab strip is a horizontal row of 40px pills docked at the page
     // bottom — not the desktop vertical rail with 132px-square tabs.
-    await expect(page.locator(".settings-dialog-tabs")).toHaveCSS("flex-direction", "row");
+    await expect(page.locator(".settings-page-tabs")).toHaveCSS("flex-direction", "row");
     const tabBox = await page.getByRole("tab", { name: "Models" }).boundingBox();
     expect(Math.round(tabBox!.height)).toBe(40);
-    const dockedStrip = await page.locator(".settings-dialog-tabs").boundingBox();
+    const dockedStrip = await page.locator(".settings-page-tabs").boundingBox();
     expect(Math.round(dockedStrip!.y + dockedStrip!.height)).toBe(viewport.height);
 
     // Switching sections updates the top-bar title and the panel.
@@ -75,8 +75,8 @@ test.describe("mobile settings dialog", () => {
     await expect(title).toHaveText("Skills");
     await expect(shell).toBeVisible();
 
-    // Close returns to the app shell.
-    await page.getByRole("button", { name: "Close settings" }).click();
+    // Back returns to the app shell.
+    await page.getByRole("button", { name: "Back to app" }).click();
     await expect(shell).not.toBeVisible();
   });
 });

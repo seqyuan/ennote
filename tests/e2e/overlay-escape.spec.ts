@@ -37,5 +37,5 @@ test("nested provider delete dialog consumes one Escape without closing Settings
 
   await page.keyboard.press("Escape");
   await expect(nested).toHaveCount(0);
-  await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Settings" })).toBeVisible();
 });

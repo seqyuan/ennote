@@ -90,7 +90,7 @@ test("Settings tabs use arrow navigation, retain Chat, and restore focus", async
 
   const settingsButton = page.getByRole("button", { name: "Settings", exact: true });
   await settingsButton.click();
-  await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Settings" })).toBeVisible();
   // The trigger opens on the first nav row (General); onboarding targets a
   // section explicitly, so select Models for the focus and arrow checks.
   const models = page.getByRole("tab", { name: "Models" });
@@ -107,14 +107,17 @@ test("Settings tabs use arrow navigation, retain Chat, and restore focus", async
       .map((tab) => tab.getAttribute("aria-controls") ?? "")
       .filter((id) => document.getElementById(id) === null),
   )).toEqual([]);
-  const closeSettings = page.getByRole("button", { name: "Close settings" });
-  await closeSettings.focus();
-  // Shift+Tab moves back into the nav rail (it precedes the content column,
-  // dsh layout) and lands on the active tab, the rail's only tab stop.
-  await closeSettings.press("Shift+Tab");
+  // Flat page: no focus trap. The rail's tab order is back link → search →
+  // the active tab (the rail's only tab stop, roving tabindex).
+  const backToApp = page.getByRole("button", { name: "Back to app" });
+  const search = page.getByRole("textbox", { name: "Search settings" });
+  await backToApp.focus();
+  await backToApp.press("Tab");
+  await expect(search).toBeFocused();
+  await search.press("Tab");
   await expect(models).toBeFocused();
-  await models.press("Tab");
-  await expect(closeSettings).toBeFocused();
+  await models.press("Shift+Tab");
+  await expect(search).toBeFocused();
   await models.press("ArrowRight");
   await expect(page.getByRole("tab", { name: "Policies" })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("tab", { name: "Policies" }).press("End");
@@ -124,7 +127,7 @@ test("Settings tabs use arrow navigation, retain Chat, and restore focus", async
   expect(await page.evaluate(() => (window as typeof window & { retainedChat?: Element | null }).retainedChat === document.querySelector(".chat-area"))).toBe(true);
 
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", { name: "Settings" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Settings" })).toHaveCount(0);
   await expect(settingsButton).toBeFocused();
   expect(await page.evaluate(() => (window as typeof window & { retainedChat?: Element | null }).retainedChat === document.querySelector(".chat-area"))).toBe(true);
 });

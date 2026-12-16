@@ -116,13 +116,14 @@ test("design contract stays token-driven in light and dark", async ({ page }) =>
   await expect(JSON.stringify(light, null, 2)).toMatchSnapshot("design-contract-light.txt");
 
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Settings" });
-  await expect(dialog).toBeVisible();
+  const settingsPage = page.getByRole("region", { name: "Settings" });
+  await expect(settingsPage).toBeVisible();
   const settings = {
-    shell: await styleOf(page, ".settings-dialog-shell", ["width", "height", "border-radius", "background-color", "box-shadow"]),
-    navtitle: await styleOf(page, ".settings-dialog-navtitle", ["font-size", "font-weight", "color"]),
-    search: await styleOf(page, ".settings-dialog-search", ["height", "border-radius", "border-color"]),
-    tab: await styleOf(page, ".settings-dialog-tab.active", ["height", "border-radius", "background-color", "font-size"]),
+    page: await styleOf(page, ".settings-page", ["position", "background-color", "z-index"]),
+    back: await styleOf(page, ".settings-page-back", ["height", "border-radius", "color", "font-size"]),
+    search: await styleOf(page, ".settings-page-search", ["height", "border-radius", "border-color"]),
+    tab: await styleOf(page, ".settings-page-tab.active", ["height", "border-radius", "background-color", "font-size"]),
+    content: await styleOf(page, ".settings-page-content", ["border-radius", "background-color", "border-top-color"]),
   };
   await expect(JSON.stringify(settings, null, 2)).toMatchSnapshot("design-contract-settings.txt");
   await page.keyboard.press("Escape");
@@ -179,6 +180,6 @@ test("layout contract holds across desktop, tablet, and mobile", async ({ page }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Open navigation" }).click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Settings" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Search settings" })).toBeHidden();
 });

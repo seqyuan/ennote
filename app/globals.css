@@ -1080,9 +1080,10 @@ button:disabled { cursor: default; }
   color: var(--warning);
 }
 
-/* Settings dialog */
+/* Settings page */
 .settings-overlay {
-  /* Local: nested modal inside .settings-dialog-backdrop (--layer-modal). */
+  /* Local: nested modal inside .settings-page (--layer-page); the page's own
+     stacking context keeps this above the page content. */
   position: fixed; z-index: 60; inset: 0; display: grid; place-items: center;
   padding: 24px; background: var(--scrim);
 }
