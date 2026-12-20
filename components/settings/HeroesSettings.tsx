@@ -428,9 +428,9 @@ export function HeroesSettings({ models, setError }: {
                   instead of letting the select fall back to the first option. */}
                 {modelUnavailable && <option value={activeDoc.model.ref} disabled>{t("settings.heroes.modelUnavailableOption", { ref: activeDoc.model.ref })}</option>}
                 {options.map((option) => <option key={option.ref} value={option.ref}>{option.label} · {option.ref}</option>)}
-              </select></label>
+              </select><span className="global-hero-hint">{t("settings.heroes.modelHint")}</span></label>
               {modelUnavailable && <span className="global-hero-hint is-invalid wide">{t("settings.heroes.modelUnavailableHint")}</span>}
-              <label>{t("settings.heroes.thinking")}<select value={activeDoc.model.thinkingEffort} onChange={(event) => updateAndSave((document) => ({ ...document, model: { ...document.model, thinkingEffort: event.target.value as ThinkingEffort } }))}>{(["default", "low", "medium", "high"] as const).map((effort) => <option key={effort}>{effort}</option>)}</select></label>
+              <label>{t("settings.heroes.thinking")}<select value={activeDoc.model.thinkingEffort} onChange={(event) => updateAndSave((document) => ({ ...document, model: { ...document.model, thinkingEffort: event.target.value as ThinkingEffort } }))}>{(["default", "low", "medium", "high"] as const).map((effort) => <option key={effort}>{effort}</option>)}</select><span className="global-hero-hint">{t("settings.heroes.thinkingHint")}</span></label>
               {/* Ordered by strictness, and labelled with the same names the composer chip uses:
                 a Hero's ceiling and a Run's mode are the same three values. The three are
                 laid out side by side and the chosen one's behaviour is spelled out below,
@@ -461,6 +461,7 @@ export function HeroesSettings({ models, setError }: {
                     })}
                   </div>
                 )}
+                <p className="global-hero-hint">{t("settings.heroes.skillsHint")}</p>
               </div>
             </div></section>
             <section><h3>{t("settings.heroes.executionContext")}</h3><div className="global-hero-grid">
@@ -482,7 +483,7 @@ export function HeroesSettings({ models, setError }: {
             <section><h3>{t("settings.heroes.tools")}</h3><div className="global-hero-grid">
               <HeroToolsField allowedTools={allowedTools} onToggle={toggleTool} onAdd={addTool} />
             </div></section>
-            <section><h3>{t("settings.heroes.prompt")}</h3><label className="global-hero-prompt"><textarea aria-label={t("settings.heroes.promptAria")} value={activeDoc.prompt} onChange={(event) => updateLocal((document) => ({ ...document, prompt: event.target.value }))} onBlur={commitText} /></label></section>
+            <section><h3>{t("settings.heroes.prompt")}</h3><label className="global-hero-prompt"><span className="global-hero-hint">{t("settings.heroes.promptHint")}</span><textarea aria-label={t("settings.heroes.promptAria")} value={activeDoc.prompt} onChange={(event) => updateLocal((document) => ({ ...document, prompt: event.target.value }))} onBlur={commitText} /></label></section>
           </div>
           {leaving && <HeroLeaveDialog onKeepEditing={() => setLeaving(false)} onDiscard={leave} />}
           {diskDetail && <HeroDiffDialog rows={diffRows} onClose={() => setDiskDetail(null)} />}
