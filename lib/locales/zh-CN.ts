@@ -6,6 +6,7 @@
  * there rather than falling back silently at runtime.
  */
 import { settingsZhCN } from "./settings/zh-CN";
+import { settingsHeroesZh } from "./settings/heroes-zh-CN";
 import { graphZhCN } from "./graph/zh-CN";
 import { workspaceZhCN } from "./workspace/zh-CN";
 import { activityZhCN } from "./activity/zh-CN";
@@ -340,6 +341,7 @@ export const zhCN: Record<string, string> = {
   "welcome.headline": "探索未至之境",
   "welcome.preview": "预览版",
   ...settingsZhCN,
+  ...settingsHeroesZh,
   ...graphZhCN,
   ...workspaceZhCN,
   ...activityZhCN,

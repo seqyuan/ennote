@@ -5,6 +5,7 @@
  * stays inside the `lib/` size budget (scripts/check-file-sizes.mjs).
  */
 import { settingsEn } from "./settings/en";
+import { settingsHeroesEn } from "./settings/heroes-en";
 import { graphEn } from "./graph/en";
 import { workspaceEn } from "./workspace/en";
 import { activityEn } from "./activity/en";
@@ -342,6 +343,7 @@ export const en: Record<string, string> = {
   "welcome.headline": "Into the Unknown",
   "welcome.preview": "Preview",
   ...settingsEn,
+  ...settingsHeroesEn,
   ...graphEn,
   ...workspaceEn,
   ...activityEn,
