@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -52,6 +53,14 @@ func heroNeedsSkillCatalog(document *heroesource.Document) bool {
 // demand an artifact that authority makes impossible, and every Skill binding
 // must resolve through the same resolver Graph publish uses.
 func (s *Server) validateHeroPublish(r *http.Request, document *heroesource.Document) error {
+	return validateHeroPublishDocument(r.Context(), s.GlobalSources, s.Models, s.SkillCatalog, document)
+}
+
+// validateHeroPublishDocument is the publish rule set, free of *http.Request so
+// the Hero Builder can report the same verdict a publish would reach. It returns
+// errHeroValidationUnavailable when a dependency the check needs is missing,
+// which a caller surfaces as "unavailable" rather than "no problems".
+func validateHeroPublishDocument(ctx context.Context, sources *globalsource.Store, models *store.ModelRepo, skillCatalog func() map[string]string, document *heroesource.Document) error {
 	if document.Authority.Domain() == domain.HeroAuthorityReadOnly {
 		for _, tool := range document.AllowedTools {
 			if domain.HeroToolRequiresMutation(tool) {
@@ -79,7 +88,7 @@ func (s *Server) validateHeroPublish(r *http.Request, document *heroesource.Docu
 			return fmt.Errorf("global Hero cannot reference graph-local Skill %q", skill.ID)
 		}
 	}
-	if s.SkillCatalog == nil && heroNeedsSkillCatalog(document) {
+	if skillCatalog == nil && heroNeedsSkillCatalog(document) {
 		return fmt.Errorf("%w: the Skill catalog is missing, so Skill references cannot be resolved",
 			errHeroValidationUnavailable)
 	}
@@ -88,10 +97,10 @@ func (s *Server) validateHeroPublish(r *http.Request, document *heroesource.Docu
 	// local/<id> and global/<id> mean one thing across both formats. FlowID is
 	// empty because a global Hero has no owning Graph.
 	resolver := store.NewFlowValidator(store.FlowPublishOptions{
-		FlowID: "", Sources: s.GlobalSources, Models: s.Models, SkillCatalog: s.SkillCatalog,
+		FlowID: "", Sources: sources, Models: models, SkillCatalog: skillCatalog,
 	}).Resolver
 	for _, skill := range document.Skills {
-		if !resolver.KnownSkill(r.Context(), skill.ID) {
+		if !resolver.KnownSkill(ctx, skill.ID) {
 			return fmt.Errorf("Hero references unknown skill %q", skill.ID)
 		}
 	}

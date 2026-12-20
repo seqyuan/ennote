@@ -19,6 +19,10 @@ const maxHeroFileBytes = 128 * 1024
 
 var heroHandlePattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{1,31}$`)
 
+// ValidHandle reports whether handle matches the Hero handle rule. Exported so
+// the Hero Builder can derive and repair a handle before write validation.
+func ValidHandle(handle string) bool { return heroHandlePattern.MatchString(handle) }
+
 type ModelBinding struct {
 	Ref            string                `json:"ref" yaml:"ref"`
 	ThinkingEffort domain.ThinkingEffort `json:"thinkingEffort" yaml:"thinkingEffort"`
