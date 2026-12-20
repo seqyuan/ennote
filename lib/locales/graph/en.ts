@@ -87,6 +87,8 @@ export const graphEn: Record<string, string> = {
   "graph.attempts.title": "Attempt history",
   "graph.attempts.label": "Attempt {n}",
   "graph.diff.title": "Change since previous attempt",
+  "graph.outputs.title": "Outputs",
+  "graph.outputs.openAria": "Open {name}",
   "graph.create.creating": "Creating…",
   "graph.create.button": "Create Graph",
   "graph.loading": "Loading Graph…",

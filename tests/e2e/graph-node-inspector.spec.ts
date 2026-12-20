@@ -34,11 +34,13 @@ const childPage = {
     { id: "grp-1", parentToolCallId: `flow:${run.runId}:collector:100`, strategy: "single", status: "settled", createdAt: now,
       children: [{ itemId: "i1", name: "collector", heroHandle: "h", heroDisplayName: "H", itemStatus: "failed",
         childRunId: "child-run-0000", errorCode: "acceptance_failed", createdAt: now,
-        result: { status: "completed", summary: "first", payload: { marker: "inspector-e2e", count: 3 } } }] },
+        result: { status: "completed", summary: "first", payload: { marker: "inspector-e2e", count: 3 },
+          artifactRefs: [{ artifactId: "art-data", name: "data.csv", kind: "table", mimeType: "text/csv", sizeBytes: 10, sha256: "x" }] } }] },
     { id: "grp-2", parentToolCallId: `flow:${run.runId}:collector:200`, strategy: "single", status: "settled", createdAt: "2026-08-07T00:05:00Z",
       children: [{ itemId: "i2", name: "collector", heroHandle: "h", heroDisplayName: "H", itemStatus: "succeeded",
         childRunId: "child-run-0001", createdAt: "2026-08-07T00:05:00Z",
-        result: { status: "completed", summary: "retry", payload: { marker: "inspector-e2e", count: 4 } } }] },
+        result: { status: "completed", summary: "retry", payload: { marker: "inspector-e2e", count: 4 },
+          artifactRefs: [{ artifactId: "art-report", name: "report.md", kind: "text", mimeType: "text/markdown", sizeBytes: 10, sha256: "x" }] } }] },
   ],
 };
 
@@ -123,4 +125,17 @@ test("a retried task shows its attempt history and the change since the previous
   await nodeRow(page, "collector").click();
   await nodeRow(page, "summariser").click();
   await expect(card(page).getByTestId("graph-attempt-diff")).toHaveCount(0);
+});
+
+test("the run card aggregates the artifacts its tasks produced", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openGraphTab(page);
+
+  // The expanded run card lists the artifacts gathered from every dispatch's
+  // submit_result.artifactRefs, deduplicated, with a way to open each one.
+  const outputs = card(page).getByTestId("graph-run-outputs");
+  await expect(outputs).toBeVisible();
+  await expect(outputs).toContainText("data.csv");
+  await expect(outputs).toContainText("report.md");
+  await expect(outputs.getByRole("button", { name: "Open report.md" })).toBeVisible();
 });

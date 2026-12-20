@@ -7,6 +7,7 @@ import { nextExpandedRun } from "@/lib/graph-runs";
 import { apiFetch } from "@/lib/worker-api.client";
 import { ChevronRight, Workflow } from "lucide-react";
 import { GraphNodeInspector } from "@/components/GraphNodeInspector";
+import { useFlowRunArtifacts } from "@/hooks/useFlowRunArtifacts";
 import styles from "./GraphActivityPanel.module.css";
 import type { components } from "@/lib/worker-api.gen";
 
@@ -56,12 +57,14 @@ function verdictTitle(t: Translator, verdict: AcceptanceVerdict): string {
  * card; the most recent run is expanded by default. Running runs poll while
  * active so task progress stays live without an SSE subscription.
  */
-export function GraphActivityPanel({ sessionId, onCount, onInspectRun }: {
+export function GraphActivityPanel({ sessionId, onCount, onInspectRun, onOpenArtifact }: {
   sessionId: string | null;
   /** How many runs this session has, reported so the tab can carry the number. */
   onCount?: (count: number) => void;
   /** A node opened: the Run Monitor inspects that node's child Run. */
   onInspectRun?: (runId: string) => void;
+  /** An output artifact opened in the inspector lane. */
+  onOpenArtifact?: (artifact: { sessionId: string; artifactId: string; name: string }) => void;
 }) {
   const t = useT();
   const [runs, setRuns] = useState<RunAgentFlow[]>([]);
@@ -184,6 +187,7 @@ export function GraphActivityPanel({ sessionId, onCount, onInspectRun }: {
               })}
               nodesLoading={expanded === run.runId && nodes[run.runId ?? ""] === undefined}
               onInspectRun={onInspectRun}
+              onOpenArtifact={onOpenArtifact}
               t={t}
             />
           ))
@@ -193,17 +197,19 @@ export function GraphActivityPanel({ sessionId, onCount, onInspectRun }: {
   );
 }
 
-function RunCard({ run, nodes, expanded, onToggle, nodesLoading, onInspectRun, t }: {
+function RunCard({ run, nodes, expanded, onToggle, nodesLoading, onInspectRun, onOpenArtifact, t }: {
   run: RunAgentFlow;
   nodes: RunAgentFlowNode[];
   expanded: boolean;
   onToggle: () => void;
   nodesLoading: boolean;
   onInspectRun?: (runId: string) => void;
+  onOpenArtifact?: (artifact: { sessionId: string; artifactId: string; name: string }) => void;
   t: Translator;
 }) {
   const state = run.state;
   const [expandedNode, setExpandedNode] = useState<string | null>(null);
+  const { artifacts } = useFlowRunArtifacts(run.runId, expanded);
   const nodeCount = nodes.length;
   const done = nodes.filter((node) => node.terminalState === "completed").length;
   const flowLabel = catalogLabel(t, "graph.flow", state);
@@ -248,6 +254,27 @@ function RunCard({ run, nodes, expanded, onToggle, nodesLoading, onInspectRun, t
             {run.totalTokensUsed ? <span>{t("graph.tokens", { count: String(run.totalTokensUsed) })}</span> : null}
             {run.createdAt ? <span>{formatTime(run.createdAt, t)}</span> : null}
           </div>
+          {artifacts.length > 0 && (
+            <div className={styles.outputs} data-testid="graph-run-outputs">
+              <span className={styles.outputsTitle}>{t("graph.outputs.title")}</span>
+              <ul className={styles.outputList}>
+                {artifacts.map((artifact) => (
+                  <li key={artifact.artifactId}>
+                    <button
+                      type="button"
+                      className={styles.outputItem}
+                      disabled={!onOpenArtifact || !run.sessionId}
+                      onClick={() => { if (run.sessionId) onOpenArtifact?.({ sessionId: run.sessionId, artifactId: artifact.artifactId, name: artifact.name }); }}
+                      aria-label={t("graph.outputs.openAria", { name: artifact.name })}
+                    >
+                      <span className={styles.outputName}>{artifact.name}</span>
+                      <span className={styles.outputKind}>{artifact.kind}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {nodesLoading ? (
             <div className={styles.stateLine}>{t("graph.loadingTasks")}</div>
           ) : nodes.length === 0 ? (

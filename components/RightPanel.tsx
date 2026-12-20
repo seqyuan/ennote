@@ -137,6 +137,7 @@ export function RightPanel(props: {
           status={status}
           permissionMode={permissionMode}
           onCount={(count) => setGraphRuns({ session: selectedSession, count })}
+          onOpenArtifact={panel.openArtifact}
         />
       )}
       {activeChannelId === "canvas" && (

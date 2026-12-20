@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { taskAttempts } from "@/lib/flow-attempts";
+import { taskAttempts, runArtifactRefs } from "@/lib/flow-attempts";
 import type { components } from "@/lib/worker-api.gen";
 
 type ActivityGroup = components["schemas"]["DelegationActivityGroup"];
+type ArtifactReference = components["schemas"]["ArtifactReference"];
 
 function group(id: string, parentToolCallId: string, createdAt: string, child?: {
   childRunId?: string; itemStatus?: string; errorCode?: string; payload?: Record<string, unknown>;
@@ -65,5 +66,59 @@ describe("taskAttempts", () => {
     expect(attempt.ordinal).toBe(1);
     expect(attempt.childRunId).toBeUndefined();
     expect(attempt.result).toBeUndefined();
+  });
+});
+
+const ref = (artifactId: string, name = artifactId): ArtifactReference =>
+  ({ artifactId, name, kind: "text", mimeType: "text/markdown", sizeBytes: 0, sha256: "x" });
+
+/** A flow dispatch group whose children carry recorded artifactRefs. */
+function artifactGroup(id: string, parentToolCallId: string, createdAt: string, refsPerChild: ArtifactReference[][]): ActivityGroup {
+  return {
+    id, parentToolCallId, strategy: "single", status: "settled", createdAt,
+    children: refsPerChild.map((refs, index) => ({
+      itemId: `${id}-item-${index}`, name: "task", heroHandle: "h", heroDisplayName: "H",
+      itemStatus: "succeeded", childRunId: `${id}-child-${index}`, createdAt,
+      result: { status: "completed", summary: "ok", artifactRefs: refs },
+    })),
+  } as ActivityGroup;
+}
+
+describe("runArtifactRefs", () => {
+  it("gather artifacts across tasks in creation order", () => {
+    const groups = [
+      artifactGroup("g2", "flow:run-1:report:100", "2026-08-07T00:10:00Z", [[ref("report.md")]]),
+      artifactGroup("g1", "flow:run-1:inspect:100", "2026-08-07T00:00:00Z", [[ref("samples.csv")]]),
+    ];
+    expect(runArtifactRefs(groups, runId).map((r) => r.artifactId)).toEqual(["samples.csv", "report.md"]);
+  });
+
+  it("deduplicates a republished artifact by id", () => {
+    const groups = [
+      artifactGroup("g1", "flow:run-1:report:100", "2026-08-07T00:00:00Z", [[ref("report.md")]]),
+      artifactGroup("g2", "flow:run-1:report:200", "2026-08-07T00:10:00Z", [[ref("report.md")]]),
+    ];
+    expect(runArtifactRefs(groups, runId)).toHaveLength(1);
+  });
+
+  it("collects every fan-out instance's artifacts", () => {
+    const groups = [
+      artifactGroup("g1", "flow:run-1:scan:100", "2026-08-07T00:00:00Z", [[ref("a.csv")], [ref("b.csv")], [ref("a.csv")]]),
+    ];
+    expect(runArtifactRefs(groups, runId).map((r) => r.artifactId)).toEqual(["a.csv", "b.csv"]);
+  });
+
+  it("ignores groups of another run or another tool", () => {
+    const groups = [
+      artifactGroup("mine", "flow:run-1:report:100", "2026-08-07T00:00:00Z", [[ref("report.md")]]),
+      artifactGroup("other-run", "flow:run-2:report:100", "2026-08-07T00:00:00Z", [[ref("other.md")]]),
+      artifactGroup("other-tool", "delegation:xyz", "2026-08-07T00:00:00Z", [[ref("deleg.md")]]),
+    ];
+    expect(runArtifactRefs(groups, runId).map((r) => r.artifactId)).toEqual(["report.md"]);
+  });
+
+  it("returns nothing when no task published an artifact", () => {
+    const groups = [artifactGroup("g1", "flow:run-1:inspect:100", "2026-08-07T00:00:00Z", [[]])];
+    expect(runArtifactRefs(groups, runId)).toEqual([]);
   });
 });

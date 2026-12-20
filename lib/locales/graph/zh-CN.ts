@@ -87,6 +87,8 @@ export const graphZhCN: Record<string, string> = {
   "graph.attempts.title": "尝试历史",
   "graph.attempts.label": "第 {n} 次",
   "graph.diff.title": "相对上次尝试的变化",
+  "graph.outputs.title": "本次产出",
+  "graph.outputs.openAria": "打开 {name}",
   "graph.create.creating": "创建中…",
   "graph.create.button": "创建图谱",
   "graph.loading": "加载图谱中…",

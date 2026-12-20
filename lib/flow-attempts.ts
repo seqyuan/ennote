@@ -1,4 +1,5 @@
 import type { components } from "@/lib/worker-api.gen";
+import type { ArtifactReference } from "@/lib/artifacts";
 
 type ActivityGroup = components["schemas"]["DelegationActivityGroup"];
 type TerminalResult = components["schemas"]["DelegationTerminalResult"];
@@ -48,4 +49,29 @@ export function taskAttempts(
         errorCode: child?.errorCode,
       };
     });
+}
+
+/**
+ * The artifacts a whole flow Run produced, gathered from every task dispatch's
+ * recorded submit_result.artifactRefs (the same delegation substrate the attempt
+ * history reads). Deduplicated by artifactId so a retry that republishes the same
+ * artifact is one row, and a fan-out's many instances all contribute. Order is
+ * first-seen across groups in creation order, so the list reads task by task.
+ */
+export function runArtifactRefs(
+  groups: readonly ActivityGroup[],
+  runId: string,
+): ArtifactReference[] {
+  const prefix = `flow:${runId}:`;
+  const seen = new Map<string, ArtifactReference>();
+  const ordered = [...groups].sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
+  for (const group of ordered) {
+    if (!group.parentToolCallId.startsWith(prefix)) continue;
+    for (const child of group.children) {
+      for (const ref of child.result?.artifactRefs ?? []) {
+        if (ref.artifactId && !seen.has(ref.artifactId)) seen.set(ref.artifactId, ref);
+      }
+    }
+  }
+  return [...seen.values()];
 }

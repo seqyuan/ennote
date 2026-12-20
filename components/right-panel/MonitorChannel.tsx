@@ -31,8 +31,9 @@ export function MonitorChannel(props: {
   status: string;
   permissionMode: PermissionMode;
   onCount?: (count: number) => void;
+  onOpenArtifact?: (artifact: { sessionId: string; artifactId: string; name: string }) => void;
 }) {
-  const { sessionId, runId, selectedSession, sessionTitle, activeRun, status, permissionMode, onCount } = props;
+  const { sessionId, runId, selectedSession, sessionTitle, activeRun, status, permissionMode, onCount, onOpenArtifact } = props;
   // A node the reader opened wins over the default run, but only for the session
   // it was opened in: a switch falls back to the new session's active run rather
   // than inspecting a child of the previous one. Derived, not an effect, so a
@@ -58,6 +59,7 @@ export function MonitorChannel(props: {
           sessionId={sessionId}
           onCount={onCount}
           onInspectRun={(childRunId) => setManual({ session: sessionId, runId: childRunId })}
+          onOpenArtifact={onOpenArtifact}
         />
       </div>
       <div className="monitor-inspector">
