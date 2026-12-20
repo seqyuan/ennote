@@ -1,8 +1,9 @@
 "use client";
 
-import { Check, Plus, Workflow } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GraphBuilderPanel } from "@/components/graphs/GraphBuilderPanel";
+import { GraphCreateStudio } from "@/components/graphs/GraphCreateStudio";
 import { AddTaskForm } from "@/components/graphs/AddTaskForm";
 import { GraphHeader } from "@/components/graphs/GraphHeader";
 import { GraphSaveBanners } from "@/components/graphs/GraphSaveBanners";
@@ -46,7 +47,7 @@ export function GraphSettings({ setError }: { setError: (value: string | null) =
   // that have not been sent replayed on top. There is no third source.
   const [draft, setDraft] = useState<FlowDefinition | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
-  const [busy, setBusy] = useState<"loading" | "creating" | "publishing" | null>(null);
+  const [busy, setBusy] = useState<"loading" | "publishing" | null>(null);
   // The Graph whose drain is in flight, not a global flag: a save that belongs to
   // the Graph the reader switched away from must not report the new Graph as
   // saving, and must not disable its Publish.
@@ -66,7 +67,6 @@ export function GraphSettings({ setError }: { setError: (value: string | null) =
   const [createOpen, setCreateOpen] = useState(false);
 
   useOverlayLayer(createOpen, () => setCreateOpen(false));
-  const [newGraph, setNewGraph] = useState({ id: "", name: "" });
   const [addTaskOpen, setAddTaskOpen] = useState(false);
   const [mobileView, setMobileView] = useState<"tasks" | "graph" | "build">("tasks");
   // Pairs with the sequence number in openGraph: a tab switched quickly answers
@@ -292,23 +292,12 @@ export function GraphSettings({ setError }: { setError: (value: string | null) =
     if (pending && pending.sent < pending.ops.length && !pending.running) drainOnUnmount.current(pending);
   }, []);
 
-  const createGraph = async () => {
-    if (!newGraph.id.trim() || !newGraph.name.trim()) return;
-    setBusy("creating");
-    try {
-      const created = await apiFetch<GraphDetail>("/v1/graphs", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: newGraph.id.trim(), name: newGraph.name.trim() }),
-      });
-      setCreateOpen(false);
-      setNewGraph({ id: "", name: "" });
-      await refreshCatalog(created.id);
-      await openGraph(created.id);
-      setError(null);
-    } catch (reason) {
-      setError((reason as Error).message);
-    } finally {
-      setBusy(null);
-    }
+  // The studio owns the create round trips (and template seeding); the editor
+  // only adopts the new Graph. The Builder path lands in the Build view.
+  const handleCreated = (id: string, openBuilder: boolean) => {
+    setCreateOpen(false);
+    if (openBuilder) setMobileView("build");
+    void refreshCatalog(id).then(() => openGraph(id));
   };
 
   const publishGraph = async () => {
@@ -415,19 +404,13 @@ export function GraphSettings({ setError }: { setError: (value: string | null) =
   const saveErrorForThisGraph = saveError && saveError.graphId === activeGraphId ? saveError : null;
   const saving = savingGraph === activeGraphId;
   const saveState = saving ? "saving" : pendingOps > 0 ? "unsaved" : "saved";
+  // The creation studio replaces the old id/name strip and the empty-state
+  // welcome: it is the starting-point chooser, shown on "+" or an empty catalog.
+  const showStudio = createOpen || (!detail && busy !== "loading" && graphs.length === 0);
 
   return (
     <div className="graph-workspace">
       <GraphTabs graphs={graphs} selected={selected} onSelect={(id) => void openGraph(id)} onAdd={() => setCreateOpen(true)} />
-
-      {createOpen && (
-        <div className="graph-create-strip" role="dialog" aria-label={t("settings.graph.addAria")}>
-          <label>{t("settings.graph.id")}<input autoFocus value={newGraph.id} onChange={(event) => setNewGraph((value) => ({ ...value, id: event.target.value }))} placeholder="rna-seq" /></label>
-          <label>{t("settings.graph.name")}<input value={newGraph.name} onChange={(event) => setNewGraph((value) => ({ ...value, name: event.target.value }))} placeholder="RNA-seq" /></label>
-          <button type="button" onClick={() => void createGraph()} disabled={busy === "creating"}>{busy === "creating" ? t("graph.create.creating") : t("graph.create.button")}</button>
-          <button type="button" onClick={() => setCreateOpen(false)}>{t("settings.graph.cancel")}</button>
-        </div>
-      )}
 
       <div className="graph-mobile-segments" role="tablist" aria-label={t("settings.graph.viewsAria")}>
         {(["tasks", "graph", "build"] as const).map((view) => (
@@ -435,10 +418,12 @@ export function GraphSettings({ setError }: { setError: (value: string | null) =
         ))}
       </div>
 
-      {!detail && busy === "loading" && <div className="graph-loading"><SettingsLoading label={t("graph.loading")} /></div>}
-      {!detail && busy !== "loading" && graphs.length === 0 && (
-        <div className="graph-welcome"><Workflow size={28} /><h2>{t("settings.graph.welcomeTitle")}</h2><p>{t("settings.graph.welcomeDesc")}</p><button type="button" onClick={() => setCreateOpen(true)}><Plus size={16} /> {t("settings.graph.add")}</button></div>
+      {showStudio && (
+        <GraphCreateStudio models={models} onCreated={handleCreated}
+          onCancel={graphs.length > 0 ? () => setCreateOpen(false) : undefined} />
       )}
+
+      {!detail && busy === "loading" && <div className="graph-loading"><SettingsLoading label={t("graph.loading")} /></div>}
 
       {detail && definition && (
         <div className="graph-document">
