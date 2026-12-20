@@ -44,6 +44,9 @@ export function HeroesSettings({ models, setError }: {
   // Counts local-only text edits since the last accepted save; see heroSaveState.
   const [dirtyTick, setDirtyTick] = useState(0);
   const [conflict, setConflict] = useState(false);
+  // Set when Back is pressed on a draft that has been typed into. Nothing else
+  // holds a copy of a draft, so the way out asks first.
+  const [leaving, setLeaving] = useState(false);
   const [diskDetail, setDiskDetail] = useState<HeroDetail | null>(null);
   // What the user currently sees. A save round trip adopts the Worker's digest but
   // never overwrites this, so text typed mid-save is what the next round submits.
@@ -51,6 +54,7 @@ export function HeroesSettings({ models, setError }: {
   const saveGate = useRef(createSaveGate());
 
   useOverlayLayer(diskDetail !== null, () => setDiskDetail(null));
+  useOverlayLayer(leaving, () => setLeaving(false));
 
   const isDraft = draft !== null;
   const activeDoc = draft ?? detail?.document ?? null;
@@ -305,6 +309,10 @@ export function HeroesSettings({ models, setError }: {
   const identityValid = Boolean(draft && draft.name.trim() && isValidHandle(draft.handle.trim()));
   const modelUnavailable = activeDoc !== null && !isModelRefAvailable(options, activeDoc.model.ref);
   const canCreate = identityValid && Boolean(draft && isModelRefAvailable(options, draft.model.ref));
+  // A draft starts with a default prompt and a derived handle, so "typed into" is
+  // measured by the edit counter rather than by comparing against the defaults.
+  const draftHasEdits = isDraft && dirtyTick > 0;
+  const leave = () => { setSelected(null); setDetail(null); setDraft(null); setLeaving(false); };
 
   return (
     <div className={`global-heroes ${selected || isDraft ? "has-selection" : ""}`}>
@@ -322,7 +330,7 @@ export function HeroesSettings({ models, setError }: {
         {!activeDoc && busy !== "loading" && <div className="heroes-detail-empty"><Bot size={26} /> {t("settings.heroes.selectOrCreate")}</div>}
         {activeDoc && <>
           <header className="global-hero-commandbar">
-            <button type="button" className="global-hero-back" onClick={() => { setSelected(null); setDetail(null); setDraft(null); }}><ArrowLeft size={17} /> {t("settings.heroes.back")}</button>
+            <button type="button" className="global-hero-back" onClick={() => { if (draftHasEdits) setLeaving(true); else leave(); }}><ArrowLeft size={17} /> {t("settings.heroes.back")}</button>
             <div><strong>{activeDoc.name || t("settings.heroes.newHero")}</strong>{!isDraft && detail && <code>{detail.path}</code>}</div>
             <div className="global-hero-command-actions">
               {isDraft ? <>
@@ -408,6 +416,16 @@ export function HeroesSettings({ models, setError }: {
             </div></section>
             <section><h3>{t("settings.heroes.prompt")}</h3><label className="global-hero-prompt"><textarea aria-label={t("settings.heroes.promptAria")} value={activeDoc.prompt} onChange={(event) => updateLocal((document) => ({ ...document, prompt: event.target.value }))} onBlur={commitText} /></label></section>
           </div>
+          {leaving && <div className="hero-leave-dialog" role="dialog" aria-modal="true" aria-label={t("settings.heroes.discardDraftTitle")}>
+            <div>
+              <strong>{t("settings.heroes.discardDraftTitle")}</strong>
+              <p>{t("settings.heroes.discardDraftBody")}</p>
+              <footer>
+                <button type="button" onClick={() => setLeaving(false)}>{t("settings.heroes.keepEditing")}</button>
+                <button type="button" className="is-destructive" onClick={leave}>{t("settings.heroes.discardDraft")}</button>
+              </footer>
+            </div>
+          </div>}
           {diskDetail && <div className="hero-conflict-dialog" role="dialog" aria-modal="true" aria-label={t("settings.heroes.diffDialogAria")}>
             <div><header><strong>{t("settings.heroes.localEdits")}</strong><button type="button" onClick={() => setDiskDetail(null)}>{t("settings.heroes.close")}</button></header><pre>{JSON.stringify(activeDoc, null, 2)}</pre></div>
             <div><header><strong>{t("settings.heroes.fileOnDisk")}</strong></header><pre>{JSON.stringify(diskDetail.document, null, 2)}</pre></div>

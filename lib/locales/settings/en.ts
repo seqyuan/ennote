@@ -486,6 +486,10 @@ export const settingsEn: Record<string, string> = {
   "settings.heroes.skillAvailable": "Available",
   "settings.heroes.skillPreload": "Preload",
   "settings.heroes.defaultBadge": "Default",
+  "settings.heroes.discardDraftTitle": "Discard this draft?",
+  "settings.heroes.discardDraftBody": "This Hero has not been created yet, so nothing else holds a copy of what you typed.",
+  "settings.heroes.keepEditing": "Keep editing",
+  "settings.heroes.discardDraft": "Discard draft",
 
   // Workspace views (Heroes/Graphs pages)
   "settings.view.heroes": "Heroes",

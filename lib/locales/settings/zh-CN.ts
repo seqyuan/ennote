@@ -486,6 +486,10 @@ export const settingsZhCN: Record<string, string> = {
   "settings.heroes.skillAvailable": "可用",
   "settings.heroes.skillPreload": "预加载",
   "settings.heroes.defaultBadge": "默认",
+  "settings.heroes.discardDraftTitle": "丢弃这份草稿？",
+  "settings.heroes.discardDraftBody": "这个英雄尚未创建，其他任何地方都没有保存你输入的内容。",
+  "settings.heroes.keepEditing": "继续编辑",
+  "settings.heroes.discardDraft": "丢弃草稿",
 
   // Workspace views (Heroes/Graphs pages)
   "settings.view.heroes": "英雄",
