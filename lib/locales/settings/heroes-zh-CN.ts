@@ -166,6 +166,7 @@ export const settingsHeroesZh: Record<string, string> = {
   "settings.heroes.builder.diag.handle_suffixed": "已改名以避免撞名",
   "settings.heroes.builder.diag.handle_archived_collision": "有已归档英雄使用该 handle",
   "settings.heroes.builder.diag.model_ref_overridden": "模型已设为生成所用模型",
+  "settings.heroes.builder.diag.ceiling_adjusted": "写入型英雄的权限上限已提升为 ask",
   "settings.heroes.builder.diag.unsupported_field_stripped": "已移除表单无法编辑的字段",
   "settings.heroes.builder.diag.publish_model_unresolved": "发布时模型将无法解析",
   "settings.heroes.builder.diag.publish_blocked": "发布将被拒绝",

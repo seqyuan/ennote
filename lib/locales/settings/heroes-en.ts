@@ -168,6 +168,7 @@ export const settingsHeroesEn: Record<string, string> = {
   "settings.heroes.builder.diag.handle_suffixed": "Handle renamed to avoid a collision",
   "settings.heroes.builder.diag.handle_archived_collision": "An archived Hero uses this handle",
   "settings.heroes.builder.diag.model_ref_overridden": "Model set to the generating model",
+  "settings.heroes.builder.diag.ceiling_adjusted": "Permission ceiling raised to ask for a writing Hero",
   "settings.heroes.builder.diag.unsupported_field_stripped": "A field the form cannot edit was removed",
   "settings.heroes.builder.diag.publish_model_unresolved": "Model will not resolve at publish",
   "settings.heroes.builder.diag.publish_blocked": "Publish would be refused",

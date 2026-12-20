@@ -200,6 +200,23 @@ func TestSendOverridesModelRef(t *testing.T) {
 	assert.Contains(t, codes(thread.Proposal.ReportedDiagnostics), "model_ref_overridden")
 }
 
+func TestSendRaisesDiscussCeilingForAWritingHero(t *testing.T) {
+	document := validDocument("implementer")
+	document.Authority = heroesource.AuthorityWriteWorkspace
+	document.PermissionCeiling = domain.PermissionDiscuss
+	document.AllowedTools = []string{"read", "write"}
+	service, _ := newService(t, stubResponse(t, "Draft.", document))
+	thread, err := service.CreateThread(context.Background())
+	require.NoError(t, err)
+	thread, err = service.Send(context.Background(), thread.ID, "model-1", "go", nil)
+	require.NoError(t, err)
+	// A write_workspace Hero under discuss could never write; the server raises
+	// it to ask (never auto) and reports the adjustment.
+	assert.Equal(t, domain.PermissionAsk, thread.Proposal.Document.PermissionCeiling)
+	assert.Contains(t, codes(thread.Proposal.ReportedDiagnostics), "ceiling_adjusted")
+	assert.Empty(t, thread.Proposal.Diagnostics)
+}
+
 func TestSendStripsUnsupportedFields(t *testing.T) {
 	document := validDocument("reviewer")
 	document.AcceptanceKinds = []string{"exists"}

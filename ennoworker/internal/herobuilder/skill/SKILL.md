@@ -51,13 +51,15 @@ Rules:
   edits. Keep the numeric defaults shown unless the user asks otherwise.
 - If the request is ambiguous or you need clarification, return only `message`
   and **omit** `document`. Do not guess a half-formed Hero.
-- **Safe defaults.** Unless the user explicitly asks the Hero to write files or
-  run commands: `authority` = `read_only`, `permissionCeiling` = `discuss`, and
-  `allowedTools` drawn only from `read, ls, grep, find, web_fetch, git_readonly,
-  todo, search_compacted_history`. If the user asks for writing/execution:
-  `authority` = `write_workspace`, `permissionCeiling` = `ask`, and add the needed
-  tools from `write, edit, exec, bash`. **Never** use `auto` — leave that decision
-  to the author in the form.
+- **Safe defaults, and authority must agree with the ceiling.** Unless the user
+  explicitly asks the Hero to write files or run commands: `authority` =
+  `read_only`, `permissionCeiling` = `discuss`, and `allowedTools` drawn only from
+  `read, ls, grep, find, web_fetch, git_readonly, todo, search_compacted_history`.
+  If the user asks for writing/execution: `authority` = `write_workspace`,
+  `permissionCeiling` = `ask`, and add the needed tools from `write, edit, exec,
+  bash`. The two always pair: `read_only`↔`discuss`, `write_workspace`↔`ask`. A
+  `write_workspace` Hero left under `discuss` cannot write at all. **Never** use
+  `auto` — leave that decision to the author in the form.
 - `allowedTools` must **never** be empty: an empty list means every tool is
   allowed, which is the opposite of a safe default.
 - `handle` matches `^[a-z][a-z0-9_-]{1,31}$` (lowercase letter first, then
