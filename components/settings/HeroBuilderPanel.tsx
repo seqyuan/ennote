@@ -39,6 +39,9 @@ export function HeroBuilderPanel({ models, threadId, onThreadId, onContinue, onB
   // on the next turn so a refine keeps the author's manual edits.
   const currentDocument = useRef<HeroDocument | null>(null);
   const handleDocumentChange = useCallback((document: HeroDocument) => { currentDocument.current = document; }, []);
+  // Captured once so informing the parent of a newly created thread id does not
+  // re-trigger the fetch (a second fetch would race the composer under load).
+  const initialThreadId = useRef(threadId);
 
   useEffect(() => {
     let cancelled = false;
@@ -46,13 +49,14 @@ export function HeroBuilderPanel({ models, threadId, onThreadId, onContinue, onB
       void (async () => {
         setBusy("loading");
         try {
-          const next = threadId
-            ? await apiFetch<HeroBuilderThread>(`/v1/global-heroes/builder/threads/${encodeURIComponent(threadId)}`)
+          const id = initialThreadId.current;
+          const next = id
+            ? await apiFetch<HeroBuilderThread>(`/v1/global-heroes/builder/threads/${encodeURIComponent(id)}`)
             : await apiFetch<HeroBuilderThread>("/v1/global-heroes/builder/threads", { method: "POST" });
           if (cancelled) return;
           setThread(next);
           onThreadId(next.id);
-          setModelId(next.modelProfileId || models[0]?.model.id || "");
+          setModelId(next.modelProfileId || "");
           setError(null);
         } catch (reason) {
           if (!cancelled) setError((reason as Error).message);
@@ -62,17 +66,21 @@ export function HeroBuilderPanel({ models, threadId, onThreadId, onContinue, onB
       })();
     }, 0);
     return () => { cancelled = true; window.clearTimeout(timer); };
-    // models is read for the default selection only; the fetch is keyed by thread.
+    // Runs once per mount; re-entering Generate remounts with the parent's id.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [threadId, onThreadId, setError]);
+  }, []);
+
+  // The catalog can land after the builder mounts; derive the effective selection
+  // at render so the composer enables as soon as a model exists, no effect needed.
+  const activeModelId = modelId || models[0]?.model.id || "";
 
   const send = async () => {
-    if (!instruction.trim() || !modelId || busy || !thread) return;
+    if (!instruction.trim() || !activeModelId || busy || !thread) return;
     setBusy("sending");
     try {
       const next = await apiFetch<HeroBuilderThread>(`/v1/global-heroes/builder/threads/${encodeURIComponent(thread.id)}/messages`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ modelProfileId: modelId, instruction: instruction.trim(), currentDocument: currentDocument.current ?? undefined }),
+        body: JSON.stringify({ modelProfileId: activeModelId, instruction: instruction.trim(), currentDocument: currentDocument.current ?? undefined }),
       });
       setThread(next);
       setInstruction("");
@@ -108,7 +116,7 @@ export function HeroBuilderPanel({ models, threadId, onThreadId, onContinue, onB
         <div><strong>{t("settings.heroes.builder.title")}</strong><p className="global-hero-hint">{t("settings.heroes.builder.desc")}</p></div>
       </header>
       <label className="hero-builder-model">{t("settings.heroes.builder.model")}
-        <select value={modelId} onChange={(event) => setModelId(event.target.value)} disabled={Boolean(busy)}>
+        <select value={activeModelId} onChange={(event) => setModelId(event.target.value)} disabled={Boolean(busy)}>
           {models.map((option) => <option key={option.model.id} value={option.model.id}>{option.label}</option>)}
         </select>
       </label>
@@ -122,9 +130,9 @@ export function HeroBuilderPanel({ models, threadId, onThreadId, onContinue, onB
         {thread?.proposal && <HeroDraftCard key={thread.proposal.id} proposal={thread.proposal} busy={Boolean(busy)} onContinue={onContinue} onDocumentChange={handleDocumentChange} />}
       </div>
       <div className="hero-builder-composer">
-        <textarea value={instruction} onChange={(event) => setInstruction(event.target.value)} aria-label={t("settings.heroes.builder.inputAria")} placeholder={t("settings.heroes.builder.placeholder")} disabled={Boolean(busy) || !modelId}
+        <textarea value={instruction} onChange={(event) => setInstruction(event.target.value)} aria-label={t("settings.heroes.builder.inputAria")} placeholder={t("settings.heroes.builder.placeholder")} disabled={Boolean(busy) || !activeModelId}
           onKeyDown={(event) => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) void send(); }} />
-        <button type="button" onClick={() => void send()} disabled={!instruction.trim() || !modelId || Boolean(busy)} aria-label={t("settings.heroes.builder.sendAria")}>
+        <button type="button" onClick={() => void send()} disabled={!instruction.trim() || !activeModelId || Boolean(busy)} aria-label={t("settings.heroes.builder.sendAria")}>
           {busy === "sending" ? <Loader2 className="spin" size={17} /> : <Send size={17} />}
         </button>
       </div>
