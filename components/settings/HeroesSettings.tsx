@@ -7,13 +7,16 @@ import { useT } from "@/components/LocaleProvider";
 import { useOverlayLayer } from "@/hooks/useOverlayLayer";
 import { SettingsLoading } from "@/components/settings/SettingsPrimitives";
 import { HeroDiffDialog, HeroLeaveDialog } from "@/components/settings/HeroDialogs";
+import { HeroStartPanel } from "@/components/settings/HeroStartPanel";
+import { HeroToolsField } from "@/components/settings/HeroToolsField";
+import { heroFromTemplate, type HeroTemplate } from "@/components/settings/hero-templates";
 import type { ModelProfile } from "@/components/settings/types";
 import { apiFetch, isSourceDigestConflict } from "@/lib/worker-api.client";
 import {
   ROLE_CONTEXT_MODES, PERMISSION_CEILINGS,
   isValidHandle, slugifyHandle, nextDefaultMode, defaultHero, mergeSkillBindings,
   createSaveGate, mergeSavedDetail, heroSaveState, dirtyAfterRefusal, isModelRefAvailable,
-  HERO_TOOL_REFERENCE, allowsEveryTool, addAllowedTool, diffHeroDocuments,
+  addAllowedTool, diffHeroDocuments,
   type HeroContextMode, type HeroDocument, type HeroDetail, type HeroSummary,
   type CatalogSkill, type SkillBinding, type ThinkingEffort,
 } from "./hero-model";
@@ -40,10 +43,18 @@ export function HeroesSettings({ models, setError }: {
   // first save POSTs it (creation), after which it becomes a normal detail. The
   // handle is derived from the name until the author overrides it by hand.
   const [draft, setDraft] = useState<HeroDocument | null>(null);
+  // The template id the draft was seeded from, so the form can say where the
+  // prompt and tools came from instead of presenting them as the author's own.
+  const [draftTemplate, setDraftTemplate] = useState<string | null>(null);
+  // The starting-point chooser is open ("+", or an empty catalog).
+  const [choosing, setChoosing] = useState(false);
+  // True once the catalog has answered at least once. Without it an empty
+  // `heroes` array during the first fetch would flash the starting point at a
+  // catalog that is merely still loading.
+  const [loaded, setLoaded] = useState(false);
   const [handleTouched, setHandleTouched] = useState(false);
   const [skills, setSkills] = useState<CatalogSkill[]>([]);
   const [query, setQuery] = useState("");
-  const [toolName, setToolName] = useState("");
   const [busy, setBusy] = useState<"loading" | "saving" | "creating" | "publishing" | null>(null);
   // Counts local-only text edits since the last accepted save; see heroSaveState.
   const [dirtyTick, setDirtyTick] = useState(0);
@@ -66,6 +77,7 @@ export function HeroesSettings({ models, setError }: {
   const refresh = useCallback(async () => {
     const next = await apiFetch<HeroSummary[]>("/v1/global-heroes");
     setHeroes(next);
+    setLoaded(true);
     return next;
   }, []);
 
@@ -119,11 +131,20 @@ export function HeroesSettings({ models, setError }: {
     return () => { cancelled = true; window.clearTimeout(timer); };
   }, [openHero, refresh, setError]);
 
-  // "+" opens an unsaved draft rather than an inline id/name strip: the name is
+  // "+" opens a starting point rather than an inline id/name strip: the name is
   // typed in the detail pane and the handle is derived from it.
-  const startDraft = () => {
+  const startDraft = (template?: HeroTemplate) => {
     if (!options[0]) { setError(t("settings.heroes.needModel")); return; }
-    setDraft(defaultHero("", "", options[0].ref));
+    const modelRef = options[0].ref;
+    setDraft(template
+      ? heroFromTemplate(template, modelRef, {
+        name: t(`settings.heroes.template.${template.id}.name`),
+        description: t(`settings.heroes.template.${template.id}.desc`),
+        prompt: t(`settings.heroes.template.${template.id}.prompt`),
+      })
+      : defaultHero("", "", modelRef));
+    setDraftTemplate(template?.id ?? null);
+    setChoosing(false);
     setHandleTouched(false);
     setSelected(null);
     setDetail(null);
@@ -318,9 +339,9 @@ export function HeroesSettings({ models, setError }: {
         : document.allowedTools.filter((tool) => tool !== name),
     }));
   };
-  const addTool = () => {
-    setToolName("");
-    updateAndSave((document) => ({ ...document, allowedTools: addAllowedTool(document.allowedTools, toolName) }));
+  const addTool = (name: string) => {
+    if (!name) return;
+    updateAndSave((document) => ({ ...document, allowedTools: addAllowedTool(document.allowedTools, name) }));
   };
   const setSkillMode = (id: string, mode: SkillBinding["mode"]) => {
     updateAndSave((document) => ({
@@ -343,11 +364,6 @@ export function HeroesSettings({ models, setError }: {
   // registry does not know: a saved binding is never silently hidden, and the
   // author can still uncheck it.
   const allowedTools = activeDoc?.allowedTools ?? [];
-  const extraTools = allowedTools.filter((name) => !(HERO_TOOL_REFERENCE as readonly string[]).includes(name));
-  const toolRows: { name: string; known: boolean }[] = [
-    ...HERO_TOOL_REFERENCE.map((name) => ({ name, known: true })),
-    ...extraTools.map((name) => ({ name, known: false })),
-  ];
   const identityValid = Boolean(draft && draft.name.trim() && isValidHandle(draft.handle.trim()));
   const modelUnavailable = activeDoc !== null && !isModelRefAvailable(options, activeDoc.model.ref);
   const canCreate = identityValid && Boolean(draft && isModelRefAvailable(options, draft.model.ref));
@@ -355,12 +371,12 @@ export function HeroesSettings({ models, setError }: {
   // A draft starts with a default prompt and a derived handle, so "typed into" is
   // measured by the edit counter rather than by comparing against the defaults.
   const draftHasEdits = isDraft && dirtyTick > 0;
-  const leave = () => { setSelected(null); setDetail(null); setDraft(null); setLeaving(false); };
+  const leave = () => { setSelected(null); setDetail(null); setDraft(null); setChoosing(false); setLeaving(false); };
 
   return (
-    <div className={`global-heroes ${selected || isDraft ? "has-selection" : ""}`}>
+    <div className={`global-heroes ${selected || isDraft || choosing ? "has-selection" : ""}`}>
       <aside className="global-heroes-list">
-        <header><div><strong>{t("settings.heroes.catalog")}</strong><span>{t("settings.heroes.globalCount", { count: heroes.length })}</span></div><button type="button" onClick={startDraft} aria-label={t("settings.heroes.addAria")}><Plus size={18} /></button></header>
+        <header><div><strong>{t("settings.heroes.catalog")}</strong><span>{t("settings.heroes.globalCount", { count: heroes.length })}</span></div><button type="button" onClick={() => { setChoosing(true); setDraft(null); setSelected(null); setDetail(null); }} aria-label={t("settings.heroes.addAria")}><Plus size={18} /></button></header>
         <label className="global-hero-search"><Search size={15} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("settings.heroes.searchPlaceholder")} /></label>
         <div role="listbox" aria-label={t("settings.heroes.listAria")}>
           {visible.map((hero) => <button key={hero.id} type="button" role="option" aria-selected={selected === hero.id} onClick={() => void openHero(hero.id)}><Bot size={17} /><span><strong>{hero.name}</strong><code>{hero.id}</code>{hero.error && <small>{hero.error}</small>}</span><FileText size={14} /></button>)}
@@ -370,7 +386,9 @@ export function HeroesSettings({ models, setError }: {
 
       <section className="global-hero-detail">
         {!activeDoc && busy === "loading" && <div className="heroes-detail-empty"><SettingsLoading label={t("settings.heroes.loading")} /></div>}
-        {!activeDoc && busy !== "loading" && <div className="heroes-detail-empty"><Bot size={26} /> {t("settings.heroes.selectOrCreate")}</div>}
+        {!activeDoc && busy !== "loading" && (choosing || (loaded && heroes.length === 0)
+          ? <HeroStartPanel onBlank={() => startDraft()} onTemplate={(template) => startDraft(template)} onCancel={heroes.length === 0 ? undefined : () => setChoosing(false)} />
+          : <div className="heroes-detail-empty"><Bot size={26} /> {t("settings.heroes.selectOrCreate")}</div>)}
         {activeDoc && <>
           <header className="global-hero-commandbar">
             <button type="button" className="global-hero-back" onClick={() => { if (draftHasEdits) setLeaving(true); else leave(); }}><ArrowLeft size={17} /> {t("settings.heroes.back")}</button>
@@ -391,6 +409,7 @@ export function HeroesSettings({ models, setError }: {
             </div>
           </header>
           <div className="global-hero-form">
+            {draftTemplate && <p className="global-hero-template-origin">{t("settings.heroes.start.templateOrigin", { name: t(`settings.heroes.template.${draftTemplate}.name`) })}</p>}
             <section><h3>{t("settings.heroes.identity")}</h3><div className="global-hero-identity">
               <label>{t("settings.heroes.name")}<input value={activeDoc.name} onChange={(event) => updateName(event.target.value)} onBlur={commitText} placeholder={t("settings.heroes.namePlaceholder")} /></label>
               <label>{t("settings.heroes.description")}<input value={activeDoc.description} onChange={(event) => updateLocal((document) => ({ ...document, description: event.target.value }))} onBlur={commitText} placeholder={t("settings.heroes.descriptionPlaceholder")} /></label>
@@ -459,24 +478,7 @@ export function HeroesSettings({ models, setError }: {
               </div>
             </div></section>
             <section><h3>{t("settings.heroes.tools")}</h3><div className="global-hero-grid">
-              <div className="global-hero-tools wide">
-                <span>{t("settings.heroes.allowedTools")}</span>
-                {/* An empty allowlist is not "no tools": the Worker reads it as
-                  every tool allowed. The warning is the whole point of the row. */}
-                {allowsEveryTool(allowedTools)
-                  ? <p className="global-hero-hint is-invalid">{t("settings.heroes.toolsEmpty")}</p>
-                  : <p className="global-hero-hint">{t("settings.heroes.toolsHint")}</p>}
-                <div className="global-hero-tool-list" role="group" aria-label={t("settings.heroes.allowedTools")}>
-                  {toolRows.map((tool) => <div key={tool.name} className="global-hero-tool">
-                    <label className="global-hero-mode"><input type="checkbox" checked={allowedTools.includes(tool.name)} onChange={(event) => toggleTool(tool.name, event.target.checked)} /><code>{tool.name}</code></label>
-                    <span className="global-hero-hint">{tool.known ? t(`settings.heroes.tool.${tool.name}`) : t("settings.heroes.toolCustom")}</span>
-                  </div>)}
-                </div>
-                <div className="global-hero-tool-add">
-                  <input value={toolName} onChange={(event) => setToolName(event.target.value)} placeholder={t("settings.heroes.toolAddPlaceholder")} aria-label={t("settings.heroes.toolAddPlaceholder")} />
-                  <button type="button" onClick={addTool} disabled={!toolName.trim()}>{t("settings.heroes.toolAdd")}</button>
-                </div>
-              </div>
+              <HeroToolsField allowedTools={allowedTools} onToggle={toggleTool} onAdd={addTool} />
             </div></section>
             <section><h3>{t("settings.heroes.prompt")}</h3><label className="global-hero-prompt"><textarea aria-label={t("settings.heroes.promptAria")} value={activeDoc.prompt} onChange={(event) => updateLocal((document) => ({ ...document, prompt: event.target.value }))} onBlur={commitText} /></label></section>
           </div>

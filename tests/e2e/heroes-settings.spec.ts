@@ -131,6 +131,9 @@ test("creating a Hero opens a draft, derives the handle from the name, and POSTs
   // The inline id/name strip is gone: an empty catalog offers only the Add button.
   await expect(page.getByText("No global Heroes")).toBeVisible();
   await page.getByRole("button", { name: "Add Hero" }).click();
+  // Add opens the starting point, not an empty form: a template is a choice the
+  // author makes, and a blank draft is one of the rows.
+  await page.getByRole("button", { name: "Create from blank" }).click();
   // Fail loudly here if the draft never opened (e.g. models had not landed yet).
   await expect(page.getByRole("button", { name: "Create", exact: true })).toBeDisabled();
   // The draft opens in the detail pane; the handle is derived from the name.
@@ -150,6 +153,46 @@ test("creating a Hero opens a draft, derives the handle from the name, and POSTs
   await expect.poll(() => created).toBeTruthy();
   expect((created as { handle: string }).handle).toBe("report-writer");
   expect((created as { name: string }).name).toBe("Report Writer");
+});
+
+test("a template seeds a draft with its tools and prompt, and says where they came from", async ({ page }) => {
+  let created: Record<string, unknown> | undefined;
+  const digest = "sha256:" + "e".repeat(64);
+  await page.route("**/api/worker/v1/**", async (route) => {
+    const path = new URL(route.request().url()).pathname.replace("/api/worker", "");
+    if (await tryFulfillHarnessRoutes(route)) return;
+    const method = route.request().method();
+    if (path === "/v1/projects") return fulfill(route, []);
+    if (path === "/v1/provider-profiles") return fulfill(route, [provider]);
+    if (path === "/v1/model-profiles") return fulfill(route, [model]);
+    if (path === "/v1/policy-profiles") return fulfill(route, []);
+    if (path === "/v1/skills") return fulfill(route, { skills: [], diagnostics: [] });
+    if (path === "/v1/global-heroes" && method === "GET") {
+      return fulfill(route, created ? [{ id: "code-reviewer", name: "Code reviewer", path: "/home/heroes/code-reviewer/hero.md", digest }] : []);
+    }
+    if (path === "/v1/global-heroes" && method === "POST") {
+      const body = JSON.parse(route.request().postData() ?? "{}");
+      const doc = body.document as Record<string, unknown>;
+      created = doc;
+      return fulfill(route, { id: doc.handle, name: doc.name, path: `/home/heroes/${doc.handle}/hero.md`, digest, document: doc }, 201);
+    }
+    return route.abort();
+  });
+  await page.goto("/heroes");
+  // An empty catalog opens the starting point by itself.
+  await page.getByRole("button", { name: "Use the Code reviewer template" }).click();
+  await expect(page.getByText("Configuration was started from", { exact: false })).toBeVisible();
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Code reviewer");
+  await expect(page.getByLabel("Handle", { exact: true })).toHaveValue("code-reviewer");
+  // The template's read-only allowlist is on screen, and nothing was POSTed:
+  // the author still has to press Create.
+  await expect(page.getByRole("checkbox", { name: "git_readonly" })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "bash" })).not.toBeChecked();
+  expect(created).toBeUndefined();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await expect.poll(() => created).toBeTruthy();
+  expect((created as { authority: string }).authority).toBe("read_only");
+  expect(created).toMatchObject({ permissionCeiling: "discuss", allowedTools: ["read", "ls", "grep", "find", "git_readonly"] });
 });
 
 for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
