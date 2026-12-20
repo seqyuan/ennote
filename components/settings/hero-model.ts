@@ -122,6 +122,41 @@ export function addAllowedTool(allowedTools: string[], name: string): string[] {
   return [...allowedTools, trimmed];
 }
 
+export interface HeroFieldDiff { field: string; mine: string; disk: string }
+
+// The conflict dialog used to print two raw JSON blobs and leave the reader to
+// spot the difference. Comparing field by field is what the reader is trying to
+// do by hand: strings compare as strings so a one-word prompt edit stays
+// readable, everything else compares as compact JSON. Field names stay the
+// protocol's own (`allowedTools`, `permissionCeiling`) — they are what the file
+// on disk says, so renaming them would break the correspondence.
+const TEXT_HERO_FIELDS = [
+  "handle", "name", "description", "positioning", "icon", "color",
+  "authority", "permissionCeiling", "outputContract", "prompt",
+] as const;
+const STRUCTURED_HERO_FIELDS = ["model", "skills", "allowedTools", "context", "delegation"] as const;
+
+export function diffHeroDocuments(mine: HeroDocument, disk: HeroDocument): HeroFieldDiff[] {
+  const rows: HeroFieldDiff[] = [];
+  for (const field of TEXT_HERO_FIELDS) {
+    if (mine[field] === disk[field]) continue;
+    rows.push({ field, mine: mine[field], disk: disk[field] });
+  }
+  for (const field of STRUCTURED_HERO_FIELDS) {
+    const mineText = JSON.stringify(mine[field]);
+    const diskText = JSON.stringify(disk[field]);
+    if (mineText === diskText) continue;
+    rows.push({ field, mine: mineText, disk: diskText });
+  }
+  if (mine.maxLoopIterations !== disk.maxLoopIterations) {
+    rows.push({ field: "maxLoopIterations", mine: String(mine.maxLoopIterations), disk: String(disk.maxLoopIterations) });
+  }
+  if (mine.schemaVersion !== disk.schemaVersion) {
+    rows.push({ field: "schemaVersion", mine: String(mine.schemaVersion), disk: String(disk.schemaVersion) });
+  }
+  return rows;
+}
+
 // A saved model ref can leave the active catalog (provider removed, model
 // deactivated). The select must show that ref as unavailable instead of
 // falling back to the first option, and a save must not proceed until the

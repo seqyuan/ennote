@@ -6,13 +6,14 @@ import { modelOptions } from "@/components/graphs/types";
 import { useT } from "@/components/LocaleProvider";
 import { useOverlayLayer } from "@/hooks/useOverlayLayer";
 import { SettingsLoading } from "@/components/settings/SettingsPrimitives";
+import { HeroDiffDialog, HeroLeaveDialog } from "@/components/settings/HeroDialogs";
 import type { ModelProfile } from "@/components/settings/types";
 import { apiFetch, isSourceDigestConflict } from "@/lib/worker-api.client";
 import {
   ROLE_CONTEXT_MODES, PERMISSION_CEILINGS,
   isValidHandle, slugifyHandle, nextDefaultMode, defaultHero, mergeSkillBindings,
   createSaveGate, mergeSavedDetail, heroSaveState, dirtyAfterRefusal, isModelRefAvailable,
-  HERO_TOOL_REFERENCE, allowsEveryTool, addAllowedTool,
+  HERO_TOOL_REFERENCE, allowsEveryTool, addAllowedTool, diffHeroDocuments,
   type HeroContextMode, type HeroDocument, type HeroDetail, type HeroSummary,
   type CatalogSkill, type SkillBinding, type ThinkingEffort,
 } from "./hero-model";
@@ -22,7 +23,7 @@ import {
 export {
   isValidHandle, slugifyHandle, nextDefaultMode, mergeSkillBindings,
   createSaveGate, mergeSavedDetail, heroSaveState, dirtyAfterRefusal, isModelRefAvailable,
-  HERO_TOOL_REFERENCE, allowsEveryTool, addAllowedTool,
+  HERO_TOOL_REFERENCE, allowsEveryTool, addAllowedTool, diffHeroDocuments,
 } from "./hero-model";
 export type { SkillBinding, HeroSaveState } from "./hero-model";
 
@@ -161,7 +162,7 @@ export function HeroesSettings({ models, setError }: {
   // Saves serially under one gate. An edit made while a save is in flight is not
   // dropped: the gate records it and the loop submits the user's latest document
   // with the digest the previous round returned.
-  const save = async (document: HeroDocument) => {
+  const save = async (document: HeroDocument, digestOverride?: string) => {
     if (!detail) return;
     // A ref the catalog no longer lists is shown as unavailable in the select.
     // Saving it back (or letting a blur on another field commit it) would keep
@@ -179,7 +180,7 @@ export function HeroesSettings({ models, setError }: {
     }
     setBusy("saving");
     try {
-      let expectedDigest = detail.digest;
+      let expectedDigest = digestOverride ?? detail.digest;
       let pending = document;
       for (;;) {
         const updated = await apiFetch<HeroDetail>(`/v1/global-heroes/${encodeURIComponent(detail.id)}`, {
@@ -213,6 +214,23 @@ export function HeroesSettings({ models, setError }: {
     if (!detail) return;
     try {
       setDiskDetail(await apiFetch<HeroDetail>(`/v1/global-heroes/${encodeURIComponent(detail.id)}`));
+    } catch (reason) {
+      setError((reason as Error).message);
+    }
+  };
+
+  // Take the disk's digest, then write the reader's document over it on purpose.
+  // The same choice the Graph's LocalHeroPanel offers: a conflict with only
+  // "reload" leaves the reader's own edit with no way out except retyping it.
+  const overwriteDisk = async () => {
+    if (!detail || busy) return;
+    const mine = latestDocument.current ?? detail.document;
+    try {
+      const latest = await apiFetch<HeroDetail>(`/v1/global-heroes/${encodeURIComponent(detail.id)}`);
+      setDetail({ ...detail, digest: latest.digest });
+      setConflict(false);
+      setDiskDetail(null);
+      await save(mine, latest.digest);
     } catch (reason) {
       setError((reason as Error).message);
     }
@@ -333,6 +351,7 @@ export function HeroesSettings({ models, setError }: {
   const identityValid = Boolean(draft && draft.name.trim() && isValidHandle(draft.handle.trim()));
   const modelUnavailable = activeDoc !== null && !isModelRefAvailable(options, activeDoc.model.ref);
   const canCreate = identityValid && Boolean(draft && isModelRefAvailable(options, draft.model.ref));
+  const diffRows = activeDoc && diskDetail ? diffHeroDocuments(activeDoc, diskDetail.document) : [];
   // A draft starts with a default prompt and a derived handle, so "typed into" is
   // measured by the edit counter rather than by comparing against the defaults.
   const draftHasEdits = isDraft && dirtyTick > 0;
@@ -363,6 +382,7 @@ export function HeroesSettings({ models, setError }: {
               </> : conflict ? <>
                 <span className="hero-conflict-state">{t("settings.heroes.fileChanged")}</span>
                 <button type="button" onClick={() => void showDiff()}>{t("settings.heroes.diff")}</button>
+                <button type="button" onClick={() => void overwriteDisk()}>{t("settings.heroes.keepMine")}</button>
                 <button type="button" onClick={() => detail && void openHero(detail.id)}>{t("settings.heroes.reload")}</button>
               </> : saveState === "saving" ? <span className="is-saving"><Loader2 className="spin" size={14} /> {t("settings.heroes.saving")}</span>
                 : saveState === "unsaved" ? <span className="is-dirty"><Pencil size={14} /> {t("settings.heroes.unsaved")}</span>
@@ -460,20 +480,8 @@ export function HeroesSettings({ models, setError }: {
             </div></section>
             <section><h3>{t("settings.heroes.prompt")}</h3><label className="global-hero-prompt"><textarea aria-label={t("settings.heroes.promptAria")} value={activeDoc.prompt} onChange={(event) => updateLocal((document) => ({ ...document, prompt: event.target.value }))} onBlur={commitText} /></label></section>
           </div>
-          {leaving && <div className="hero-leave-dialog" role="dialog" aria-modal="true" aria-label={t("settings.heroes.discardDraftTitle")}>
-            <div>
-              <strong>{t("settings.heroes.discardDraftTitle")}</strong>
-              <p>{t("settings.heroes.discardDraftBody")}</p>
-              <footer>
-                <button type="button" onClick={() => setLeaving(false)}>{t("settings.heroes.keepEditing")}</button>
-                <button type="button" className="is-destructive" onClick={leave}>{t("settings.heroes.discardDraft")}</button>
-              </footer>
-            </div>
-          </div>}
-          {diskDetail && <div className="hero-conflict-dialog" role="dialog" aria-modal="true" aria-label={t("settings.heroes.diffDialogAria")}>
-            <div><header><strong>{t("settings.heroes.localEdits")}</strong><button type="button" onClick={() => setDiskDetail(null)}>{t("settings.heroes.close")}</button></header><pre>{JSON.stringify(activeDoc, null, 2)}</pre></div>
-            <div><header><strong>{t("settings.heroes.fileOnDisk")}</strong></header><pre>{JSON.stringify(diskDetail.document, null, 2)}</pre></div>
-          </div>}
+          {leaving && <HeroLeaveDialog onKeepEditing={() => setLeaving(false)} onDiscard={leave} />}
+          {diskDetail && <HeroDiffDialog rows={diffRows} onClose={() => setDiskDetail(null)} />}
         </>}
       </section>
     </div>

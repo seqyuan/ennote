@@ -2013,11 +2013,18 @@ html.dark .file-code .shiki span { color: var(--shiki-dark); }
   .workspace-mobile-menu { background: var(--bg); }
 }
 .hero-conflict-state { color: var(--danger); font-size: var(--text-sm); font-weight: 600; }
-.hero-conflict-dialog { position: absolute; inset: 52px 12px 12px; z-index: 30; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1px; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; background: var(--border); }
-.hero-conflict-dialog > div { min-width: 0; display: flex; flex-direction: column; background: var(--bg); }
+/* Field-level diff: one row per changed field, the reader's value beside the
+   disk's. Two raw JSON dumps left the comparison to the eye. */
+.hero-conflict-dialog { position: absolute; inset: 52px 12px 12px; z-index: 30; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; background: var(--bg); }
 .hero-conflict-dialog header { min-height: 44px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); }
-.hero-conflict-dialog pre { flex: 1; overflow: auto; margin: 0; padding: 12px; color: var(--text-muted); font: var(--text-xs)/1.55 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
-@media (max-width: 640px) { .hero-conflict-dialog { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); inset: 52px 8px 8px; } }
+.hero-conflict-dialog header button { min-height: 28px; padding: 0 9px; border: 1px solid var(--border); border-radius: var(--radius-xs); background: var(--bg-panel); color: var(--text); cursor: pointer; font-size: var(--text-xs); }
+.hero-diff-body { flex: 1; overflow: auto; padding: 8px 12px; }
+.hero-diff-row { display: grid; grid-template-columns: minmax(120px, 168px) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: var(--text-xs); line-height: 1.5; }
+.hero-diff-row code { color: var(--text-muted); font: var(--text-xs) var(--font-mono); overflow-wrap: anywhere; }
+.hero-diff-mine, .hero-diff-disk { min-width: 0; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.hero-diff-mine { color: var(--accent); }
+.hero-diff-legend { display: grid; grid-template-columns: minmax(120px, 168px) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 6px 12px; border-top: 1px solid var(--border); color: var(--text-dim); font-size: var(--text-xs); }
+@media (max-width: 640px) { .hero-conflict-dialog { inset: 52px 8px 8px; } }
 /* Leaving a draft throws away what was typed and nothing else keeps a copy, so
    the way out asks first. */
 .hero-leave-dialog { position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; padding: 16px; background: color-mix(in srgb, var(--bg) 82%, transparent); }
