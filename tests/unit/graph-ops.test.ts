@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { applyOps, diffTaskIDs, mergeQueuedOp, opToBody, removalNotice, sameTarget, type QueuedOp } from "@/lib/graph-ops";
+import { applyOps, diffTaskIDs, mergeProposalEdit, mergeQueuedOp, opToBody, removalNotice, sameTarget, type QueuedOp } from "@/lib/graph-ops";
 import type { FlowDefinition, FlowTask } from "@/components/graphs/types";
 import { translate } from "../../lib/messages";
 
@@ -238,5 +238,37 @@ describe("diffTaskIDs", () => {
   it("reports nothing when the two definitions agree", () => {
     expect(diffTaskIDs(definition({ producer }), definition({ producer }))).toEqual([]);
     expect(diffTaskIDs(null, definition({ producer }))).toEqual(["producer"]);
+  });
+});
+
+describe("mergeProposalEdit", () => {
+  const base: FlowTask = {
+    hero: "local/inspect", goal: "proposed goal", depends: ["upstream"],
+    skills: ["bio-workspace"], writes: ["data/**"],
+  };
+
+  it("overrides goal and depends while keeping every other field", () => {
+    const merged = mergeProposalEdit(base, { goal: "edited goal", depends: ["a", "b"] });
+    expect(merged.goal).toBe("edited goal");
+    expect(merged.depends).toEqual(["a", "b"]);
+    expect(merged.hero).toBe("local/inspect");
+    expect(merged.skills).toEqual(["bio-workspace"]);
+    expect(merged.writes).toEqual(["data/**"]);
+  });
+
+  it("keeps the base value for a field the edit leaves undefined", () => {
+    const merged = mergeProposalEdit(base, { goal: "only goal" });
+    expect(merged.goal).toBe("only goal");
+    expect(merged.depends).toEqual(["upstream"]);
+  });
+
+  it("treats an empty goal as a deliberate clear, not a missing edit", () => {
+    expect(mergeProposalEdit(base, { goal: "" }).goal).toBe("");
+  });
+
+  it("does not mutate the base task", () => {
+    mergeProposalEdit(base, { goal: "edited", depends: ["x"] });
+    expect(base.goal).toBe("proposed goal");
+    expect(base.depends).toEqual(["upstream"]);
   });
 });

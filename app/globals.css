@@ -1965,6 +1965,19 @@ html.dark .file-code .shiki span { color: var(--shiki-dark); }
 .graph-builder-diagnostic { margin: 6px 0; color: var(--danger); font-size: var(--text-xs); line-height: 1.4; }
 .graph-builder-proposal button { width: 100%; min-height: 36px; border: 0; border-radius: var(--radius-xs); background: var(--accent); color: var(--content-inverse); cursor: pointer; font-size: var(--text-xs); font-weight: 700; }
 .graph-builder-proposal button:disabled { opacity: .45; cursor: default; }
+.graph-builder-proposal-actions { display: flex; gap: 6px; }
+.graph-builder-proposal-actions button { width: auto; flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.graph-builder-proposal-actions button.graph-builder-edit-toggle { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
+.graph-builder-op { display: grid; gap: 3px; padding: 4px 0; }
+.graph-builder-op-head { display: flex; align-items: center; gap: 4px; }
+.graph-builder-op-body { display: grid; gap: 2px; padding-left: 8px; }
+.graph-builder-op-body p { margin: 0; color: var(--text); line-height: 1.4; white-space: pre-wrap; }
+.graph-builder-op-body small { color: var(--text-dim); }
+.graph-builder-op-edit { display: grid; gap: 5px; padding: 4px 0 4px 8px; }
+.graph-builder-op-edit label { display: grid; gap: 2px; color: var(--text-muted); font-size: var(--text-xs); font-weight: 700; }
+.graph-builder-op-edit textarea, .graph-builder-op-edit input { padding: 5px 7px; border: 1px solid var(--border); border-radius: var(--radius-xs); background: var(--bg); color: var(--text); font-size: var(--text-xs); }
+.graph-builder-op-edit textarea { resize: vertical; min-height: 40px; line-height: 1.4; }
+.graph-builder-edit-hint { margin: 6px 0 0; color: var(--text-dim); font-size: var(--text-xs); }
 .graph-builder-composer { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 6px; padding: 9px 10px max(9px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--bg); }
 .graph-builder-composer textarea { min-width: 0; min-height: 70px; resize: none; padding: 7px 8px; border: 1px solid var(--border); border-radius: var(--radius-xs); outline: 0; background: var(--bg-panel); color: var(--text); font-size: var(--text-xs); line-height: 1.45; }
 .graph-builder-composer textarea:focus { border-color: var(--accent); }

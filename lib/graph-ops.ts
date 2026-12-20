@@ -202,3 +202,19 @@ export function removalNotice(definition: FlowDefinition | null, taskID: string,
     + (downstream.length > 3 ? t("graph.task.removeNotice.more", { count: downstream.length - 3 }) : "");
   return t("graph.task.removeNotice.dependents", { task: taskID, dependents: listed });
 }
+
+/** A goal/depends tweak the reader made to a Builder proposal before Apply. */
+export type ProposalEdit = { goal?: string; depends?: string[] };
+
+/**
+ * mergeProposalEdit overrides a proposal Task's goal/depends on the FULL task the
+ * Worker produced after Apply. The base is the post-Apply task, not the partial
+ * proposal body, so an edit never drops the fields the Builder's merge kept.
+ */
+export function mergeProposalEdit(base: FlowTask, edit: ProposalEdit): FlowTask {
+  return {
+    ...base,
+    goal: edit.goal ?? base.goal,
+    depends: edit.depends ?? base.depends,
+  };
+}
