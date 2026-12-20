@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"strings"
 
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
@@ -68,7 +69,14 @@ func (s *Server) listGlobalGraphs(w http.ResponseWriter, r *http.Request) {
 	if sources == nil {
 		return
 	}
-	entries, err := sources.ListGraphs()
+	// ?archived=1 reads the archive instead of the active catalog. The two are
+	// separate rows of the same shape, so the client renders an archived Graph
+	// exactly like an active one and only the actions differ.
+	list := sources.ListGraphs
+	if r.URL.Query().Get("archived") == "1" || r.URL.Query().Get("archived") == "true" {
+		list = sources.ListArchivedGraphs
+	}
+	entries, err := list()
 	if err != nil {
 		writeError(w, r, http.StatusInternalServerError, "graph_catalog_failed", err.Error(), true)
 		return
@@ -105,6 +113,76 @@ func (s *Server) createGlobalGraph(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeData(w, http.StatusCreated, s.graphDefinitionDetailFor(sources, definition, digest))
+}
+
+// archiveGlobalGraph moves a Graph out of the active catalog. Runs that already
+// started keep the definition they froze, so nothing about them changes here. A
+// binding that still points at the Graph loses access until it is restored.
+func (s *Server) archiveGlobalGraph(w http.ResponseWriter, r *http.Request) {
+	sources := s.sourceStore(w, r)
+	if sources == nil {
+		return
+	}
+	id := r.PathValue("graphID")
+	if err := sources.ArchiveGraph(id); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			writeError(w, r, http.StatusNotFound, "graph_not_found", err.Error(), false)
+			return
+		}
+		writeError(w, r, http.StatusConflict, "graph_archive_failed", err.Error(), false)
+		return
+	}
+	writeData(w, http.StatusOK, map[string]any{"graphId": id, "archived": true})
+}
+
+// restoreGlobalGraph moves an archived Graph back into the active catalog.
+func (s *Server) restoreGlobalGraph(w http.ResponseWriter, r *http.Request) {
+	sources := s.sourceStore(w, r)
+	if sources == nil {
+		return
+	}
+	id := r.PathValue("graphID")
+	if err := sources.RestoreGraph(id); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			writeError(w, r, http.StatusNotFound, "graph_not_found", err.Error(), false)
+			return
+		}
+		writeError(w, r, http.StatusConflict, "graph_restore_failed", err.Error(), false)
+		return
+	}
+	writeData(w, http.StatusOK, map[string]any{"graphId": id, "archived": false})
+}
+
+// deleteGlobalGraph removes an archived Graph for good. It refuses an active one
+// (permanent delete goes through the archive) and one a Project binding still
+// references, so a delete cannot orphan a binding that a Run would resolve.
+func (s *Server) deleteGlobalGraph(w http.ResponseWriter, r *http.Request) {
+	sources := s.sourceStore(w, r)
+	if sources == nil {
+		return
+	}
+	id := r.PathValue("graphID")
+	if s.Projects != nil && s.Projects.Files != nil {
+		if refs, err := s.Projects.Files.BindingsByGraph(id); err == nil && len(refs) > 0 {
+			projects := make([]string, 0, len(refs))
+			for _, ref := range refs {
+				projects = append(projects, ref.ProjectID)
+			}
+			writeError(w, r, http.StatusConflict, "graph_delete_blocked",
+				"Graph "+id+" is still bound to Projects: "+strings.Join(projects, ", ")+". Remove the bindings before deleting it.", false)
+			return
+		}
+	}
+	if err := sources.DeleteArchivedGraph(id); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			writeError(w, r, http.StatusConflict, "graph_not_archived",
+				"Graph "+id+" is not in the archive: archive it before deleting it permanently", false)
+			return
+		}
+		writeError(w, r, http.StatusInternalServerError, "graph_delete_failed", err.Error(), false)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // getGlobalGraph reads the definition-shaped graph.yaml the object holds.

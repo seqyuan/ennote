@@ -14,13 +14,14 @@ import { useT } from "@/components/LocaleProvider";
  * all come from the editor's save session, and keeping the markup here is what
  * lets that session read top-to-bottom in one file.
  */
-export function GraphHeader({ definition, identity, saveState, publishing, publishDisabled, onPublish }: {
+export function GraphHeader({ definition, identity, saveState, publishing, publishDisabled, onPublish, onArchive }: {
   definition: FlowDefinition;
   identity: GraphIdentity;
   saveState: "saving" | "unsaved" | "saved";
   publishing: boolean;
   publishDisabled: boolean;
   onPublish: () => void;
+  onArchive: () => void;
 }) {
   const t = useT();
   return (
@@ -33,6 +34,7 @@ export function GraphHeader({ definition, identity, saveState, publishing, publi
           : saveState === "unsaved"
             ? <>{t("graph.header.unsaved")}</>
             : <><Check size={14} /> {t("graph.header.draftSaved")}</>}</div>
+        <button type="button" className="graph-archive-button" onClick={onArchive}>{t("graph.archive.button")}</button>
         <button type="button" onClick={onPublish} disabled={publishDisabled}>{publishing ? t("graph.header.publishing") : t("graph.header.publish")}</button>
       </div>
     </header>

@@ -120,10 +120,55 @@ export interface paths {
         get: operations["getGraph"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Permanently delete an archived Graph
+         * @description Removes the Graph object directory, published revisions and Graph-local Heroes included. Only an archived Graph can be deleted: an active one answers 409 graph_not_archived. A Graph a Project binding still references answers 409 graph_delete_blocked, so a delete cannot orphan a binding.
+         */
+        delete: operations["deleteGraph"];
         options?: never;
         head?: never;
         patch: operations["updateGraph"];
+        trace?: never;
+    };
+    "/v1/graphs/{graphID}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                graphID: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a Graph into the archive
+         * @description The Graph disappears from the catalog and from new Runs. Runs that have already started keep the definition they froze. A binding that still points at the Graph loses access until restoreGraph. Reversible.
+         */
+        post: operations["archiveGraph"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/graphs/{graphID}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                graphID: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move an archived Graph back into the active catalog */
+        post: operations["restoreGraph"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/global-heroes/{heroID}/publish": {
@@ -3753,6 +3798,10 @@ export interface components {
             heroId: string;
             archived: boolean;
         };
+        GraphArchiveState: {
+            graphId: string;
+            archived: boolean;
+        };
         PortableHeroDocument: {
             /** @enum {integer} */
             schemaVersion: 1;
@@ -5603,7 +5652,10 @@ export interface operations {
     };
     listGraphs: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Read the archive instead of the active catalog when 1 or true. */
+                archived?: "0" | "1" | "true" | "false";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5678,6 +5730,27 @@ export interface operations {
             404: components["responses"]["Error"];
         };
     };
+    deleteGraph: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                graphID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Graph deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: components["responses"]["Error"];
+        };
+    };
     updateGraph: {
         parameters: {
             query?: never;
@@ -5706,6 +5779,58 @@ export interface operations {
             };
             409: components["responses"]["Error"];
             422: components["responses"]["Error"];
+        };
+    };
+    archiveGraph: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                graphID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Graph archived */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["GraphArchiveState"];
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    restoreGraph: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                graphID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Graph restored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["GraphArchiveState"];
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     publishGlobalHero: {

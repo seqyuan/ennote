@@ -178,6 +178,12 @@ paths:
     get:
       operationId: listGraphs
       summary: List Worker-global Graph source summaries without loading private resources
+      parameters:
+        - name: archived
+          in: query
+          required: false
+          schema: { type: string, enum: ["0", "1", "true", "false"] }
+          description: Read the archive instead of the active catalog when 1 or true.
       responses:
         "200":
           description: Global Graph catalog
@@ -247,6 +253,58 @@ paths:
                     properties: { data: { $ref: "#/components/schemas/GraphDetail" } }
         "409": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteGraph
+      summary: Permanently delete an archived Graph
+      description: >-
+        Removes the Graph object directory, published revisions and Graph-local
+        Heroes included. Only an archived Graph can be deleted: an active one
+        answers 409 graph_not_archived. A Graph a Project binding still references
+        answers 409 graph_delete_blocked, so a delete cannot orphan a binding.
+      responses:
+        "204":
+          description: Graph deleted
+        "409": { $ref: "#/components/responses/Error" }
+  /v1/graphs/{graphID}/archive:
+    parameters:
+      - { name: graphID, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: archiveGraph
+      summary: Move a Graph into the archive
+      description: >-
+        The Graph disappears from the catalog and from new Runs. Runs that have
+        already started keep the definition they froze. A binding that still
+        points at the Graph loses access until restoreGraph. Reversible.
+      responses:
+        "200":
+          description: Graph archived
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties: { data: { $ref: "#/components/schemas/GraphArchiveState" } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /v1/graphs/{graphID}/restore:
+    parameters:
+      - { name: graphID, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: restoreGraph
+      summary: Move an archived Graph back into the active catalog
+      responses:
+        "200":
+          description: Graph restored
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties: { data: { $ref: "#/components/schemas/GraphArchiveState" } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /v1/global-heroes/{heroID}/publish:
     parameters:
       - { name: heroID, in: path, required: true, schema: { type: string } }
@@ -5591,6 +5649,13 @@ components:
       required: [heroId, archived]
       properties:
         heroId: { type: string }
+        archived: { type: boolean }
+    GraphArchiveState:
+      type: object
+      additionalProperties: false
+      required: [graphId, archived]
+      properties:
+        graphId: { type: string }
         archived: { type: boolean }
     PortableHeroDocument:
       type: object

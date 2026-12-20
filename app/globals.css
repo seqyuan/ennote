@@ -2085,6 +2085,17 @@ html.dark .file-code .shiki span { color: var(--shiki-dark); }
 .hero-archived-row code { color: var(--text-dim); font: var(--text-xs) var(--font-mono); }
 .hero-archived-row button { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--radius-xs); background: var(--bg); color: var(--text); cursor: pointer; font-size: var(--text-xs); font-weight: 600; }
 .hero-archived-row button:disabled { opacity: .5; cursor: default; }
+.graph-archive-toggle { display: flex; gap: 4px; padding: 6px 12px; border-bottom: 1px solid var(--border); background: var(--bg-panel); }
+.graph-archive-toggle button { min-height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-xs); background: var(--bg); color: var(--text-muted); cursor: pointer; font-size: var(--text-xs); font-weight: 700; }
+.graph-archive-toggle button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.graph-archived { display: grid; gap: 6px; padding: 12px; }
+.graph-archived-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-xs); background: var(--bg-panel); }
+.graph-archived-row > span { display: grid; min-width: 0; gap: 2px; }
+.graph-archived-row strong { font-size: var(--text-xs); }
+.graph-archived-row code { color: var(--text-dim); font: var(--text-xs) var(--font-mono); }
+.graph-archived-row button { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--radius-xs); background: var(--bg); color: var(--text); cursor: pointer; font-size: var(--text-xs); font-weight: 600; }
+.graph-archived-row button:disabled { opacity: .5; cursor: default; }
+.graph-document-actions button.graph-archive-button { border: 1px solid var(--border); background: var(--bg); color: var(--text); }
 .global-hero-command-actions button.is-secondary { border: 1px solid var(--border); background: var(--bg-panel); color: var(--text); }
 /* Hero avatar: a themed glyph. The colour names are tokens, so the accent
    follows light/dark instead of freezing a hex value into the Hero file. */

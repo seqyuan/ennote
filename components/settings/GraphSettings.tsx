@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GraphBuilderPanel } from "@/components/graphs/GraphBuilderPanel";
 import { GraphCreateStudio } from "@/components/graphs/GraphCreateStudio";
+import { GraphArchivedPanel } from "@/components/graphs/GraphArchivedPanel";
 import { AddTaskForm } from "@/components/graphs/AddTaskForm";
 import { GraphHeader } from "@/components/graphs/GraphHeader";
 import { GraphSaveBanners } from "@/components/graphs/GraphSaveBanners";
@@ -65,6 +66,7 @@ export function GraphSettings({ setError }: { setError: (value: string | null) =
   const [bindings, setBindings] = useState<components["schemas"]["GraphBindingRef"][]>([]);
   const [draftDigest, setDraftDigest] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [archived, setArchived] = useState(false);
 
   useOverlayLayer(createOpen, () => setCreateOpen(false));
   const [addTaskOpen, setAddTaskOpen] = useState(false);
@@ -292,12 +294,20 @@ export function GraphSettings({ setError }: { setError: (value: string | null) =
     if (pending && pending.sent < pending.ops.length && !pending.running) drainOnUnmount.current(pending);
   }, []);
 
-  // The studio owns the create round trips (and template seeding); the editor
-  // only adopts the new Graph. The Builder path lands in the Build view.
+  // The studio owns create + template seeding; the editor adopts the new Graph (Builder path lands in Build).
   const handleCreated = (id: string, openBuilder: boolean) => {
     setCreateOpen(false);
     if (openBuilder) setMobileView("build");
     void refreshCatalog(id).then(() => openGraph(id));
+  };
+
+  const archiveGraph = async () => {
+    if (!detail || !(await confirmAction({ title: t("graph.archive.title", { name: detail.name ?? detail.id }), description: t("graph.archive.body"), confirmLabel: t("graph.archive.confirm"), tone: "danger" }))) return;
+    try {
+      await apiFetch(`/v1/graphs/${encodeURIComponent(detail.id)}/archive`, { method: "POST" });
+      setSelected(null); setDetail(null); setDraft(null);
+      await refreshCatalog();
+    } catch (reason) { setError((reason as Error).message); }
   };
 
   const publishGraph = async () => {
@@ -404,13 +414,18 @@ export function GraphSettings({ setError }: { setError: (value: string | null) =
   const saveErrorForThisGraph = saveError && saveError.graphId === activeGraphId ? saveError : null;
   const saving = savingGraph === activeGraphId;
   const saveState = saving ? "saving" : pendingOps > 0 ? "unsaved" : "saved";
-  // The creation studio replaces the old id/name strip and the empty-state
-  // welcome: it is the starting-point chooser, shown on "+" or an empty catalog.
-  const showStudio = createOpen || (!detail && busy !== "loading" && graphs.length === 0);
+  // The starting-point chooser, shown on "+" or an empty catalog (never in the archive view).
+  const showStudio = !archived && (createOpen || (!detail && busy !== "loading" && graphs.length === 0));
 
   return (
     <div className="graph-workspace">
-      <GraphTabs graphs={graphs} selected={selected} onSelect={(id) => void openGraph(id)} onAdd={() => setCreateOpen(true)} />
+      <GraphTabs graphs={graphs} selected={selected} onSelect={(id) => { setArchived(false); void openGraph(id); }} onAdd={() => { setArchived(false); setCreateOpen(true); }} />
+
+      <div className="graph-archive-toggle" role="group" aria-label={t("graph.filter.aria")}>
+        <button type="button" aria-pressed={!archived} onClick={() => setArchived(false)}>{t("graph.filter.current")}</button>
+        <button type="button" aria-pressed={archived} onClick={() => setArchived(true)}>{t("graph.filter.archived")}</button>
+      </div>
+      {archived && <GraphArchivedPanel onError={setError} onChanged={() => void refreshCatalog()} />}
 
       <div className="graph-mobile-segments" role="tablist" aria-label={t("settings.graph.viewsAria")}>
         {(["tasks", "graph", "build"] as const).map((view) => (
@@ -425,7 +440,7 @@ export function GraphSettings({ setError }: { setError: (value: string | null) =
 
       {!detail && busy === "loading" && <div className="graph-loading"><SettingsLoading label={t("graph.loading")} /></div>}
 
-      {detail && definition && (
+      {!archived && detail && definition && (
         <div className="graph-document">
           <GraphHeader
             definition={definition}
@@ -434,6 +449,7 @@ export function GraphSettings({ setError }: { setError: (value: string | null) =
             publishing={busy === "publishing"}
             publishDisabled={Boolean(busy) || saving || Boolean(conflictForThisGraph) || Object.keys(definition.tasks).length === 0}
             onPublish={() => void publishGraph()}
+            onArchive={() => void archiveGraph()}
           />
 
           <GraphSaveBanners

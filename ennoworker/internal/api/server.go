@@ -291,6 +291,9 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /v1/graphs/{graphID}/heroes/{heroID}", s.getGraphLocalHero)
 	mux.HandleFunc("PATCH /v1/graphs/{graphID}/heroes/{heroID}", s.updateGraphLocalHero)
 	mux.HandleFunc("POST /v1/graphs/{graphID}/runs", s.runGlobalGraph)
+	mux.HandleFunc("POST /v1/graphs/{graphID}/archive", s.archiveGlobalGraph)
+	mux.HandleFunc("POST /v1/graphs/{graphID}/restore", s.restoreGlobalGraph)
+	mux.HandleFunc("DELETE /v1/graphs/{graphID}", s.deleteGlobalGraph)
 	// V2 session-scoped Graph Run activity surface (list/detail/cancel/resume/fork).
 	mux.HandleFunc("GET /v1/sessions/{sessionID}/graph-runs", s.listSessionGraphRuns)
 	mux.HandleFunc("GET /v1/sessions/{sessionID}/graph-runs/{runID}", s.getSessionGraphRun)
