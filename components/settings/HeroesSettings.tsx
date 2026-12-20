@@ -361,8 +361,16 @@ export function HeroesSettings({ models, setError }: {
               {modelUnavailable && <span className="global-hero-hint is-invalid wide">{t("settings.heroes.modelUnavailableHint")}</span>}
               <label>{t("settings.heroes.thinking")}<select value={activeDoc.model.thinkingEffort} onChange={(event) => updateAndSave((document) => ({ ...document, model: { ...document.model, thinkingEffort: event.target.value as ThinkingEffort } }))}>{(["default", "low", "medium", "high"] as const).map((effort) => <option key={effort}>{effort}</option>)}</select></label>
               {/* Ordered by strictness, and labelled with the same names the composer chip uses:
-                a Hero's ceiling and a Run's mode are the same three values. */}
-              <label>{t("settings.heroes.permissionCeiling")}<select value={activeDoc.permissionCeiling} onChange={(event) => updateAndSave((document) => ({ ...document, permissionCeiling: event.target.value as HeroDocument["permissionCeiling"] }))}>{PERMISSION_CEILINGS.map((mode) => <option key={mode} value={mode}>{t(`permission.${mode}`)}</option>)}</select></label>
+                a Hero's ceiling and a Run's mode are the same three values. The three are
+                laid out side by side and the chosen one's behaviour is spelled out below,
+                because "discuss / ask / auto" only means something next to its sentence. */}
+              <div className="global-hero-ceiling" role="radiogroup" aria-label={t("settings.heroes.permissionCeiling")}>
+                <span>{t("settings.heroes.permissionCeiling")}</span>
+                <div className="global-hero-ceiling-segments">
+                  {PERMISSION_CEILINGS.map((mode) => <button key={mode} type="button" role="radio" aria-checked={activeDoc.permissionCeiling === mode} onClick={() => updateAndSave((document) => ({ ...document, permissionCeiling: mode }))}>{t(`permission.${mode}`)}</button>)}
+                </div>
+                <p className="global-hero-hint">{t(`permission.${activeDoc.permissionCeiling}.description`)}</p>
+              </div>
               <div className="global-hero-skills wide">
                 <span>{t("settings.heroes.skills")}</span>
                 {skillRows.length === 0 ? <p className="global-hero-hint">{t("settings.heroes.skillsEmpty")}</p> : (
