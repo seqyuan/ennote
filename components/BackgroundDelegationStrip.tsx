@@ -9,16 +9,19 @@ import { useT } from "@/components/LocaleProvider";
 // BackgroundDelegationStrip sits above the Composer and shows the current
 // session's background delegation work without blocking input. It is a pure
 // projection: completion state comes from the durable handle/completion facts.
-export function BackgroundDelegationStrip({ sessionId }: { sessionId: string | undefined }) {
+// The addressed Hero persona, when present, rides in the header so the strip
+// reads as "who is running" rather than delegation alone.
+export function BackgroundDelegationStrip({ sessionId, persona }: { sessionId: string | undefined; persona?: string }) {
   const { deliveries, refreshing } = useDelegationDelivery(sessionId);
   // Remount per session so a collapsed strip in one session never hides the
   // first completion of the next one.
-  return <DelegationStrip key={sessionId ?? "no-session"} deliveries={deliveries} refreshing={refreshing} />;
+  return <DelegationStrip key={sessionId ?? "no-session"} deliveries={deliveries} refreshing={refreshing} persona={persona} />;
 }
 
-export function DelegationStrip({ deliveries, refreshing }: {
+export function DelegationStrip({ deliveries, refreshing, persona }: {
   deliveries: BackgroundDelivery[];
   refreshing: boolean;
+  persona?: string;
 }) {
   const t = useT();
   const listId = useId();
@@ -31,6 +34,7 @@ export function DelegationStrip({ deliveries, refreshing }: {
   const summary = active.length
     ? t("conversation.delegation.active", { count: String(active.length) })
     : t("conversation.delegation.settled");
+  const headline = persona ? `${persona} · ${summary}` : summary;
   return <div className="background-delegation-strip" aria-label={t("conversation.delegation.background")}>
     <button type="button" className="background-delegation-header" aria-expanded={open} aria-controls={listId} onClick={() => setState(value => ({ ...value, collapsed: !value.collapsed }))}>
       <span>
@@ -39,9 +43,9 @@ export function DelegationStrip({ deliveries, refreshing }: {
       </span>
       {/* The visual summary stays inert for assistive tech; the live region
           below announces it, so the toggle is not wrapped in role="status". */}
-      <span aria-hidden="true">{summary}</span>
+      <span aria-hidden="true">{headline}</span>
     </button>
-    <span className="sr-only" role="status" aria-live="polite">{summary}</span>
+    <span className="sr-only" role="status" aria-live="polite">{headline}</span>
     {open && <div className="delivery-list" id={listId} role="list">
       {deliveries.map(delivery => delivery.completion
         ? <DelegationCompletionRow key={delivery.handle.id} completion={delivery.completion} />

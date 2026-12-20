@@ -166,6 +166,9 @@ export function ChatWindow({
     setHasNew(false);
   }, []);
 
+  const addressedHero = composer.heroes.find((hero) => hero.id === composer.selectedHeroId);
+  const persona = addressedHero ? `@${addressedHero.handle}` : undefined;
+
   return <main className="chat-area" data-phase={isWelcome ? "welcome" : "active"}>
     {error && <div className="error-bar" role="alert"><span>{error}</span>
       <button onClick={clearError} aria-label={t("conversation.chat.dismissError")}><X size={15} aria-hidden="true" /></button></div>}
@@ -234,7 +237,7 @@ export function ChatWindow({
         onDismiss={clearSelection}
       />
     )}
-    {!isWelcome && <BackgroundDelegationStrip sessionId={history.sessionId ?? undefined} />}
+    {!isWelcome && <BackgroundDelegationStrip sessionId={history.sessionId ?? undefined} persona={persona} />}
     {!isWelcome && composer.compaction.open && (
       <CompactionPromptBar
         value={composer.compaction.instructions}
