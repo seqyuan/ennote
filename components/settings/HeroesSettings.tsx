@@ -434,11 +434,13 @@ export function HeroesSettings({ models, setError }: {
               {/* Ordered by strictness, and labelled with the same names the composer chip uses:
                 a Hero's ceiling and a Run's mode are the same three values. The three are
                 laid out side by side and the chosen one's behaviour is spelled out below,
-                because "discuss / ask / auto" only means something next to its sentence. */}
-              <div className="global-hero-ceiling" role="radiogroup" aria-label={t("settings.heroes.permissionCeiling")}>
+                because "discuss / ask / auto" only means something next to its sentence.
+                Toggle buttons, not a radio group: each is tabbable, so no arrow-key
+                handler is owed to the pattern. */}
+              <div className="global-hero-ceiling" role="group" aria-label={t("settings.heroes.permissionCeiling")}>
                 <span>{t("settings.heroes.permissionCeiling")}</span>
                 <div className="global-hero-ceiling-segments">
-                  {PERMISSION_CEILINGS.map((mode) => <button key={mode} type="button" role="radio" aria-checked={activeDoc.permissionCeiling === mode} onClick={() => updateAndSave((document) => ({ ...document, permissionCeiling: mode }))}>{t(`permission.${mode}`)}</button>)}
+                  {PERMISSION_CEILINGS.map((mode) => <button key={mode} type="button" aria-pressed={activeDoc.permissionCeiling === mode} onClick={() => updateAndSave((document) => ({ ...document, permissionCeiling: mode }))}>{t(`permission.${mode}`)}</button>)}
                 </div>
                 <p className="global-hero-hint">{t(`permission.${activeDoc.permissionCeiling}.description`)}</p>
               </div>
