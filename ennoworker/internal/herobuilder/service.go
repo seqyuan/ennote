@@ -22,6 +22,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -98,6 +99,22 @@ type Service struct {
 	Completer     Completer
 	ResolveRef    func(ctx context.Context, modelProfileID string) (string, error)
 	PublishReport func(ctx context.Context, document *heroesource.Document) ([]Diagnostic, string)
+	// threadLocks serializes read-modify-write per thread. Without it, two
+	// concurrent Sends (two tabs resuming one id, or a double-submit) both append
+	// the same ordinal, and readMessages' continuity check then rejects the thread
+	// forever. The UI busy gate hides this from one panel but does not prevent it.
+	threadLocks sync.Map // threadID -> *sync.Mutex
+	// gcLock serializes CreateThread's create+GC so two creates cannot collect
+	// against each other's half-written state.
+	gcLock sync.Mutex
+}
+
+// lockThread takes the per-thread mutex and returns its unlock.
+func (s *Service) lockThread(id string) func() {
+	value, _ := s.threadLocks.LoadOrStore(id, &sync.Mutex{})
+	mu := value.(*sync.Mutex)
+	mu.Lock()
+	return mu.Unlock
 }
 
 // completionTimeout bounds one model round trip. The Graph Builder does not wrap
@@ -115,6 +132,8 @@ func (s *Service) CreateThread(ctx context.Context) (*Thread, error) {
 	if s.Sources == nil {
 		return nil, fmt.Errorf("Hero source store is unavailable")
 	}
+	s.gcLock.Lock()
+	defer s.gcLock.Unlock()
 	id := uuid.NewString()
 	if err := s.ensureThreadDir(id); err != nil {
 		return nil, err
@@ -144,6 +163,8 @@ func (s *Service) DeleteThread(ctx context.Context, id string) error {
 	if s.Sources == nil {
 		return fmt.Errorf("Hero source store is unavailable")
 	}
+	unlock := s.lockThread(id)
+	defer unlock()
 	return s.removeThreadDir(id)
 }
 
@@ -160,6 +181,8 @@ func (s *Service) Send(ctx context.Context, id, modelProfileID, instruction stri
 	if s.Completer == nil {
 		return nil, fmt.Errorf("Hero Builder model service is unavailable")
 	}
+	unlock := s.lockThread(id)
+	defer unlock()
 	thread, err := s.readThread(id)
 	if err != nil {
 		return nil, err

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -315,6 +316,30 @@ func TestSlugifyHandle(t *testing.T) {
 	assert.Equal(t, "", SlugifyHandle(""))
 	assert.True(t, heroesource.ValidHandle(SlugifyHandle("A Very Long Name That Exceeds The Handle Limit For Sure")))
 	assert.False(t, strings.Contains(SlugifyHandle("A Very Long Name That Exceeds The Handle Limit For Sure"), " "))
+}
+
+func TestConcurrentSendsDoNotCorruptTheThread(t *testing.T) {
+	service, _ := newService(t, stubResponse(t, "Draft.", validDocument("reviewer")))
+	thread, err := service.CreateThread(context.Background())
+	require.NoError(t, err)
+	// Two tabs resuming one id, or a double-submit: without a per-thread lock both
+	// append the same ordinal and the continuity check bricks the thread.
+	var wg sync.WaitGroup
+	errs := make([]error, 2)
+	for i := 0; i < 2; i++ {
+		wg.Add(1)
+		go func(i int) { defer wg.Done(); _, errs[i] = service.Send(context.Background(), thread.ID, "model-1", "go", nil) }(i)
+	}
+	wg.Wait()
+	for _, err := range errs {
+		require.NoError(t, err)
+	}
+	after, err := service.GetThread(context.Background(), thread.ID)
+	require.NoError(t, err, "the thread must stay readable after concurrent sends")
+	require.Len(t, after.Messages, 4)
+	for i, message := range after.Messages {
+		assert.Equal(t, i+1, message.Ordinal)
+	}
 }
 
 func TestSendRequiresModelAndInstruction(t *testing.T) {
