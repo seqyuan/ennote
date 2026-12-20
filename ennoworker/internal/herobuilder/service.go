@@ -231,11 +231,12 @@ func (s *Service) Send(ctx context.Context, id, modelProfileID, instruction stri
 	if err := s.appendMessage(id, Message{ID: uuid.NewString(), ThreadID: id, Ordinal: len(thread.Messages) + 2, Role: "assistant", Content: output.Message, CreatedAt: time.Now().UTC()}); err != nil {
 		return nil, err
 	}
-	if err := s.supersedePending(id); err != nil {
-		return nil, err
-	}
-	// A message-only reply (the model is clarifying) is a legal turn: no proposal.
+	// A message-only reply (the model is clarifying) keeps the last good draft
+	// visible while the conversation continues; only a new document supersedes it.
 	if output.Document != nil {
+		if err := s.supersedePending(id); err != nil {
+			return nil, err
+		}
 		proposal := s.buildProposal(ctx, id, modelProfileID, output.Document, output.Message)
 		if err := s.writeProposal(id, proposal); err != nil {
 			return nil, err

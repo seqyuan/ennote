@@ -127,6 +127,30 @@ func TestSendMessageOnlyReplyHasNoProposal(t *testing.T) {
 	assert.Len(t, thread.Messages, 2)
 }
 
+func TestClarifyingTurnKeepsTheLastDraft(t *testing.T) {
+	store := &globalsource.Store{HomeDir: t.TempDir()}
+	responses := []string{stubResponse(t, "Draft.", validDocument("reviewer")), stubResponse(t, "What should it review?", nil)}
+	call := 0
+	service := &Service{Sources: store, Completer: CompleteFunc(func(context.Context, string, string, string) (string, error) {
+		response := responses[call]
+		call++
+		return response, nil
+	})}
+	thread, err := service.CreateThread(context.Background())
+	require.NoError(t, err)
+	thread, err = service.Send(context.Background(), thread.ID, "model-1", "first", nil)
+	require.NoError(t, err)
+	require.NotNil(t, thread.Proposal)
+	draftID := thread.Proposal.ID
+
+	// A clarifying question advances the conversation but must not wipe the draft.
+	thread, err = service.Send(context.Background(), thread.ID, "model-1", "clarify", nil)
+	require.NoError(t, err)
+	require.NotNil(t, thread.Proposal, "a clarifying turn keeps the last good draft visible")
+	assert.Equal(t, draftID, thread.Proposal.ID)
+	assert.Len(t, thread.Messages, 4)
+}
+
 func TestSendInvalidDocumentBlocksContinue(t *testing.T) {
 	document := validDocument("reviewer")
 	document.Prompt = "" // ValidateForWrite rejects an empty prompt
