@@ -81,7 +81,7 @@ async function openGraphTab(page: Page) {
   await mockGraphTab(page);
   await openSession(page, { projectId: project.id, sessionId: session.id });
   await page.getByTitle("Show panel").click();
-  await page.getByRole("tab", { name: "Graphs" }).click();
+  await page.getByRole("tab", { name: "Run Monitor" }).click();
 }
 
 const card = (page: Page, name: string) => page.getByTestId("graph-run-card").filter({ hasText: name });

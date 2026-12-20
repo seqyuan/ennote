@@ -78,73 +78,73 @@ const state = (over: Partial<RightPanelState> = {}): RightPanelState => ({
 
 describe("right panel channel contract", () => {
   it("keeps only the pins once the user has pinned", () => {
-    const hydrated = initialRightPanelState(prefs({ pinnedChannels: ["tools"] }));
+    const hydrated = initialRightPanelState(prefs({ pinnedChannels: ["monitor"] }));
 
-    expect(hydrated.openChannels).toEqual(["tools"]);
-    expect(hydrated.activeChannelId).toBe("tools");
+    expect(hydrated.openChannels).toEqual(["monitor"]);
+    expect(hydrated.activeChannelId).toBe("monitor");
   });
 
   it("selects an already-open channel without touching the open set or the pins", () => {
-    const before = state({ openChannels: ["files", "graph"], activeChannelId: "files" });
-    const after = openChannel(before, "graph");
+    const before = state({ openChannels: ["files", "monitor"], activeChannelId: "files" });
+    const after = openChannel(before, "monitor");
 
-    expect(after.openChannels).toEqual(["files", "graph"]);
+    expect(after.openChannels).toEqual(["files", "monitor"]);
     expect(after.pinnedChannels).toEqual([]);
-    expect(after.activeChannelId).toBe("graph");
+    expect(after.activeChannelId).toBe("monitor");
     expect(after.open).toBe(true);
   });
 
   it("reopens a channel the user had closed, without pinning it", () => {
-    const after = openChannel(closeChannel(state(), "tools"), "tools");
+    const after = openChannel(closeChannel(state(), "monitor"), "monitor");
 
-    expect(after.openChannels).toEqual(["files", "graph", "canvas", "tools"]);
+    expect(after.openChannels).toEqual(["files", "canvas", "monitor"]);
     expect(after.pinnedChannels).toEqual([]);
-    expect(after.activeChannelId).toBe("tools");
+    expect(after.activeChannelId).toBe("monitor");
   });
 
   it("pins a channel and seeds it on the next visit", () => {
-    const after = pinChannel(state(), "graph");
-    expect(after.pinnedChannels).toEqual(["graph"]);
+    const after = pinChannel(state(), "monitor");
+    expect(after.pinnedChannels).toEqual(["monitor"]);
 
     const next = initialRightPanelState(preferencesOf(after));
-    expect(next.openChannels).toEqual(["graph"]);
-    expect(next.activeChannelId).toBe("graph");
+    expect(next.openChannels).toEqual(["monitor"]);
+    expect(next.activeChannelId).toBe("monitor");
   });
 
   it("keeps an unpinned channel open until it is closed", () => {
-    const pinned = pinChannel(state(), "graph");
-    const unpinned = unpinChannel(pinned, "graph");
+    const pinned = pinChannel(state(), "monitor");
+    const unpinned = unpinChannel(pinned, "monitor");
 
     expect(unpinned.pinnedChannels).toEqual([]);
-    expect(unpinned.openChannels).toEqual(["files", "graph", "tools", "canvas"]);
-    expect(unpinned.activeChannelId).toBe("graph");
+    expect(unpinned.openChannels).toEqual(["files", "monitor", "canvas"]);
+    expect(unpinned.activeChannelId).toBe("monitor");
   });
 
   it("keeps a channel pinned when the user closes its tab", () => {
-    const pinned = pinChannel(state(), "graph");
-    const closed = closeChannel(pinned, "graph");
+    const pinned = pinChannel(state(), "monitor");
+    const closed = closeChannel(pinned, "monitor");
 
-    expect(closed.openChannels).toEqual(["files", "tools", "canvas"]);
-    expect(closed.pinnedChannels).toEqual(["graph"]);
+    expect(closed.openChannels).toEqual(["files", "canvas"]);
+    expect(closed.pinnedChannels).toEqual(["monitor"]);
     expect(closed.open).toBe(true);
   });
 
   it("collapses the shell without touching the open set or the pins", () => {
-    const pinned = pinChannel(state({ activeChannelId: "graph" }), "graph");
+    const pinned = pinChannel(state({ activeChannelId: "monitor" }), "monitor");
     const collapsed = collapseShell(pinned);
 
     expect(collapsed.open).toBe(false);
     expect(collapsed.openChannels).toEqual(pinned.openChannels);
-    expect(collapsed.pinnedChannels).toEqual(["graph"]);
-    expect(collapsed.activeChannelId).toBe("graph");
+    expect(collapsed.pinnedChannels).toEqual(["monitor"]);
+    expect(collapsed.activeChannelId).toBe("monitor");
   });
 
   it("does not reopen the shell on hydrate when the user had collapsed it", () => {
-    const hydrated = initialRightPanelState(prefs({ pinnedChannels: ["graph"], open: false }));
+    const hydrated = initialRightPanelState(prefs({ pinnedChannels: ["monitor"], open: false }));
 
     expect(hydrated.open).toBe(false);
-    expect(hydrated.openChannels).toEqual(["graph"]);
-    expect(hydrated.activeChannelId).toBe("graph");
+    expect(hydrated.openChannels).toEqual(["monitor"]);
+    expect(hydrated.activeChannelId).toBe("monitor");
   });
 
   it("opens the shell when a file is opened from the tree or a message", () => {
@@ -152,7 +152,7 @@ describe("right panel channel contract", () => {
 
     expect(after.open).toBe(true);
     expect(after.activePanes.main).toBe(id("/workspace/main.py"));
-    expect(after.openChannels).toEqual(["files", "graph", "tools", "canvas"]);
+    expect(after.openChannels).toEqual(["files", "monitor", "canvas"]);
     expect(after.pinnedChannels).toEqual([]);
   });
 
@@ -175,7 +175,7 @@ describe("right panel channel contract", () => {
     expect(opened.activeLane).toBe("inspector");
 
     // Selecting a channel keeps the tab open, it only hands the strip back.
-    const back = openChannel(opened, "graph");
+    const back = openChannel(opened, "monitor");
     expect(back.activeLane).toBe("channel");
     expect(back.activePanes.main).toBe(id("/workspace/main.py"));
 
@@ -186,7 +186,7 @@ describe("right panel channel contract", () => {
     const reading = openInspectorTab(state(), fileRowIn("/workspace/main.py"));
     const closed = closeChannel(reading, "files");
 
-    expect(closed.openChannels).toEqual(["graph", "tools", "canvas"]);
+    expect(closed.openChannels).toEqual(["monitor", "canvas"]);
     expect(closed.activeLane).toBe("inspector");
     expect(closed.activePanes.main).toBe(id("/workspace/main.py"));
   });
@@ -223,8 +223,8 @@ describe("right panel channel contract", () => {
   });
 
   it("falls back to the next open channel when the active one is closed", () => {
-    const before = state({ openChannels: ["files", "graph", "tools"], activeChannelId: "files" });
-    expect(closeChannel(before, "files").activeChannelId).toBe("graph");
+    const before = state({ openChannels: ["files", "monitor", "canvas"], activeChannelId: "files" });
+    expect(closeChannel(before, "files").activeChannelId).toBe("monitor");
 
     const last = state({ openChannels: ["files"], activeChannelId: "files" });
     expect(closeChannel(last, "files").activeChannelId).toBeNull();
@@ -253,7 +253,7 @@ describe("remembered inspector rows", () => {
     const back = parsePreferences(legacy, "p1");
 
     expect(back.pinnedChannels).toEqual(["files"]);
-    expect(back.primaryWidths).toEqual({ files: 320, graph: 320, tools: 320, canvas: 320 });
+    expect(back.primaryWidths).toEqual({ files: 320, monitor: 320, canvas: 320 });
     expect(back.open).toBe(true);
     expect(back.inspectorTabs).toEqual([]);
     expect(back.activeInspectorId).toBeNull();
@@ -519,23 +519,23 @@ describe("shell and lane width", () => {
   it("gives each channel its own lane width", () => {
     const withFiles = setPrimaryWidth(state(), "files", 320);
     expect(withFiles.primaryWidths.files).toBe(320);
-    expect(withFiles.primaryWidths.graph).toBe(280);
+    expect(withFiles.primaryWidths.monitor).toBe(280);
 
-    const withGraph = setPrimaryWidth(withFiles, "graph", 400);
-    expect(withGraph.primaryWidths).toEqual({ files: 320, graph: 400, tools: 280, canvas: 280 });
-    expect(setPrimaryWidth(withGraph, "graph", 400)).toBe(withGraph);
+    const withMonitor = setPrimaryWidth(withFiles, "monitor", 400);
+    expect(withMonitor.primaryWidths).toEqual({ files: 320, monitor: 400, canvas: 280 });
+    expect(setPrimaryWidth(withMonitor, "monitor", 400)).toBe(withMonitor);
   });
 });
 
 describe("hydrate", () => {
   it("applies the pins and the width before the shell flag", () => {
     const hydrated = initialRightPanelState(
-      prefs({ pinnedChannels: ["tools", "files"], primaryWidth: 320, open: true }),
+      prefs({ pinnedChannels: ["monitor", "files"], primaryWidth: 320, open: true }),
     );
 
     // The width written before channels had their own becomes every channel's.
-    expect(hydrated.primaryWidths).toEqual({ files: 320, graph: 320, tools: 320, canvas: 320 });
-    expect(hydrated.openChannels).toEqual(["files", "tools"]);
+    expect(hydrated.primaryWidths).toEqual({ files: 320, monitor: 320, canvas: 320 });
+    expect(hydrated.openChannels).toEqual(["files", "monitor"]);
     expect(hydrated.activeChannelId).toBe("files");
     expect(hydrated.open).toBe(true);
   });
@@ -543,7 +543,7 @@ describe("hydrate", () => {
   it("shows every channel when a project has no pins and no shell state", () => {
     const hydrated = initialRightPanelState(prefs());
 
-    expect(hydrated.openChannels).toEqual(["files", "graph", "tools", "canvas"]);
+    expect(hydrated.openChannels).toEqual(["files", "monitor", "canvas"]);
     expect(hydrated.activeChannelId).toBe("files");
     expect(hydrated.open).toBe(false);
     expect(hydrated.activePanes).toEqual({ main: null, side: null });
@@ -557,7 +557,7 @@ describe("preferences", () => {
   });
 
   it("drops preferences that belong to another project", () => {
-    const raw = serializePreferences(prefs({ projectId: "other", pinnedChannels: ["graph"] }));
+    const raw = serializePreferences(prefs({ projectId: "other", pinnedChannels: ["monitor"] }));
 
     expect(parsePreferences(raw, "p1")).toEqual(emptyPreferences("p1"));
   });
@@ -571,27 +571,27 @@ describe("preferences", () => {
   });
 
   it("ignores channel names it does not know", () => {
-    const raw = JSON.stringify(prefs({ pinnedChannels: ["graph", "board"] as PanelChannel[] }));
+    const raw = JSON.stringify(prefs({ pinnedChannels: ["monitor", "board"] as PanelChannel[] }));
 
-    expect(parsePreferences(raw, "p1").pinnedChannels).toEqual(["graph"]);
+    expect(parsePreferences(raw, "p1").pinnedChannels).toEqual(["monitor"]);
   });
 
   it("normalises the pinned order so equal states serialise equally", () => {
-    const a = serializePreferences(prefs({ pinnedChannels: ["tools", "files", "tools"] }));
-    const b = serializePreferences(prefs({ pinnedChannels: ["files", "tools"] }));
+    const a = serializePreferences(prefs({ pinnedChannels: ["monitor", "files", "monitor"] }));
+    const b = serializePreferences(prefs({ pinnedChannels: ["files", "monitor"] }));
 
     expect(a).toBe(b);
-    expect(JSON.parse(a).pinnedChannels).toEqual(["files", "tools"]);
+    expect(JSON.parse(a).pinnedChannels).toEqual(["files", "monitor"]);
   });
 
   it("writes back only the fields the panel restores", () => {
-    const after = openChannel(pinChannel(state(), "graph"), "tools");
+    const after = openChannel(pinChannel(state(), "monitor"), "canvas");
 
     expect(preferencesOf(after)).toEqual({
       version: 1,
       projectId: "p1",
-      pinnedChannels: ["graph"],
-      primaryWidths: { files: 280, graph: 280, tools: 280, canvas: 280 },
+      pinnedChannels: ["monitor"],
+      primaryWidths: { files: 280, monitor: 280, canvas: 280 },
       open: true,
       inspectorTabs: [],
       activeInspectorIds: { main: null, side: null },
@@ -604,22 +604,22 @@ describe("preferences", () => {
 describe("canvas channel", () => {
   it("defaults the canvas width like the other channels", () => {
     expect(emptyPreferences("p1").primaryWidths).toEqual({
-      files: 280, graph: 280, tools: 280, canvas: 280,
+      files: 280, monitor: 280, canvas: 280,
     });
     expect(initialRightPanelState(prefs()).primaryWidths).toEqual({
-      files: 280, graph: 280, tools: 280, canvas: 280,
+      files: 280, monitor: 280, canvas: 280,
     });
   });
 
   it("reads a payload written before the canvas channel existed", () => {
-    // A pre-canvas payload carries widths for the original three but none for
+    // A pre-canvas payload carries widths for the original channels but none for
     // canvas; canvas falls back to the legacy/default width like the rest.
     const back = parsePreferences(JSON.stringify({
       version: 1, projectId: "p1", pinnedChannels: [], primaryWidth: 300, open: false,
-      primaryWidths: { files: 320, graph: 340, tools: 360 },
+      primaryWidths: { files: 320, monitor: 340 },
     }), "p1");
 
-    expect(back.primaryWidths).toEqual({ files: 320, graph: 340, tools: 360, canvas: 300 });
+    expect(back.primaryWidths).toEqual({ files: 320, monitor: 340, canvas: 300 });
   });
 
   it("round-trips a canvas width through serialise", () => {
@@ -643,5 +643,47 @@ describe("canvas channel", () => {
     expect(unpinned.pinnedChannels).toEqual([]);
     const closed = closeChannel(unpinned, "canvas");
     expect(closed.openChannels).not.toContain("canvas");
+  });
+});
+
+describe("Run Monitor merge migration", () => {
+  // The graph and tools channels merged into the Run Monitor. A pin or width
+  // stored for either legacy id must land on the merged channel, not be dropped:
+  // a reader who pinned Graphs or Status keeps a pin after the upgrade.
+  it("migrates a legacy graph pin to the monitor", () => {
+    const back = parsePreferences(JSON.stringify({
+      version: 1, projectId: "p1", pinnedChannels: ["graph"], primaryWidth: 280, open: false,
+    }), "p1");
+    expect(back.pinnedChannels).toEqual(["monitor"]);
+    expect(initialRightPanelState(back).openChannels).toEqual(["monitor"]);
+  });
+
+  it("migrates a legacy tools pin to the monitor", () => {
+    const back = parsePreferences(JSON.stringify({
+      version: 1, projectId: "p1", pinnedChannels: ["tools"], primaryWidth: 280, open: false,
+    }), "p1");
+    expect(back.pinnedChannels).toEqual(["monitor"]);
+  });
+
+  it("dedupes when both legacy channels were pinned", () => {
+    const back = parsePreferences(JSON.stringify({
+      version: 1, projectId: "p1", pinnedChannels: ["graph", "tools", "files"], primaryWidth: 280, open: false,
+    }), "p1");
+    expect(back.pinnedChannels).toEqual(["files", "monitor"]);
+  });
+
+  it("inherits the wider of the two legacy lane widths", () => {
+    const back = parsePreferences(JSON.stringify({
+      version: 1, projectId: "p1", pinnedChannels: [], primaryWidth: 300, open: false,
+      primaryWidths: { files: 320, graph: 340, tools: 380 },
+    }), "p1");
+    expect(back.primaryWidths).toEqual({ files: 320, monitor: 380, canvas: 300 });
+  });
+
+  it("does not recognise the legacy ids as channels anymore", () => {
+    expect(isPanelChannel("graph")).toBe(false);
+    expect(isPanelChannel("tools")).toBe(false);
+    expect(isPanelChannel("monitor")).toBe(true);
+    expect(PANEL_CHANNELS).toEqual(["files", "monitor", "canvas"]);
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { Files, LayoutGrid, Workflow, Wrench } from "lucide-react";
+import { Files, LayoutGrid, Workflow } from "lucide-react";
 
 import type { PanelChannel } from "@/lib/right-panel-channels";
 import type { Translator } from "@/lib/messages";
@@ -8,8 +8,7 @@ import { channelLabel } from "./channel-tabs";
 
 const ICONS: Record<PanelChannel, typeof Files> = {
   files: Files,
-  graph: Workflow,
-  tools: Wrench,
+  monitor: Workflow,
   canvas: LayoutGrid,
 };
 

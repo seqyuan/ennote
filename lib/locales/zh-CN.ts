@@ -475,8 +475,7 @@ export const zhCN: Record<string, string> = {
   "conversation.delegation.running": "后台运行中…",
 
   "rightPanel.files": "文件",
-  "rightPanel.graphs": "图谱",
-  "rightPanel.status": "状态",
+  "rightPanel.monitor": "运行监控",
   "rightPanel.pin": "固定此通道",
   "rightPanel.unpin": "取消固定此通道",
   "rightPanel.close": "关闭 {name}",

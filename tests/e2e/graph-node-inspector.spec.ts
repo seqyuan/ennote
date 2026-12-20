@@ -60,7 +60,7 @@ async function openGraphTab(page: Page) {
   });
   await openSession(page, { projectId: project.id, sessionId: session.id });
   await page.getByTitle("Show panel").click();
-  await page.getByRole("tab", { name: "Graphs" }).click();
+  await page.getByRole("tab", { name: "Run Monitor" }).click();
 }
 
 const card = (page: Page) => page.getByTestId("graph-run-card").filter({ hasText: "Inspected flow" });

@@ -96,6 +96,7 @@ async function mockInspector(page: Page, options: { recorded?: boolean } = {}) {
     } else if (path === `/v1/runs/${RUN}/prompt`) data = promptComposition(recorded);
     else if (path === `/v1/runs/${RUN}/mcp`) data = mcpSurface;
     else if (path === `/v1/runs/${RUN}/messages`) data = transcript;
+    else if (path === `/v1/sessions/${session.id}/graph-runs`) data = [];
     else return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: { message: path } }) });
     await fulfill(route, data);
   });
@@ -108,7 +109,7 @@ async function openInspector(page: Page, options: { recorded?: boolean } = {}) {
   // the conversation to be projected before opening the panel.
   await expect(page.getByText("the reply", { exact: true })).toBeVisible();
   await page.getByTitle("Show panel").click();
-  await page.getByRole("tab", { name: "Status" }).click();
+  await page.getByRole("tab", { name: "Run Monitor" }).click();
 }
 
 test("the inspector shows the frozen prompt composition of the run", async ({ page }) => {

@@ -479,8 +479,7 @@ export const en: Record<string, string> = {
   // The right panel's channels are the workspace surfaces beside the
   // conversation; the strip's actions sit on the channels they act on.
   "rightPanel.files": "Files",
-  "rightPanel.graphs": "Graphs",
-  "rightPanel.status": "Status",
+  "rightPanel.monitor": "Run Monitor",
   "rightPanel.pin": "Pin this channel",
   "rightPanel.unpin": "Unpin this channel",
   "rightPanel.close": "Close {name}",

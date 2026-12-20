@@ -325,6 +325,13 @@ button:disabled { cursor: default; }
   color: var(--text-dim);
   font-size: var(--text-xs);
 }
+/* The Run Monitor stacks the session summary, the graph activity and the run
+   inspector. The two flexible regions scroll independently so progress and
+   context stay on one screen without a second channel switch. */
+.monitor-channel .right-panel-summary { margin-top: 0; padding: 10px 16px; border-bottom: 1px solid var(--border); flex: 0 0 auto; }
+.monitor-graph { flex: 1 1 45%; min-height: 120px; display: flex; flex-direction: column; border-bottom: 1px solid var(--border); }
+.monitor-graph > * { flex: 1; min-height: 0; }
+.monitor-inspector { flex: 1 1 55%; min-height: 0; overflow-y: auto; }
 
 /* The Canvas channel: one card per pinned artifact. The card opens the artifact
    in the inspector lane; the unpin control is a sibling button, so unpinning

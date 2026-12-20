@@ -34,10 +34,10 @@ export { INSPECTOR_PANES } from "./inspector-tabs";
 export type { InspectorPane } from "./inspector-tabs";
 
 /** A channel the panel keeps open beside the inspector lane. */
-export type PanelChannel = "files" | "graph" | "tools" | "canvas";
+export type PanelChannel = "files" | "monitor" | "canvas";
 
 /** Every channel, in tab-strip order. */
-export const PANEL_CHANNELS: readonly PanelChannel[] = ["files", "graph", "tools", "canvas"];
+export const PANEL_CHANNELS: readonly PanelChannel[] = ["files", "monitor", "canvas"];
 
 /** Whether a persisted value names a channel this build knows. */
 export function isPanelChannel(value: unknown): value is PanelChannel {
@@ -148,7 +148,7 @@ export function emptyPreferences(projectId: string): RightPanelPreferencesV1 {
     version: 1,
     projectId,
     pinnedChannels: [],
-    primaryWidths: { files: PRIMARY_DEFAULT_WIDTH, graph: PRIMARY_DEFAULT_WIDTH, tools: PRIMARY_DEFAULT_WIDTH, canvas: PRIMARY_DEFAULT_WIDTH },
+    primaryWidths: { files: PRIMARY_DEFAULT_WIDTH, monitor: PRIMARY_DEFAULT_WIDTH, canvas: PRIMARY_DEFAULT_WIDTH },
     open: false,
     inspectorTabs: [],
     activeInspectorId: null,
@@ -159,6 +159,13 @@ export function emptyPreferences(projectId: string): RightPanelPreferencesV1 {
 /** Dedupe and order the pins so equal states serialise to equal strings. */
 function normalizeChannels(channels: readonly PanelChannel[]): PanelChannel[] {
   return PANEL_CHANNELS.filter((channel) => channels.includes(channel));
+}
+
+/** The graph and tools channels merged into the Run Monitor. A stored pin for
+ * either legacy id belongs to the merged channel now, so a reader who pinned
+ * Graphs or Status keeps a pin instead of losing it on the upgrade. */
+function migrateChannelId(value: unknown): unknown {
+  return value === "graph" || value === "tools" ? "monitor" : value;
 }
 
 /**
@@ -186,22 +193,23 @@ export function parsePreferences(raw: string | null, projectId: string): RightPa
   // A malformed field costs that field, not the row: discarding everything here
   // would let one bad write take the Project's pins, width and shell with it.
   const pinnedChannels = Array.isArray(row.pinnedChannels)
-    ? normalizeChannels(row.pinnedChannels.filter(isPanelChannel))
+    ? normalizeChannels(row.pinnedChannels.map(migrateChannelId).filter(isPanelChannel))
     : [];
   // The single width this Project used to carry becomes every channel's starting
   // point; a channel absent from `primaryWidths` falls back to it.
   const legacyWidth = typeof row.primaryWidth === "number" && Number.isFinite(row.primaryWidth)
     ? row.primaryWidth
     : PRIMARY_DEFAULT_WIDTH;
+  // Read as a loose record: a payload written before the merge still carries the
+  // graph/tools widths the Run Monitor now inherits.
   const storedWidths = (typeof row.primaryWidths === "object" && row.primaryWidths !== null)
-    ? row.primaryWidths
+    ? row.primaryWidths as Record<string, unknown>
     : {};
   const primaryWidths = {
     files: widthOf(storedWidths.files, legacyWidth),
-    graph: widthOf(storedWidths.graph, legacyWidth),
-    tools: widthOf(storedWidths.tools, legacyWidth),
+    monitor: widthOf(storedWidths.monitor, Math.max(widthOf(storedWidths.graph, legacyWidth), widthOf(storedWidths.tools, legacyWidth))),
     // A payload written before the canvas channel existed has no canvas width;
-    // it falls back to the same legacy/default width as the other three.
+    // it falls back to the same legacy/default width as the others.
     canvas: widthOf(storedWidths.canvas, legacyWidth),
   };
   const inspectorTabs = parseInspectorTabRows(row.inspectorTabs, projectId);
@@ -242,8 +250,7 @@ export function serializePreferences(preferences: RightPanelPreferencesV1): stri
     pinnedChannels: normalizeChannels(preferences.pinnedChannels),
     primaryWidths: {
       files: widthOf(preferences.primaryWidths?.files, PRIMARY_DEFAULT_WIDTH),
-      graph: widthOf(preferences.primaryWidths?.graph, PRIMARY_DEFAULT_WIDTH),
-      tools: widthOf(preferences.primaryWidths?.tools, PRIMARY_DEFAULT_WIDTH),
+      monitor: widthOf(preferences.primaryWidths?.monitor, PRIMARY_DEFAULT_WIDTH),
       canvas: widthOf(preferences.primaryWidths?.canvas, PRIMARY_DEFAULT_WIDTH),
     },
     open: preferences.open,
@@ -300,8 +307,7 @@ export function initialRightPanelState(preferences: RightPanelPreferencesV1): Ri
       // A Project that predates per-channel widths has one number for all three;
       // it is their starting point until each channel is dragged on its own.
       files: widthOf(preferences.primaryWidths?.files, widthOf(preferences.primaryWidth, PRIMARY_DEFAULT_WIDTH)),
-      graph: widthOf(preferences.primaryWidths?.graph, widthOf(preferences.primaryWidth, PRIMARY_DEFAULT_WIDTH)),
-      tools: widthOf(preferences.primaryWidths?.tools, widthOf(preferences.primaryWidth, PRIMARY_DEFAULT_WIDTH)),
+      monitor: widthOf(preferences.primaryWidths?.monitor, widthOf(preferences.primaryWidth, PRIMARY_DEFAULT_WIDTH)),
       canvas: widthOf(preferences.primaryWidths?.canvas, widthOf(preferences.primaryWidth, PRIMARY_DEFAULT_WIDTH)),
     },
     navigatorHidden: preferences.navigatorHidden === true,
@@ -362,8 +368,7 @@ export function preferencesOf(state: RightPanelState): RightPanelPreferencesV1 {
     pinnedChannels: normalizeChannels(state.pinnedChannels),
     primaryWidths: {
       files: widthOf(state.primaryWidths.files, PRIMARY_DEFAULT_WIDTH),
-      graph: widthOf(state.primaryWidths.graph, PRIMARY_DEFAULT_WIDTH),
-      tools: widthOf(state.primaryWidths.tools, PRIMARY_DEFAULT_WIDTH),
+      monitor: widthOf(state.primaryWidths.monitor, PRIMARY_DEFAULT_WIDTH),
       canvas: widthOf(state.primaryWidths.canvas, PRIMARY_DEFAULT_WIDTH),
     },
     open: state.open,

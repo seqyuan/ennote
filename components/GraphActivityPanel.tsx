@@ -56,10 +56,12 @@ function verdictTitle(t: Translator, verdict: AcceptanceVerdict): string {
  * card; the most recent run is expanded by default. Running runs poll while
  * active so task progress stays live without an SSE subscription.
  */
-export function GraphActivityPanel({ sessionId, onCount }: {
+export function GraphActivityPanel({ sessionId, onCount, onInspectRun }: {
   sessionId: string | null;
   /** How many runs this session has, reported so the tab can carry the number. */
   onCount?: (count: number) => void;
+  /** A node opened: the Run Monitor inspects that node's child Run. */
+  onInspectRun?: (runId: string) => void;
 }) {
   const t = useT();
   const [runs, setRuns] = useState<RunAgentFlow[]>([]);
@@ -181,6 +183,7 @@ export function GraphActivityPanel({ sessionId, onCount }: {
                 return run.runId ?? null;
               })}
               nodesLoading={expanded === run.runId && nodes[run.runId ?? ""] === undefined}
+              onInspectRun={onInspectRun}
               t={t}
             />
           ))
@@ -190,12 +193,13 @@ export function GraphActivityPanel({ sessionId, onCount }: {
   );
 }
 
-function RunCard({ run, nodes, expanded, onToggle, nodesLoading, t }: {
+function RunCard({ run, nodes, expanded, onToggle, nodesLoading, onInspectRun, t }: {
   run: RunAgentFlow;
   nodes: RunAgentFlowNode[];
   expanded: boolean;
   onToggle: () => void;
   nodesLoading: boolean;
+  onInspectRun?: (runId: string) => void;
   t: Translator;
 }) {
   const state = run.state;
@@ -261,7 +265,10 @@ function RunCard({ run, nodes, expanded, onToggle, nodesLoading, t }: {
                       className={styles.nodeRow}
                       data-expanded={nodeExpanded || undefined}
                       aria-expanded={nodeExpanded}
-                      onClick={() => setExpandedNode((current) => (current === handle ? null : handle))}
+                      onClick={() => {
+                        if (expandedNode !== handle && node.childRunId) onInspectRun?.(node.childRunId);
+                        setExpandedNode((current) => (current === handle ? null : handle));
+                      }}
                     >
                       <span className={styles.nodeDot} data-node-state={node.terminalState} />
                       <span className={styles.nodeName}>

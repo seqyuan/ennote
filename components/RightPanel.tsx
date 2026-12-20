@@ -10,8 +10,7 @@ import { RightPanelLanes } from "./RightPanelLanes";
 import { channelTabs } from "./right-panel/channel-tabs";
 import { ChannelLauncher } from "./right-panel/ChannelLauncher";
 import { FilesChannel } from "./right-panel/FilesChannel";
-import { GraphsChannel } from "./right-panel/GraphsChannel";
-import { StatusChannel } from "./right-panel/StatusChannel";
+import { MonitorChannel } from "./right-panel/MonitorChannel";
 import { CanvasChannel } from "./right-panel/CanvasChannel";
 import { useT } from "@/components/LocaleProvider";
 import type { useRightPanel } from "@/hooks/useRightPanel";
@@ -128,20 +127,16 @@ export function RightPanel(props: {
           onPreviewFile={onPreviewFile}
         />
       </div>
-      {activeChannelId === "graph" && (
-        <GraphsChannel
+      {activeChannelId === "monitor" && (
+        <MonitorChannel
           sessionId={selectedSession}
-          onCount={(count) => setGraphRuns({ session: selectedSession, count })}
-        />
-      )}
-      {activeChannelId === "tools" && (
-        <StatusChannel
           runId={inspectorRunId}
           selectedSession={selectedSession}
           sessionTitle={sessionTitle}
           activeRun={activeRun}
           status={status}
           permissionMode={permissionMode}
+          onCount={(count) => setGraphRuns({ session: selectedSession, count })}
         />
       )}
       {activeChannelId === "canvas" && (
@@ -161,8 +156,10 @@ export function RightPanel(props: {
   // What each channel has to say about itself. The count is reported by the
   // channel that fetched it, so the strip adds no request of its own.
   const signals = {
-    graph: { count: graphRuns?.session === selectedSession ? graphRuns.count : undefined },
-    tools: { attention: statusNeedsHuman(status) },
+    monitor: {
+      count: graphRuns?.session === selectedSession ? graphRuns.count : undefined,
+      attention: statusNeedsHuman(status),
+    },
   } as const;
 
   // Each pane draws its own selection. A row the current Project does not own is
@@ -338,4 +335,4 @@ export function RightPanel(props: {
 
 // The summary lives with the channel that draws it; it stays exported here
 // because it is the panel's public half for the status render test.
-export { RightPanelSummary } from "./right-panel/StatusChannel";
+export { RightPanelSummary } from "./right-panel/MonitorChannel";

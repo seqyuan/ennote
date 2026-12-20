@@ -164,7 +164,7 @@ test("a medium panel slides the navigator over the preview", async ({ page }) =>
 
   // Picking a channel answers what the navigator was opened for, so it parks again
   // and the preview's lane is left as it was.
-  await navigator.getByRole("tab", { name: "Graphs" }).click();
+  await navigator.getByRole("tab", { name: "Run Monitor" }).click();
   await expect(navigator).toHaveAttribute("data-parked", "true");
   await expect(page.locator(".file-code")).toContainText("ready");
 });
@@ -177,7 +177,7 @@ test("a narrow panel keeps the single tab strip", async ({ page }) => {
   await page.getByTitle("Show panel").click();
 
   // Below 960 the panel is a drawer, so it is the single strip whatever its width.
-  await expect(page.getByRole("tab", { name: "Graphs" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Run Monitor" })).toBeVisible();
   await expect(page.getByTestId("right-panel-lanes")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Back to conversation" })).toBeVisible();
 });
@@ -189,16 +189,16 @@ test("closing a channel narrows the strip, pinning decides what returns", async 
   await selectProject(page, project.name);
   await page.getByTitle("Show panel").click();
 
-  await expect(page.getByRole("tab", { name: "Status" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Canvas" })).toBeVisible();
 
   // Closing a channel removes it from this visit and leaves the others alone.
-  await page.getByRole("button", { name: "Close Status" }).click();
-  await expect(page.getByRole("tab", { name: "Status" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Close Canvas" }).click();
+  await expect(page.getByRole("tab", { name: "Canvas" })).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Files" })).toBeVisible();
 
   // The add control brings back exactly the channel that is missing.
   await page.getByRole("button", { name: "Add a channel" }).click();
-  await expect(page.getByRole("tab", { name: "Status" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Canvas" })).toBeVisible();
 
   // Pin acts on the selected channel, which the add control just selected.
   await expect(page.getByRole("button", { name: "Pin this channel" })).toHaveAttribute("aria-pressed", "false");
@@ -208,7 +208,7 @@ test("closing a channel narrows the strip, pinning decides what returns", async 
   // A pin is the restore set: after a reload the strip is exactly what was pinned,
   // and the channels that were never pinned are not brought back.
   await page.reload();
-  await expect(page.getByRole("tab", { name: "Status" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Canvas" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Files" })).toHaveCount(0);
 });
 
@@ -236,15 +236,15 @@ test("closing every channel leaves a launcher instead of an empty lane", async (
   await selectProject(page, project.name);
   await page.getByTitle("Show panel").click();
 
-  for (const name of ["Files", "Graphs", "Status", "Canvas"]) {
+  for (const name of ["Files", "Run Monitor", "Canvas"]) {
     await page.getByRole("button", { name: `Close ${name}` }).click();
   }
 
   // The strip has nothing left, so the lane offers the way back.
   const launcher = page.getByRole("group", { name: /Choose a channel/ });
   await expect(launcher).toBeVisible();
-  await launcher.getByRole("button", { name: "Graphs" }).click();
-  await expect(page.getByRole("tab", { name: "Graphs" })).toBeVisible();
+  await launcher.getByRole("button", { name: "Run Monitor" }).click();
+  await expect(page.getByRole("tab", { name: "Run Monitor" })).toBeVisible();
 });
 
 test("unpinning leaves the channel open but stops restoring it", async ({ page }) => {
@@ -267,8 +267,8 @@ test("unpinning leaves the channel open but stops restoring it", async ({ page }
   await page.reload();
   // No pin is left, so the next visit falls back to the default set of all three.
   await expect(page.getByRole("tab", { name: "Files" })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Graphs" })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Status" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Run Monitor" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Canvas" })).toBeVisible();
 });
 
 test("a pinned channel does not reopen a shell the reader collapsed", async ({ page }) => {
@@ -625,7 +625,7 @@ test("each channel keeps its own lane width", async ({ page }) => {
   expect(filesWidth).toBeGreaterThan(300);
 
   // Graphs gets its own width: switching channels must not inherit the tree's.
-  await page.getByRole("tab", { name: "Graphs" }).click();
+  await page.getByRole("tab", { name: "Run Monitor" }).click();
   await page.getByRole("tab", { name: "Files" }).click();
   await expect.poll(async () => (await page.getByTestId("right-panel-primary").boundingBox())?.width ?? 0)
     .toBeGreaterThan(300);
@@ -657,8 +657,8 @@ test("a channel's tab carries what it has to say", async ({ page }) => {
   await page.getByTitle("Show panel").click();
 
   // The count comes from the channel itself, on the tab, in the strip.
-  await page.getByRole("tab", { name: "Graphs" }).click();
-  await expect(page.getByRole("tab", { name: /Graphs 2 runs/ })).toBeVisible();
+  await page.getByRole("tab", { name: "Run Monitor" }).click();
+  await expect(page.getByRole("tab", { name: /Run Monitor 2 runs/ })).toBeVisible();
 });
 
 test("a file opens to the side and the two are compared", async ({ page }) => {

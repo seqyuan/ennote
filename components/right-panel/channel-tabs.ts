@@ -11,15 +11,13 @@ import type { Translator } from "@/lib/messages";
  */
 const LABEL_KEYS: Record<PanelChannel, string> = {
   files: "rightPanel.files",
-  graph: "rightPanel.graphs",
-  tools: "rightPanel.status",
+  monitor: "rightPanel.monitor",
   canvas: "rightPanel.canvas",
 };
 
 const ICONS: Record<PanelChannel, Tab["icon"]> = {
   files: "files",
-  graph: "graph",
-  tools: "tools",
+  monitor: "graph",
   canvas: "canvas",
 };
 
