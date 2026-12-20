@@ -26,8 +26,8 @@ import (
 	"github.com/seqyuan/ennote/ennoworker/internal/globalsource"
 	"github.com/seqyuan/ennote/ennoworker/internal/graphbuilder"
 	"github.com/seqyuan/ennote/ennoworker/internal/graphrun"
-	"github.com/seqyuan/ennote/ennoworker/internal/heroesource"
 	"github.com/seqyuan/ennote/ennoworker/internal/herobuilder"
+	"github.com/seqyuan/ennote/ennoworker/internal/heroesource"
 	"github.com/seqyuan/ennote/ennoworker/internal/packinstall"
 	"github.com/seqyuan/ennote/ennoworker/internal/projectstore"
 	"github.com/seqyuan/ennote/ennoworker/internal/prompts"
@@ -2059,11 +2059,11 @@ func TestContractSamples(t *testing.T) {
 			document := &heroesource.Document{
 				SchemaVersion: 1, Handle: "contract-reviewer", Name: "Contract Reviewer", Description: "Reviews a change",
 				Positioning: "Use after a change is ready.", Icon: "bot", Color: "neutral",
-				Model: heroesource.ModelBinding{Ref: "anthropic/claude-sonnet-4", ThinkingEffort: domain.ThinkingDefault, Fallbacks: []string{}},
+				Model:  heroesource.ModelBinding{Ref: "anthropic/claude-sonnet-4", ThinkingEffort: domain.ThinkingDefault, Fallbacks: []string{}},
 				Skills: []heroesource.SkillBinding{}, Authority: heroesource.AuthorityReadOnly, PermissionCeiling: domain.PermissionDiscuss,
-				AllowedTools: []string{"read", "grep"},
-				Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextRoom, AllowedModes: []domain.HeroContextMode{domain.HeroContextRoom, domain.HeroContextTask}, OwnExecutionContinuity: domain.HeroContinuityNone},
-				Delegation: heroesource.DelegationPolicy{Admission: domain.DelegationAutoWithinBudget, AllowedCallerKinds: []string{"host"}, AllowedStrategies: []string{"single"}, MaxInvocationsPerParentRun: 4, MaxConcurrentInstances: 2, BudgetCeiling: heroesource.DelegationBudgetCeiling{MaxModelCalls: 4, MaxToolCalls: 8, MaxTotalTokens: 20000, MaxOutputTokens: 4000, MaxCostUSDMicros: 100000, MaxWallTimeMS: 120000}},
+				AllowedTools:   []string{"read", "grep"},
+				Context:        heroesource.ContextPolicy{DefaultMode: domain.HeroContextRoom, AllowedModes: []domain.HeroContextMode{domain.HeroContextRoom, domain.HeroContextTask}, OwnExecutionContinuity: domain.HeroContinuityNone},
+				Delegation:     heroesource.DelegationPolicy{Admission: domain.DelegationAutoWithinBudget, AllowedCallerKinds: []string{"host"}, AllowedStrategies: []string{"single"}, MaxInvocationsPerParentRun: 4, MaxConcurrentInstances: 2, BudgetCeiling: heroesource.DelegationBudgetCeiling{MaxModelCalls: 4, MaxToolCalls: 8, MaxTotalTokens: 20000, MaxOutputTokens: 4000, MaxCostUSDMicros: 100000, MaxWallTimeMS: 120000}},
 				OutputContract: "text-v1", MaxLoopIterations: 8, Prompt: "Review evidence independently.",
 			}
 			encoded, _ := json.Marshal(struct {

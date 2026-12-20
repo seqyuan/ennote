@@ -70,16 +70,16 @@ type Message struct {
 // ReportedDiagnostics and the publish report never block — they inform. This is
 // the same two-tier split the Graph Builder uses for Apply vs. publish.
 type Proposal struct {
-	ID                          string                `json:"id"`
-	ThreadID                    string                `json:"threadId"`
-	Document                    *heroesource.Document `json:"document"`
-	Summary                     string                `json:"summary"`
-	Status                      string                `json:"status"`
-	Diagnostics                 []Diagnostic          `json:"diagnostics"`
-	ReportedDiagnostics         []Diagnostic          `json:"reportedDiagnostics,omitempty"`
-	PublishDiagnostics          []Diagnostic          `json:"publishDiagnostics,omitempty"`
-	PublishDiagnosticsUnavailable string              `json:"publishDiagnosticsUnavailable,omitempty"`
-	CreatedAt                   time.Time             `json:"createdAt"`
+	ID                            string                `json:"id"`
+	ThreadID                      string                `json:"threadId"`
+	Document                      *heroesource.Document `json:"document"`
+	Summary                       string                `json:"summary"`
+	Status                        string                `json:"status"`
+	Diagnostics                   []Diagnostic          `json:"diagnostics"`
+	ReportedDiagnostics           []Diagnostic          `json:"reportedDiagnostics,omitempty"`
+	PublishDiagnostics            []Diagnostic          `json:"publishDiagnostics,omitempty"`
+	PublishDiagnosticsUnavailable string                `json:"publishDiagnosticsUnavailable,omitempty"`
+	CreatedAt                     time.Time             `json:"createdAt"`
 }
 
 type Thread struct {

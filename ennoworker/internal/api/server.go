@@ -138,7 +138,7 @@ type Server struct {
 	GraphBuilder        *graphbuilder.Service
 	// HeroBuilder is the conversational Hero-creation surface. Nil disables it
 	// with a 503 instead of panicking; local manual authoring is unaffected.
-	HeroBuilder         *herobuilder.Service
+	HeroBuilder *herobuilder.Service
 	// Packs installs, lists, and removes Agent Packs (S2a). Nil disables the
 	// install surface with a 503 instead of panicking or half-installing.
 	Packs *packinstall.Service
