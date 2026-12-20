@@ -6,7 +6,8 @@ const provider = { id: "provider", name: "anthropic", providerType: "openai-comp
 const model = { id: "model", providerId: provider.id, modelName: "sonnet", displayName: "Sonnet", contextWindow: 32000, maxOutputTokens: 4096, supportsVision: true, supportsToolUse: true, supportsThinking: true, thinkingDialect: "openai_reasoning_effort", supportedThinkingEfforts: ["default"], isDefault: true, status: "active", createdAt: now, updatedAt: now };
 const baseDocument = {
   schemaVersion: 1, handle: "reviewer", name: "Reviewer", description: "Original description", positioning: "", icon: "bot", color: "neutral",
-  model: { ref: "anthropic/sonnet", thinkingEffort: "default", fallbacks: [] }, skills: [], authority: "read_only", permissionCeiling: "discuss", allowedTools: ["read"],
+  // The ref the editor resolves against the mocked catalog: providerId/modelName.
+  model: { ref: "provider/sonnet", thinkingEffort: "default", fallbacks: [] }, skills: [], authority: "read_only", permissionCeiling: "discuss", allowedTools: ["read"],
   context: { defaultMode: "room", allowedModes: ["room", "fresh"], ownExecutionContinuity: "none" },
   delegation: { admission: "approval_required", allowedCallerKinds: ["host"], allowedStrategies: ["single"], maxInvocationsPerParentRun: 1, maxConcurrentInstances: 1, budgetCeiling: { maxModelCalls: 4, maxToolCalls: 8, maxTotalTokens: 20000, maxOutputTokens: 4000, maxCostUsdMicros: 100000, maxWallTimeMs: 120000 } },
   outputContract: "text-v1", maxLoopIterations: 8, prompt: "Review independently.",

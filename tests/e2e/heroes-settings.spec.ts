@@ -8,7 +8,8 @@ const model = { id: "model-role", providerId: provider.id, modelName: "role-mode
 function documentFixture() {
   return {
     schemaVersion: 1, handle: "security-reviewer", name: "Security Reviewer", description: "Independent review", positioning: "Use after trust-boundary changes.", icon: "shield-check", color: "neutral",
-    model: { ref: "anthropic/role-model", thinkingEffort: "medium", fallbacks: [] }, skills: [{ id: "global/web-search", mode: "available" }],
+    // providerId/modelName of the mocked model profile, so the editor can save.
+    model: { ref: "provider/role-model", thinkingEffort: "medium", fallbacks: [] }, skills: [{ id: "global/web-search", mode: "available" }],
     authority: "read_only", permissionCeiling: "discuss", allowedTools: ["read", "grep"],
     context: { defaultMode: "room", allowedModes: ["room", "fresh"], ownExecutionContinuity: "none" },
     delegation: { admission: "approval_required", allowedCallerKinds: ["host"], allowedStrategies: ["single"], maxInvocationsPerParentRun: 1, maxConcurrentInstances: 1, budgetCeiling: { maxModelCalls: 4, maxToolCalls: 8, maxTotalTokens: 20000, maxOutputTokens: 4000, maxCostUsdMicros: 100000, maxWallTimeMs: 120000 } },
@@ -193,6 +194,61 @@ test("a template seeds a draft with its tools and prompt, and says where they ca
   await expect.poll(() => created).toBeTruthy();
   expect((created as { authority: string }).authority).toBe("read_only");
   expect(created).toMatchObject({ permissionCeiling: "discuss", allowedTools: ["read", "ls", "grep", "find", "git_readonly"] });
+});
+
+test("archiving takes a Hero out of the catalog, and the archive restores or deletes it", async ({ page }) => {
+  const digest = "sha256:" + "f".repeat(64);
+  const calls: string[] = [];
+  let archived = false;
+  await page.route("**/api/worker/v1/**", async (route) => {
+    const path = new URL(route.request().url()).pathname.replace("/api/worker", "");
+    const query = new URL(route.request().url()).search;
+    if (await tryFulfillHarnessRoutes(route)) return;
+    const method = route.request().method();
+    if (path === "/v1/projects") return fulfill(route, []);
+    if (path === "/v1/provider-profiles") return fulfill(route, [provider]);
+    if (path === "/v1/model-profiles") return fulfill(route, [model]);
+    if (path === "/v1/policy-profiles") return fulfill(route, []);
+    if (path === "/v1/skills") return fulfill(route, { skills: [], diagnostics: [] });
+    if (path === "/v1/global-heroes" && method === "GET") {
+      // ?archived=1 reads the archive; the two lists never overlap.
+      const row = { id: "security-reviewer", name: "Security Reviewer", path: "/home/heroes/security-reviewer/hero.md", digest };
+      return fulfill(route, query.includes("archived=1") ? (archived ? [row] : []) : (archived ? [] : [row]));
+    }
+    if (path === "/v1/global-heroes/security-reviewer" && method === "GET") {
+      return fulfill(route, { id: "security-reviewer", name: "Security Reviewer", path: "/home/heroes/security-reviewer/hero.md", digest, document: documentFixture() });
+    }
+    if (path === "/v1/global-heroes/security-reviewer/archive" || path === "/v1/global-heroes/security-reviewer/restore") {
+      calls.push(path);
+      archived = path.endsWith("/archive");
+      return fulfill(route, { heroId: "security-reviewer", archived });
+    }
+    return route.abort();
+  });
+  await page.goto("/heroes");
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Security Reviewer");
+
+  // Archive asks first: it removes the Hero from new Runs, which is not
+  // something to do on a stray click.
+  await page.getByRole("button", { name: "Archive", exact: true }).click();
+  const confirm = page.getByRole("dialog", { name: "Archive “Security Reviewer”?" });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole("button", { name: "Archive", exact: true }).click();
+  await expect.poll(() => calls.length).toBe(1);
+  // Gone from the catalog the aside lists.
+  await expect(page.getByRole("option", { name: /Security Reviewer/ })).toHaveCount(0);
+
+  // The Archived filter reads the archive and offers the two ways back.
+  await page.getByRole("button", { name: "Archived", exact: true }).click();
+  const row = page.getByRole("listitem").filter({ hasText: "Security Reviewer" });
+  await expect(row).toBeVisible();
+  await row.getByRole("button", { name: "Restore Security Reviewer" }).click();
+  await expect.poll(() => calls.length).toBe(2);
+  await expect(page.getByText("No archived Heroes")).toBeVisible();
+
+  // Back on the catalog, the Hero is offered again.
+  await page.getByRole("button", { name: "Current", exact: true }).click();
+  await expect(page.getByRole("option", { name: /Security Reviewer/ })).toBeVisible();
 });
 
 for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {

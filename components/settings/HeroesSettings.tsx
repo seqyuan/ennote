@@ -6,9 +6,12 @@ import { modelOptions } from "@/components/graphs/types";
 import { useT } from "@/components/LocaleProvider";
 import { useOverlayLayer } from "@/hooks/useOverlayLayer";
 import { SettingsLoading } from "@/components/settings/SettingsPrimitives";
-import { HeroDiffDialog, HeroLeaveDialog } from "@/components/settings/HeroDialogs";
+import { HeroConfirmDialog, HeroDiffDialog, HeroLeaveDialog } from "@/components/settings/HeroDialogs";
+import { HeroArchivedPanel } from "@/components/settings/HeroArchivedPanel";
 import { HeroStartPanel } from "@/components/settings/HeroStartPanel";
 import { HeroToolsField } from "@/components/settings/HeroToolsField";
+import { HeroSkillsField } from "@/components/settings/HeroSkillsField";
+import { HeroContextModesField } from "@/components/settings/HeroContextModesField";
 import { HeroIdentityFields } from "@/components/settings/HeroIdentityFields";
 import { heroFromTemplate, type HeroTemplate } from "@/components/settings/hero-templates";
 import type { ModelProfile } from "@/components/settings/types";
@@ -53,6 +56,12 @@ export function HeroesSettings({ models, setError }: {
   // `heroes` array during the first fetch would flash the starting point at a
   // catalog that is merely still loading.
   const [loaded, setLoaded] = useState(false);
+  // The list's Archive filter. Archived Heroes live in their own directory and
+  // are read by a separate query, so this swaps what the aside shows rather than
+  // filtering an array.
+  const [archived, setArchived] = useState(false);
+  // Set while the archive confirmation is open.
+  const [archiving, setArchiving] = useState(false);
   const [handleTouched, setHandleTouched] = useState(false);
   const [skills, setSkills] = useState<CatalogSkill[]>([]);
   const [query, setQuery] = useState("");
@@ -258,6 +267,26 @@ export function HeroesSettings({ models, setError }: {
     }
   };
 
+  // Archiving takes the Hero out of the composer and out of new Runs; the Runs
+  // that already started keep the configuration they froze, so there is no
+  // count to interrupt — the confirmation says exactly that.
+  const archive = async () => {
+    if (!detail || busy) return;
+    setArchiving(false);
+    setBusy("publishing");
+    try {
+      await apiFetch(`/v1/global-heroes/${encodeURIComponent(detail.id)}/archive`, { method: "POST" });
+      setError(null);
+      setSelected(null);
+      setDetail(null);
+      await refresh();
+    } catch (reason) {
+      setError((reason as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const publish = async () => {
     if (!detail || busy) return;
     setBusy("publishing");
@@ -353,14 +382,6 @@ export function HeroesSettings({ models, setError }: {
 
   const visible = heroes.filter((hero) => `${hero.name} ${hero.id}`.toLowerCase().includes(query.trim().toLowerCase()));
   const saveState = heroSaveState(busy === "saving", dirtyTick);
-  // Bound skills the catalog no longer lists still render, so a binding is never
-  // silently dropped from the screen.
-  const skillRows: CatalogSkill[] = [
-    ...skills,
-    ...(activeDoc?.skills ?? [])
-      .filter((binding) => !skills.some((skill) => skill.skillId === binding.id))
-      .map((binding) => ({ skillId: binding.id, name: binding.id, description: "" })),
-  ];
   // The reference list first, then any name the document carries that the
   // registry does not know: a saved binding is never silently hidden, and the
   // author can still uncheck it.
@@ -378,11 +399,19 @@ export function HeroesSettings({ models, setError }: {
     <div className={`global-heroes ${selected || isDraft || choosing ? "has-selection" : ""}`}>
       <aside className="global-heroes-list">
         <header><div><strong>{t("settings.heroes.catalog")}</strong><span>{t("settings.heroes.globalCount", { count: heroes.length })}</span></div><button type="button" onClick={() => { setChoosing(true); setDraft(null); setSelected(null); setDetail(null); }} aria-label={t("settings.heroes.addAria")}><Plus size={18} /></button></header>
-        <label className="global-hero-search"><Search size={15} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("settings.heroes.searchPlaceholder")} /></label>
-        <div role="listbox" aria-label={t("settings.heroes.listAria")}>
-          {visible.map((hero) => <button key={hero.id} type="button" role="option" aria-selected={selected === hero.id} onClick={() => void openHero(hero.id)}><Bot size={17} /><span><strong>{hero.name}</strong><code>{hero.id}</code>{hero.error && <small>{hero.error}</small>}</span><FileText size={14} /></button>)}
-          {visible.length === 0 && <div className="heroes-empty">{t("settings.heroes.empty")}</div>}
+        <div className="heroes-filter" role="group" aria-label={t("settings.heroes.listFilterAria")}>
+          <button type="button" aria-pressed={!archived} onClick={() => { setArchived(false); }}>{t("settings.heroes.filterActive")}</button>
+          <button type="button" aria-pressed={archived} onClick={() => { setArchived(true); setSelected(null); setDetail(null); setDraft(null); setChoosing(false); }}>{t("settings.heroes.filterArchived")}</button>
         </div>
+        {archived
+          ? <HeroArchivedPanel onError={setError} onChanged={() => void refresh()} />
+          : <>
+            <label className="global-hero-search"><Search size={15} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("settings.heroes.searchPlaceholder")} /></label>
+            <div role="listbox" aria-label={t("settings.heroes.listAria")}>
+              {visible.map((hero) => <button key={hero.id} type="button" role="option" aria-selected={selected === hero.id} onClick={() => void openHero(hero.id)}><Bot size={17} /><span><strong>{hero.name}</strong><code>{hero.id}</code>{hero.error && <small>{hero.error}</small>}</span><FileText size={14} /></button>)}
+              {visible.length === 0 && <div className="heroes-empty">{t("settings.heroes.empty")}</div>}
+            </div>
+          </>}
       </aside>
 
       <section className="global-hero-detail">
@@ -407,6 +436,7 @@ export function HeroesSettings({ models, setError }: {
                 : saveState === "unsaved" ? <span className="is-dirty"><Pencil size={14} /> {t("settings.heroes.unsaved")}</span>
                 : <span><Check size={14} /> {t("settings.heroes.saved")}</span>}
               {!isDraft && <button type="button" onClick={() => void publish()} disabled={Boolean(busy) || conflict}>{busy === "publishing" ? t("settings.heroes.publishing") : t("settings.heroes.publish")}</button>}
+              {!isDraft && <button type="button" className="is-secondary" onClick={() => setArchiving(true)} disabled={Boolean(busy) || conflict}>{t("settings.heroes.archive")}</button>}
             </div>
           </header>
           <div className="global-hero-form">
@@ -445,41 +475,10 @@ export function HeroesSettings({ models, setError }: {
                 </div>
                 <p className="global-hero-hint">{t(`permission.${activeDoc.permissionCeiling}.description`)}</p>
               </div>
-              <div className="global-hero-skills wide">
-                <span>{t("settings.heroes.skills")}</span>
-                {skillRows.length === 0 ? <p className="global-hero-hint">{t("settings.heroes.skillsEmpty")}</p> : (
-                  <div className="global-hero-skill-list" role="group" aria-label={t("settings.heroes.skills")}>
-                    {skillRows.map((skill) => {
-                      const binding = activeDoc.skills.find((candidate) => candidate.id === skill.skillId);
-                      const checked = Boolean(binding);
-                      return <div key={skill.skillId} className="global-hero-skill">
-                        <label className="global-hero-mode"><input type="checkbox" checked={checked} onChange={(event) => toggleSkill(skill.skillId, event.target.checked)} />{skill.name || skill.skillId}</label>
-                        {checked && binding && <select value={binding.mode} aria-label={`${skill.name || skill.skillId} — ${t("settings.heroes.skillModeAria")}`} onChange={(event) => setSkillMode(skill.skillId, event.target.value as SkillBinding["mode"])}>
-                          <option value="available">{t("settings.heroes.skillAvailable")}</option>
-                          <option value="preload">{t("settings.heroes.skillPreload")}</option>
-                        </select>}
-                      </div>;
-                    })}
-                  </div>
-                )}
-                <p className="global-hero-hint">{t("settings.heroes.skillsHint")}</p>
-              </div>
+              <HeroSkillsField catalog={skills} bindings={activeDoc.skills} onToggle={toggleSkill} onMode={setSkillMode} />
             </div></section>
             <section><h3>{t("settings.heroes.executionContext")}</h3><div className="global-hero-grid">
-              <div className="global-hero-modes wide">
-                <span>{t("settings.heroes.allowedModes")}</span>
-                <div role="group" aria-label={t("settings.heroes.allowedModesAria")}>
-                  {ROLE_CONTEXT_MODES.map((mode) => {
-                    const checked = activeDoc.context.allowedModes.includes(mode);
-                    const isDefault = checked && mode === nextDefaultMode(activeDoc.context.allowedModes);
-                    return <span key={mode} className="global-hero-mode-wrap">
-                      <label className="global-hero-mode"><input type="checkbox" checked={checked} disabled={checked && activeDoc.context.allowedModes.length === 1} onChange={(event) => toggleContextMode(mode, event.target.checked)} />{t(`settings.heroes.mode.${mode}`)}</label>
-                      {isDefault && <span className="global-hero-default-badge">{t("settings.heroes.defaultBadge")}</span>}
-                    </span>;
-                  })}
-                </div>
-                <p className="global-hero-hint">{t("settings.heroes.modesHint")}</p>
-              </div>
+              <HeroContextModesField allowedModes={activeDoc.context.allowedModes} onToggle={toggleContextMode} />
             </div></section>
             <section><h3>{t("settings.heroes.tools")}</h3><div className="global-hero-grid">
               <HeroToolsField allowedTools={allowedTools} onToggle={toggleTool} onAdd={addTool} />
@@ -487,6 +486,9 @@ export function HeroesSettings({ models, setError }: {
             <section><h3>{t("settings.heroes.prompt")}</h3><label className="global-hero-prompt"><span className="global-hero-hint">{t("settings.heroes.promptHint")}</span><textarea aria-label={t("settings.heroes.promptAria")} value={activeDoc.prompt} onChange={(event) => updateLocal((document) => ({ ...document, prompt: event.target.value }))} onBlur={commitText} /></label></section>
           </div>
           {leaving && <HeroLeaveDialog onKeepEditing={() => setLeaving(false)} onDiscard={leave} />}
+          {archiving && activeDoc && <HeroConfirmDialog title={t("settings.heroes.archiveTitle", { name: activeDoc.name })}
+            body={t("settings.heroes.archiveBody")} confirmLabel={t("settings.heroes.archive")}
+            onConfirm={() => void archive()} onCancel={() => setArchiving(false)} />}
           {diskDetail && <HeroDiffDialog rows={diffRows} onClose={() => setDiskDetail(null)} />}
         </>}
       </section>

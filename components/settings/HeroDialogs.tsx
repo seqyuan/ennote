@@ -13,6 +13,30 @@ import type { HeroFieldDiff } from "./hero-model";
  * decision in one place.
  */
 
+/** A two-button confirmation, used for the archive and permanent-delete steps. */
+export function HeroConfirmDialog({ title, body, confirmLabel, destructive = false, onConfirm, onCancel }: {
+  title: string;
+  body: string;
+  confirmLabel: string;
+  destructive?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const t = useT();
+  return (
+    <div className="hero-leave-dialog" role="dialog" aria-modal="true" aria-label={title}>
+      <div>
+        <strong>{title}</strong>
+        <p>{body}</p>
+        <footer>
+          <button type="button" onClick={onCancel}>{t("settings.heroes.cancel")}</button>
+          <button type="button" className={destructive ? "is-destructive" : undefined} onClick={onConfirm}>{confirmLabel}</button>
+        </footer>
+      </div>
+    </div>
+  );
+}
+
 /** Leaving a draft discards what was typed; nothing else holds a copy. */
 export function HeroLeaveDialog({ onKeepEditing, onDiscard }: {
   onKeepEditing: () => void;
