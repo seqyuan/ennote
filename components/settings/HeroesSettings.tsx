@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Bot, Check, FileText, Loader2, Pencil, Plus, Search } from "lucide-react";
+import { Bot, FileText, Plus, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { modelOptions } from "@/components/graphs/types";
 import { useT } from "@/components/LocaleProvider";
@@ -10,19 +10,20 @@ import { HeroConfirmDialog, HeroDiffDialog, HeroLeaveDialog } from "@/components
 import { HeroArchivedPanel } from "@/components/settings/HeroArchivedPanel";
 import { HeroStartPanel } from "@/components/settings/HeroStartPanel";
 import { HeroToolsField } from "@/components/settings/HeroToolsField";
-import { HeroSkillsField } from "@/components/settings/HeroSkillsField";
 import { HeroContextModesField } from "@/components/settings/HeroContextModesField";
+import { HeroRuntimeFields } from "@/components/settings/HeroRuntimeFields";
+import { HeroCommandBar } from "@/components/settings/HeroCommandBar";
 import { HeroIdentityFields } from "@/components/settings/HeroIdentityFields";
 import { heroFromTemplate, type HeroTemplate } from "@/components/settings/hero-templates";
 import type { ModelProfile } from "@/components/settings/types";
 import { apiFetch, isSourceDigestConflict } from "@/lib/worker-api.client";
 import {
-  ROLE_CONTEXT_MODES, PERMISSION_CEILINGS,
+  ROLE_CONTEXT_MODES,
   isValidHandle, slugifyHandle, nextDefaultMode, defaultHero, mergeSkillBindings,
   createSaveGate, mergeSavedDetail, heroSaveState, dirtyAfterRefusal, isModelRefAvailable,
   addAllowedTool, diffHeroDocuments,
   type HeroContextMode, type HeroDocument, type HeroDetail, type HeroSummary,
-  type CatalogSkill, type SkillBinding, type ThinkingEffort,
+  type CatalogSkill, type SkillBinding,
 } from "./hero-model";
 
 // Re-export the model surface so existing importers (SettingsView and the unit
@@ -420,25 +421,22 @@ export function HeroesSettings({ models, setError }: {
           ? <HeroStartPanel onBlank={() => startDraft()} onTemplate={(template) => startDraft(template)} onCancel={heroes.length === 0 ? undefined : () => setChoosing(false)} />
           : <div className="heroes-detail-empty"><Bot size={26} /> {t("settings.heroes.selectOrCreate")}</div>)}
         {activeDoc && <>
-          <header className="global-hero-commandbar">
-            <button type="button" className="global-hero-back" onClick={() => { if (draftHasEdits) setLeaving(true); else leave(); }}><ArrowLeft size={17} /> {t("settings.heroes.back")}</button>
-            <div><strong>{activeDoc.name || t("settings.heroes.newHero")}</strong>{!isDraft && detail && <code>{detail.path}</code>}</div>
-            <div className="global-hero-command-actions">
-              {isDraft ? <>
-                <span className="is-dirty"><Pencil size={14} /> {t("settings.heroes.unsaved")}</span>
-                <button type="button" onClick={() => void createHero()} disabled={busy === "creating" || !canCreate}>{busy === "creating" ? t("settings.heroes.creating") : t("settings.heroes.create")}</button>
-              </> : conflict ? <>
-                <span className="hero-conflict-state">{t("settings.heroes.fileChanged")}</span>
-                <button type="button" onClick={() => void showDiff()}>{t("settings.heroes.diff")}</button>
-                <button type="button" onClick={() => void overwriteDisk()}>{t("settings.heroes.keepMine")}</button>
-                <button type="button" onClick={() => detail && void openHero(detail.id)}>{t("settings.heroes.reload")}</button>
-              </> : saveState === "saving" ? <span className="is-saving"><Loader2 className="spin" size={14} /> {t("settings.heroes.saving")}</span>
-                : saveState === "unsaved" ? <span className="is-dirty"><Pencil size={14} /> {t("settings.heroes.unsaved")}</span>
-                : <span><Check size={14} /> {t("settings.heroes.saved")}</span>}
-              {!isDraft && <button type="button" onClick={() => void publish()} disabled={Boolean(busy) || conflict}>{busy === "publishing" ? t("settings.heroes.publishing") : t("settings.heroes.publish")}</button>}
-              {!isDraft && <button type="button" className="is-secondary" onClick={() => setArchiving(true)} disabled={Boolean(busy) || conflict}>{t("settings.heroes.archive")}</button>}
-            </div>
-          </header>
+          <HeroCommandBar
+            name={activeDoc.name}
+            path={detail?.path}
+            isDraft={isDraft}
+            canCreate={canCreate}
+            busy={busy}
+            conflict={conflict}
+            saveState={saveState}
+            onBack={() => { if (draftHasEdits) setLeaving(true); else leave(); }}
+            onCreate={() => void createHero()}
+            onShowDiff={() => void showDiff()}
+            onOverwrite={() => void overwriteDisk()}
+            onReload={() => detail && void openHero(detail.id)}
+            onPublish={() => void publish()}
+            onArchive={() => setArchiving(true)}
+          />
           <div className="global-hero-form">
             {draftTemplate && <p className="global-hero-template-origin">{t("settings.heroes.start.templateOrigin", { name: t(`settings.heroes.template.${draftTemplate}.name`) })}</p>}
             <section><h3>{t("settings.heroes.identity")}</h3><div className="global-hero-identity">
@@ -453,30 +451,8 @@ export function HeroesSettings({ models, setError }: {
                 onAvatarChange={(update) => updateAndSave((document) => ({ ...document, ...update }))}
               />
             </div></section>
-            <section><h3>{t("settings.heroes.runtime")}</h3><div className="global-hero-grid">
-              <label className="wide">{t("settings.heroes.model")}<select value={activeDoc.model.ref} onChange={(event) => updateAndSave((document) => ({ ...document, model: { ...document.model, ref: event.target.value } }))}>
-                {/* The stored ref may have left the catalog. Show it as unavailable
-                  instead of letting the select fall back to the first option. */}
-                {modelUnavailable && <option value={activeDoc.model.ref} disabled>{t("settings.heroes.modelUnavailableOption", { ref: activeDoc.model.ref })}</option>}
-                {options.map((option) => <option key={option.ref} value={option.ref}>{option.label} · {option.ref}</option>)}
-              </select><span className="global-hero-hint">{t("settings.heroes.modelHint")}</span></label>
-              {modelUnavailable && <span className="global-hero-hint is-invalid wide">{t("settings.heroes.modelUnavailableHint")}</span>}
-              <label>{t("settings.heroes.thinking")}<select value={activeDoc.model.thinkingEffort} onChange={(event) => updateAndSave((document) => ({ ...document, model: { ...document.model, thinkingEffort: event.target.value as ThinkingEffort } }))}>{(["default", "low", "medium", "high"] as const).map((effort) => <option key={effort}>{effort}</option>)}</select><span className="global-hero-hint">{t("settings.heroes.thinkingHint")}</span></label>
-              {/* Ordered by strictness, and labelled with the same names the composer chip uses:
-                a Hero's ceiling and a Run's mode are the same three values. The three are
-                laid out side by side and the chosen one's behaviour is spelled out below,
-                because "discuss / ask / auto" only means something next to its sentence.
-                Toggle buttons, not a radio group: each is tabbable, so no arrow-key
-                handler is owed to the pattern. */}
-              <div className="global-hero-ceiling" role="group" aria-label={t("settings.heroes.permissionCeiling")}>
-                <span>{t("settings.heroes.permissionCeiling")}</span>
-                <div className="global-hero-ceiling-segments">
-                  {PERMISSION_CEILINGS.map((mode) => <button key={mode} type="button" aria-pressed={activeDoc.permissionCeiling === mode} onClick={() => updateAndSave((document) => ({ ...document, permissionCeiling: mode }))}>{t(`permission.${mode}`)}</button>)}
-                </div>
-                <p className="global-hero-hint">{t(`permission.${activeDoc.permissionCeiling}.description`)}</p>
-              </div>
-              <HeroSkillsField catalog={skills} bindings={activeDoc.skills} onToggle={toggleSkill} onMode={setSkillMode} />
-            </div></section>
+            <HeroRuntimeFields document={activeDoc} options={options} skills={skills} modelUnavailable={modelUnavailable}
+              onSave={updateAndSave} onToggleSkill={toggleSkill} onSkillMode={setSkillMode} />
             <section><h3>{t("settings.heroes.executionContext")}</h3><div className="global-hero-grid">
               <HeroContextModesField allowedModes={activeDoc.context.allowedModes} onToggle={toggleContextMode} />
             </div></section>
