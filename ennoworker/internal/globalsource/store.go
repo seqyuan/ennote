@@ -147,25 +147,30 @@ func (s Store) graphEntryFromFile(id, filename string) GraphEntry {
 }
 
 func (s Store) ListHeroes() ([]HeroEntry, error) {
-	return listObjectDirs(s.HeroesDir(), "hero.md", nil, func(id, path string, data []byte) HeroEntry {
-		entry := HeroEntry{ID: id, Name: id, Path: path}
-		document, err := heroesource.Parse(data)
-		if err != nil {
-			entry.Error = err.Error()
-			return entry
-		}
-		if document.Handle != id {
-			entry.Error = fmt.Sprintf("Hero handle %q must match directory %q", document.Handle, id)
-			return entry
-		}
-		entry.Name = document.Name
-		entry.Document = document
-		entry.Digest, err = heroesource.SourceDigest(document)
-		if err != nil {
-			entry.Error = err.Error()
-		}
+	return listObjectDirs(s.HeroesDir(), "hero.md", nil, heroEntryFromSource)
+}
+
+// heroEntryFromSource parses one hero.md into a catalog row. Active and
+// archived Heroes share it so an archived row reports the same name and the
+// same error line it reported before it was archived.
+func heroEntryFromSource(id, path string, data []byte) HeroEntry {
+	entry := HeroEntry{ID: id, Name: id, Path: path}
+	document, err := heroesource.Parse(data)
+	if err != nil {
+		entry.Error = err.Error()
 		return entry
-	})
+	}
+	if document.Handle != id {
+		entry.Error = fmt.Sprintf("Hero handle %q must match directory %q", document.Handle, id)
+		return entry
+	}
+	entry.Name = document.Name
+	entry.Document = document
+	entry.Digest, err = heroesource.SourceDigest(document)
+	if err != nil {
+		entry.Error = err.Error()
+	}
+	return entry
 }
 
 func listObjectDirs[T any](root, filename string, skip func(id string) bool, parse func(id, path string, data []byte) T) ([]T, error) {

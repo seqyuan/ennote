@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"strings"
 
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
@@ -102,7 +103,14 @@ func (s *Server) listGlobalHeroes(w http.ResponseWriter, r *http.Request) {
 	if sources == nil {
 		return
 	}
-	entries, err := sources.ListHeroes()
+	// ?archived=1 reads the archive instead of the active catalog. The two are
+	// separate rows of the same shape, so the client renders an archived Hero
+	// exactly like an active one and only the actions differ.
+	list := sources.ListHeroes
+	if r.URL.Query().Get("archived") == "1" || r.URL.Query().Get("archived") == "true" {
+		list = sources.ListArchivedHeroes
+	}
+	entries, err := list()
 	if err != nil {
 		writeError(w, r, http.StatusInternalServerError, "hero_catalog_failed", err.Error(), true)
 		return
@@ -154,6 +162,65 @@ func (s *Server) getGlobalHero(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeData(w, http.StatusOK, globalHeroDetail{ID: id, Name: document.Name, Path: sources.HeroesDir() + "/" + id + "/hero.md", Digest: digest, Document: document})
+}
+
+// archiveGlobalHero moves a global Hero out of the active catalog. Runs that
+// already started keep the configuration they froze, so nothing about them
+// changes here.
+func (s *Server) archiveGlobalHero(w http.ResponseWriter, r *http.Request) {
+	sources := s.sourceStore(w, r)
+	if sources == nil {
+		return
+	}
+	id := r.PathValue("heroID")
+	if err := sources.ArchiveHero(id); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			writeError(w, r, http.StatusNotFound, "hero_not_found", err.Error(), false)
+			return
+		}
+		writeError(w, r, http.StatusConflict, "hero_archive_failed", err.Error(), false)
+		return
+	}
+	writeData(w, http.StatusOK, map[string]any{"heroId": id, "archived": true})
+}
+
+// restoreGlobalHero moves an archived Hero back into the active catalog.
+func (s *Server) restoreGlobalHero(w http.ResponseWriter, r *http.Request) {
+	sources := s.sourceStore(w, r)
+	if sources == nil {
+		return
+	}
+	id := r.PathValue("heroID")
+	if err := sources.RestoreHero(id); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			writeError(w, r, http.StatusNotFound, "hero_not_found", err.Error(), false)
+			return
+		}
+		writeError(w, r, http.StatusConflict, "hero_restore_failed", err.Error(), false)
+		return
+	}
+	writeData(w, http.StatusOK, map[string]any{"heroId": id, "archived": false})
+}
+
+// deleteGlobalHero removes an archived Hero for good. It refuses an active one: a
+// permanent delete goes through the archive, so a mis-click cannot destroy a
+// Hero that is still in use.
+func (s *Server) deleteGlobalHero(w http.ResponseWriter, r *http.Request) {
+	sources := s.sourceStore(w, r)
+	if sources == nil {
+		return
+	}
+	id := r.PathValue("heroID")
+	if err := sources.DeleteArchivedHero(id); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			writeError(w, r, http.StatusConflict, "hero_not_archived",
+				"Hero "+id+" is not in the archive: archive it before deleting it permanently", false)
+			return
+		}
+		writeError(w, r, http.StatusInternalServerError, "hero_delete_failed", err.Error(), false)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) publishGlobalHero(w http.ResponseWriter, r *http.Request) {

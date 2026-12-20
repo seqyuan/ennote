@@ -82,6 +82,15 @@ paths:
     get:
       operationId: listGlobalHeroes
       summary: List Worker-global file-authored Heroes
+      parameters:
+        - name: archived
+          in: query
+          required: false
+          description: >-
+            `1` reads the archive instead of the active catalog. The two return
+            the same row shape, so a client renders an archived Hero exactly as
+            it renders an active one and only the actions differ.
+          schema: { type: string, enum: ["1"] }
       responses:
         "200":
           description: Global Hero source summaries
@@ -117,6 +126,16 @@ paths:
   /v1/global-heroes/{heroID}:
     parameters:
       - { name: heroID, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: deleteGlobalHero
+      summary: Permanently delete an archived global Hero
+      description: >-
+        Removes the Hero's object directory, published revisions included. Only
+        an archived Hero can be deleted: an active one answers 409
+        hero_not_archived, so a permanent delete cannot skip the archive.
+      responses:
+        "204": { description: Deleted }
+        "409": { $ref: "#/components/responses/Error" }
     get:
       operationId: getGlobalHero
       responses:
@@ -244,6 +263,46 @@ paths:
                   - type: object
                     properties: { data: { $ref: "#/components/schemas/PublishGlobalHeroResult" } }
         "422": { $ref: "#/components/responses/Error" }
+  /v1/global-heroes/{heroID}/archive:
+    parameters:
+      - { name: heroID, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: archiveGlobalHero
+      summary: Move a global Hero into the archive
+      description: >-
+        The Hero disappears from the composer and from new Runs. Runs that have
+        already started keep the configuration they froze. Reversible with
+        restoreGlobalHero.
+      responses:
+        "200":
+          description: Global Hero archived
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties: { data: { $ref: "#/components/schemas/GlobalHeroArchiveState" } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /v1/global-heroes/{heroID}/restore:
+    parameters:
+      - { name: heroID, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: restoreGlobalHero
+      summary: Move an archived global Hero back into the active catalog
+      responses:
+        "200":
+          description: Global Hero restored
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties: { data: { $ref: "#/components/schemas/GlobalHeroArchiveState" } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /v1/global-heroes/{heroID}/versions:
     parameters:
       - { name: heroID, in: path, required: true, schema: { type: string } }
@@ -5447,6 +5506,13 @@ components:
         path: { type: string }
         digest: { type: string }
         error: { type: string }
+    GlobalHeroArchiveState:
+      type: object
+      additionalProperties: false
+      required: [heroId, archived]
+      properties:
+        heroId: { type: string }
+        archived: { type: boolean }
     PortableHeroDocument:
       type: object
       additionalProperties: false

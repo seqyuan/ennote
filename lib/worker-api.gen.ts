@@ -81,7 +81,11 @@ export interface paths {
         get: operations["getGlobalHero"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Permanently delete an archived global Hero
+         * @description Removes the Hero's object directory, published revisions included. Only an archived Hero can be deleted: an active one answers 409 hero_not_archived, so a permanent delete cannot skip the archive.
+         */
+        delete: operations["deleteGlobalHero"];
         options?: never;
         head?: never;
         patch: operations["updateGlobalHero"];
@@ -134,6 +138,47 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["publishGlobalHero"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/global-heroes/{heroID}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                heroID: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a global Hero into the archive
+         * @description The Hero disappears from the composer and from new Runs. Runs that have already started keep the configuration they froze. Reversible with restoreGlobalHero.
+         */
+        post: operations["archiveGlobalHero"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/global-heroes/{heroID}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                heroID: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move an archived global Hero back into the active catalog */
+        post: operations["restoreGlobalHero"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3639,6 +3684,10 @@ export interface components {
             digest?: string;
             error?: string;
         };
+        GlobalHeroArchiveState: {
+            heroId: string;
+            archived: boolean;
+        };
         PortableHeroDocument: {
             /** @enum {integer} */
             schemaVersion: 1;
@@ -5317,7 +5366,10 @@ export interface operations {
     };
     listGlobalHeroes: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description `1` reads the archive instead of the active catalog. The two return the same row shape, so a client renders an archived Hero exactly as it renders an active one and only the actions differ. */
+                archived?: "1";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5389,6 +5441,27 @@ export interface operations {
                 };
             };
             404: components["responses"]["Error"];
+        };
+    };
+    deleteGlobalHero: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                heroID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: components["responses"]["Error"];
         };
     };
     updateGlobalHero: {
@@ -5554,6 +5627,58 @@ export interface operations {
                 };
             };
             422: components["responses"]["Error"];
+        };
+    };
+    archiveGlobalHero: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                heroID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Global Hero archived */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["GlobalHeroArchiveState"];
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    restoreGlobalHero: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                heroID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Global Hero restored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["GlobalHeroArchiveState"];
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     listGlobalHeroRevisions: {
