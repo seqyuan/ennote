@@ -12,6 +12,7 @@ import {
   ROLE_CONTEXT_MODES, PERMISSION_CEILINGS,
   isValidHandle, slugifyHandle, nextDefaultMode, defaultHero, mergeSkillBindings,
   createSaveGate, mergeSavedDetail, heroSaveState, dirtyAfterRefusal, isModelRefAvailable,
+  HERO_TOOL_REFERENCE, allowsEveryTool, addAllowedTool,
   type HeroContextMode, type HeroDocument, type HeroDetail, type HeroSummary,
   type CatalogSkill, type SkillBinding, type ThinkingEffort,
 } from "./hero-model";
@@ -21,6 +22,7 @@ import {
 export {
   isValidHandle, slugifyHandle, nextDefaultMode, mergeSkillBindings,
   createSaveGate, mergeSavedDetail, heroSaveState, dirtyAfterRefusal, isModelRefAvailable,
+  HERO_TOOL_REFERENCE, allowsEveryTool, addAllowedTool,
 } from "./hero-model";
 export type { SkillBinding, HeroSaveState } from "./hero-model";
 
@@ -40,6 +42,7 @@ export function HeroesSettings({ models, setError }: {
   const [handleTouched, setHandleTouched] = useState(false);
   const [skills, setSkills] = useState<CatalogSkill[]>([]);
   const [query, setQuery] = useState("");
+  const [toolName, setToolName] = useState("");
   const [busy, setBusy] = useState<"loading" | "saving" | "creating" | "publishing" | null>(null);
   // Counts local-only text edits since the last accepted save; see heroSaveState.
   const [dirtyTick, setDirtyTick] = useState(0);
@@ -289,6 +292,18 @@ export function HeroesSettings({ models, setError }: {
         : document.skills.filter((binding) => binding.id !== id),
     }));
   };
+  const toggleTool = (name: string, checked: boolean) => {
+    updateAndSave((document) => ({
+      ...document,
+      allowedTools: checked
+        ? addAllowedTool(document.allowedTools, name)
+        : document.allowedTools.filter((tool) => tool !== name),
+    }));
+  };
+  const addTool = () => {
+    setToolName("");
+    updateAndSave((document) => ({ ...document, allowedTools: addAllowedTool(document.allowedTools, toolName) }));
+  };
   const setSkillMode = (id: string, mode: SkillBinding["mode"]) => {
     updateAndSave((document) => ({
       ...document,
@@ -305,6 +320,15 @@ export function HeroesSettings({ models, setError }: {
     ...(activeDoc?.skills ?? [])
       .filter((binding) => !skills.some((skill) => skill.skillId === binding.id))
       .map((binding) => ({ skillId: binding.id, name: binding.id, description: "" })),
+  ];
+  // The reference list first, then any name the document carries that the
+  // registry does not know: a saved binding is never silently hidden, and the
+  // author can still uncheck it.
+  const allowedTools = activeDoc?.allowedTools ?? [];
+  const extraTools = allowedTools.filter((name) => !(HERO_TOOL_REFERENCE as readonly string[]).includes(name));
+  const toolRows: { name: string; known: boolean }[] = [
+    ...HERO_TOOL_REFERENCE.map((name) => ({ name, known: true })),
+    ...extraTools.map((name) => ({ name, known: false })),
   ];
   const identityValid = Boolean(draft && draft.name.trim() && isValidHandle(draft.handle.trim()));
   const modelUnavailable = activeDoc !== null && !isModelRefAvailable(options, activeDoc.model.ref);
@@ -412,6 +436,26 @@ export function HeroesSettings({ models, setError }: {
                   })}
                 </div>
                 <p className="global-hero-hint">{t("settings.heroes.modesHint")}</p>
+              </div>
+            </div></section>
+            <section><h3>{t("settings.heroes.tools")}</h3><div className="global-hero-grid">
+              <div className="global-hero-tools wide">
+                <span>{t("settings.heroes.allowedTools")}</span>
+                {/* An empty allowlist is not "no tools": the Worker reads it as
+                  every tool allowed. The warning is the whole point of the row. */}
+                {allowsEveryTool(allowedTools)
+                  ? <p className="global-hero-hint is-invalid">{t("settings.heroes.toolsEmpty")}</p>
+                  : <p className="global-hero-hint">{t("settings.heroes.toolsHint")}</p>}
+                <div className="global-hero-tool-list" role="group" aria-label={t("settings.heroes.allowedTools")}>
+                  {toolRows.map((tool) => <div key={tool.name} className="global-hero-tool">
+                    <label className="global-hero-mode"><input type="checkbox" checked={allowedTools.includes(tool.name)} onChange={(event) => toggleTool(tool.name, event.target.checked)} /><code>{tool.name}</code></label>
+                    <span className="global-hero-hint">{tool.known ? t(`settings.heroes.tool.${tool.name}`) : t("settings.heroes.toolCustom")}</span>
+                  </div>)}
+                </div>
+                <div className="global-hero-tool-add">
+                  <input value={toolName} onChange={(event) => setToolName(event.target.value)} placeholder={t("settings.heroes.toolAddPlaceholder")} aria-label={t("settings.heroes.toolAddPlaceholder")} />
+                  <button type="button" onClick={addTool} disabled={!toolName.trim()}>{t("settings.heroes.toolAdd")}</button>
+                </div>
               </div>
             </div></section>
             <section><h3>{t("settings.heroes.prompt")}</h3><label className="global-hero-prompt"><textarea aria-label={t("settings.heroes.promptAria")} value={activeDoc.prompt} onChange={(event) => updateLocal((document) => ({ ...document, prompt: event.target.value }))} onBlur={commitText} /></label></section>

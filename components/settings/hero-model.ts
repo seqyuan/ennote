@@ -96,6 +96,32 @@ export function defaultHero(handle: string, name: string, model: string): HeroDo
   };
 }
 
+// The Worker's default tool registry, minus ask_user: it is a read-only platform
+// tool that stays available regardless of the list (agent.allowsToolName), so a
+// checkbox for it would promise a switch that does nothing. The purpose text
+// lives in the locales (settings.heroes.tool.*) — this module is scanned by the
+// hardcoded-copy guard.
+export const HERO_TOOL_REFERENCE = [
+  "read", "ls", "grep", "find", "write", "edit", "exec", "bash",
+  "web_fetch", "git_readonly", "publish_artifact", "todo", "create_skill",
+  "search_compacted_history", "submit_result",
+] as const;
+
+// An empty allowedTools list means every tool is allowed (see
+// agent.allowsToolName: `len(config.AllowedTools) == 0` → allow), so the editor
+// has to say so instead of showing "no tools" as the safe default.
+export function allowsEveryTool(allowedTools: string[]): boolean {
+  return allowedTools.length === 0;
+}
+
+// Adds a name to the allowlist the way the Worker normalises it: trimmed,
+// deduplicated, case preserved. An empty or already-present name is a no-op.
+export function addAllowedTool(allowedTools: string[], name: string): string[] {
+  const trimmed = name.trim();
+  if (!trimmed || allowedTools.includes(trimmed)) return allowedTools;
+  return [...allowedTools, trimmed];
+}
+
 // A saved model ref can leave the active catalog (provider removed, model
 // deactivated). The select must show that ref as unavailable instead of
 // falling back to the first option, and a save must not proceed until the
