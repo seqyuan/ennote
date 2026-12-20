@@ -2096,6 +2096,12 @@ html.dark .file-code .shiki span { color: var(--shiki-dark); }
 .graph-archived-row button { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--radius-xs); background: var(--bg); color: var(--text); cursor: pointer; font-size: var(--text-xs); font-weight: 600; }
 .graph-archived-row button:disabled { opacity: .5; cursor: default; }
 .graph-document-actions button.graph-archive-button { border: 1px solid var(--border); background: var(--bg); color: var(--text); }
+.graph-publish-check { font-size: var(--text-xs); }
+.graph-publish-check.is-checking, .graph-publish-check.is-unavailable { color: var(--text-dim); }
+.graph-publish-check.is-ready { color: var(--success); font-weight: 700; }
+.graph-publish-check.is-blocked { color: var(--danger); }
+.graph-publish-check.is-blocked strong { font-size: var(--text-xs); }
+.graph-publish-check.is-blocked ul { margin: 3px 0 0; padding-left: 16px; line-height: 1.4; }
 .global-hero-command-actions button.is-secondary { border: 1px solid var(--border); background: var(--bg-panel); color: var(--text); }
 /* Hero avatar: a themed glyph. The colour names are tokens, so the accent
    follows light/dark instead of freezing a hex value into the Hero file. */

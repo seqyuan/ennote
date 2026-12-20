@@ -130,4 +130,9 @@ export const graphEn: Record<string, string> = {
   "graph.delete.title": "Permanently delete {name}?",
   "graph.delete.body": "This cannot be undone. The Graph directory and every published revision are removed. Runs that already started keep their frozen definition.",
   "graph.delete.confirm": "Delete",
+  "graph.publishCheck.checking": "Checking publish…",
+  "graph.publishCheck.ready": "Ready to publish",
+  "graph.publishCheck.blocked": "Publish will fail until:",
+  "graph.publishCheck.unavailable": "Publish not checked",
+  "graph.publishCheck.diagnostic": "{code}: {message}",
 };

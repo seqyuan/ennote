@@ -130,4 +130,9 @@ export const graphZhCN: Record<string, string> = {
   "graph.delete.title": "永久删除 {name}？",
   "graph.delete.body": "此操作不可撤销。图谱目录及所有已发布修订将被移除。已启动的 Run 保留其冻结定义。",
   "graph.delete.confirm": "删除",
+  "graph.publishCheck.checking": "检查发布条件…",
+  "graph.publishCheck.ready": "可发布",
+  "graph.publishCheck.blocked": "发布前需解决：",
+  "graph.publishCheck.unavailable": "未检查发布条件",
+  "graph.publishCheck.diagnostic": "{code}：{message}",
 };

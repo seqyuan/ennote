@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/seqyuan/ennote/ennoworker/internal/agentflow"
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
 	"github.com/seqyuan/ennote/ennoworker/internal/globalsource"
 	"github.com/seqyuan/ennote/ennoworker/internal/graphbuilder"
@@ -246,6 +247,45 @@ func (s *Server) publishGlobalGraph(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeData(w, http.StatusCreated, revision)
+}
+
+// checkGlobalGraphPublish runs the same validator POST publish runs, but writes
+// nothing: it answers "would publish succeed right now" so the editor can show
+// the verdict before the reader commits to a revision.
+func (s *Server) checkGlobalGraphPublish(w http.ResponseWriter, r *http.Request) {
+	sources := s.sourceStore(w, r)
+	if sources == nil {
+		return
+	}
+	id := r.PathValue("graphID")
+	definition, _, err := sources.ReadGraphDefinition(id)
+	if err != nil {
+		writeError(w, r, http.StatusNotFound, "graph_not_found", "graph not found", false)
+		return
+	}
+	if strings.TrimSpace(definition.Name) == "" {
+		writeData(w, http.StatusOK, &agentflow.ValidationResult{
+			Valid: false,
+			Diagnostics: []agentflow.ValidationDiagnostic{{
+				Code: "graph_name_required", Message: "graph.yaml must declare a name before it can be published",
+			}},
+		})
+		return
+	}
+	if s.Models == nil {
+		writeError(w, r, http.StatusServiceUnavailable, "flow_validation_unavailable", "model catalog is unavailable", true)
+		return
+	}
+	validator := store.NewFlowValidator(store.FlowPublishOptions{
+		FlowID:                  id,
+		Sources:                 sources,
+		Models:                  s.Models,
+		SkillCatalog:            s.SkillCatalog,
+		CheckAllowlist:          s.CheckAllowlist,
+		CheckAllowlistAllowsAll: s.CheckAllowlistAllowsAll,
+	})
+	result := validator.Validate(r.Context(), definition)
+	writeData(w, http.StatusOK, result)
 }
 
 func (s *Server) listGlobalGraphVersions(w http.ResponseWriter, r *http.Request) {

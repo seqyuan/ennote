@@ -442,6 +442,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/graphs/{graphID}/publish-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                graphID: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Run the publish validator on the current draft without publishing
+         * @description Answers whether POST publish would succeed right now, returning the same diagnostics. Writes nothing. The editor shows this verdict before the reader commits to a revision.
+         */
+        get: operations["checkGraphPublish"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/graphs/{graphID}/versions": {
         parameters: {
             query?: never;
@@ -6087,6 +6109,32 @@ export interface operations {
             };
             404: components["responses"]["Error"];
             422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    checkGraphPublish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                graphID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The publish verdict for the current draft */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["FlowValidationResult"];
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

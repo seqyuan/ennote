@@ -2,6 +2,7 @@
 
 import { Check, Loader2 } from "lucide-react";
 import { GraphIdentityRows } from "@/components/graphs/GraphIdentityRows";
+import { GraphPublishCheck } from "@/components/graphs/GraphPublishCheck";
 import type { FlowDefinition } from "@/components/graphs/types";
 import type { GraphIdentity } from "@/lib/graph-identity";
 import { useT } from "@/components/LocaleProvider";
@@ -28,6 +29,7 @@ export function GraphHeader({ definition, identity, saveState, publishing, publi
     <header className="graph-document-header">
       <div><span>{t("graph.header.graph")}</span><h2>{definition.name ?? definition.id}</h2><code>{definition.id}</code></div>
       <GraphIdentityRows identity={identity} />
+      <GraphPublishCheck graphId={definition.id} digest={identity.draftDigest} />
       <div className="graph-document-actions">
         <div className={`graph-save-state is-${saveState}`} role="status">{saveState === "saving"
           ? <><Loader2 className="spin" size={14} /> {t("graph.header.saving")}</>

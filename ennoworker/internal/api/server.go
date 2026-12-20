@@ -286,6 +286,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /v1/graphs/{graphID}", s.getGlobalGraph)
 	mux.HandleFunc("PATCH /v1/graphs/{graphID}", s.updateGlobalGraph)
 	mux.HandleFunc("POST /v1/graphs/{graphID}/publish", s.publishGlobalGraph)
+	mux.HandleFunc("GET /v1/graphs/{graphID}/publish-check", s.checkGlobalGraphPublish)
 	mux.HandleFunc("GET /v1/graphs/{graphID}/versions", s.listGlobalGraphVersions)
 	mux.HandleFunc("GET /v1/graphs/{graphID}/bindings", s.listGraphBindings)
 	mux.HandleFunc("GET /v1/graphs/{graphID}/heroes/{heroID}", s.getGraphLocalHero)

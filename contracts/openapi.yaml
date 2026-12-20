@@ -585,6 +585,28 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
+  /v1/graphs/{graphID}/publish-check:
+    parameters:
+      - { name: graphID, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: checkGraphPublish
+      summary: Run the publish validator on the current draft without publishing
+      description: >-
+        Answers whether POST publish would succeed right now, returning the same
+        diagnostics. Writes nothing. The editor shows this verdict before the
+        reader commits to a revision.
+      responses:
+        "200":
+          description: The publish verdict for the current draft
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties: { data: { $ref: "#/components/schemas/FlowValidationResult" } }
+        "404": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
   /v1/graphs/{graphID}/versions:
     parameters:
       - { name: graphID, in: path, required: true, schema: { type: string } }
