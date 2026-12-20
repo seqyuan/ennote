@@ -17,7 +17,7 @@ export const acceptCommitment200: WorkerOperationResponse<"acceptCommitment", 20
     "acceptance": "board renders",
     "acceptanceDigest": "0000000000000000000000000000000000000000000000000000000000000021",
     "autoContinuation": false,
-    "createdAt": "2026-01-01T00:01:12Z",
+    "createdAt": "2026-01-01T00:01:15Z",
     "evidence": {},
     "id": "00000000000000000000000000000022",
     "projectId": "00000000-0000-0000-0000-000000000002",
@@ -233,8 +233,8 @@ export const closeCommitment200: WorkerOperationResponse<"closeCommitment", 200>
     "acceptance": "board renders",
     "acceptanceDigest": "0000000000000000000000000000000000000000000000000000000000000021",
     "autoContinuation": false,
-    "closedAt": "2026-01-01T00:01:16Z",
-    "createdAt": "2026-01-01T00:01:12Z",
+    "closedAt": "2026-01-01T00:01:19Z",
+    "createdAt": "2026-01-01T00:01:15Z",
     "evidence": {
       "report": "artifact-contract"
     },
@@ -297,7 +297,7 @@ export const createAssignment201: WorkerOperationResponse<"createAssignment", 20
     "acceptance": "board renders",
     "budget": {},
     "commitmentId": "00000000000000000000000000000022",
-    "createdAt": "2026-01-01T00:01:13Z",
+    "createdAt": "2026-01-01T00:01:16Z",
     "goal": "run the suite",
     "id": "00000000000000000000000000000023",
     "placement": "local",
@@ -316,7 +316,7 @@ export const createCommitment201: WorkerOperationResponse<"createCommitment", 20
     "acceptance": "board renders",
     "acceptanceDigest": "0000000000000000000000000000000000000000000000000000000000000021",
     "autoContinuation": false,
-    "createdAt": "2026-01-01T00:01:12Z",
+    "createdAt": "2026-01-01T00:01:15Z",
     "evidence": {},
     "id": "00000000000000000000000000000022",
     "projectId": "00000000-0000-0000-0000-000000000002",
@@ -414,6 +414,14 @@ export const createGraph201: WorkerOperationResponse<"createGraph", 201> = {
   }
 };
 
+/** createHeroBuilderThread answering 201. */
+export const createHeroBuilderThread201: WorkerOperationResponse<"createHeroBuilderThread", 201> = {
+  "data": {
+    "id": "00000000-0000-0000-0000-000000000074",
+    "messages": []
+  }
+};
+
 /** createHostDirectory answering 201. */
 export const createHostDirectory201: WorkerOperationResponse<"createHostDirectory", 201> = {
   "data": {
@@ -425,8 +433,8 @@ export const createHostDirectory201: WorkerOperationResponse<"createHostDirector
 export const createLease201: WorkerOperationResponse<"createLease", 201> = {
   "data": {
     "assignmentId": "00000000000000000000000000000023",
-    "createdAt": "2026-01-01T00:01:14Z",
-    "expiresAt": "2026-01-01T00:01:15Z",
+    "createdAt": "2026-01-01T00:01:17Z",
+    "expiresAt": "2026-01-01T00:01:18Z",
     "id": "00000000000000000000000000000024",
     "provenance": "user",
     "revocableEpoch": 1,
@@ -453,15 +461,15 @@ export const createMCPBinding201: WorkerOperationResponse<"createMCPBinding", 20
 /** createMCPBindingFromCandidate answering 201. */
 export const createMCPBindingFromCandidate201: WorkerOperationResponse<"createMCPBindingFromCandidate", 201> = {
   "data": {
-    "createdAt": "2026-01-01T00:01:10Z",
+    "createdAt": "2026-01-01T00:01:13Z",
     "desiredEnabled": false,
-    "id": "00000000-0000-0000-0000-000000000074",
-    "profileVersionId": "00000000-0000-0000-0000-000000000075@v000001",
+    "id": "00000000-0000-0000-0000-000000000078",
+    "profileVersionId": "00000000-0000-0000-0000-000000000079@v000001",
     "projectId": "00000000-0000-0000-0000-000000000002",
     "required": true,
     "revision": 1,
     "selectedRemoteToolNames": [],
-    "updatedAt": "2026-01-01T00:01:10Z"
+    "updatedAt": "2026-01-01T00:01:13Z"
   }
 };
 
@@ -756,7 +764,7 @@ export const dropCommitment200: WorkerOperationResponse<"dropCommitment", 200> =
     "acceptance": "n/a",
     "acceptanceDigest": "0000000000000000000000000000000000000000000000000000000000000025",
     "autoContinuation": false,
-    "createdAt": "2026-01-01T00:01:17Z",
+    "createdAt": "2026-01-01T00:01:20Z",
     "evidence": {},
     "id": "00000000000000000000000000000026",
     "projectId": "00000000-0000-0000-0000-000000000002",
@@ -825,7 +833,7 @@ export const getBoard200: WorkerOperationResponse<"getBoard", 200> = {
             "acceptance": "board renders",
             "budget": {},
             "commitmentId": "00000000000000000000000000000022",
-            "createdAt": "2026-01-01T00:01:13Z",
+            "createdAt": "2026-01-01T00:01:16Z",
             "goal": "run the suite",
             "id": "00000000000000000000000000000023",
             "leaseId": "00000000000000000000000000000024",
@@ -846,7 +854,7 @@ export const getBoard200: WorkerOperationResponse<"getBoard", 200> = {
           "acceptance": "board renders",
           "acceptanceDigest": "0000000000000000000000000000000000000000000000000000000000000021",
           "autoContinuation": false,
-          "createdAt": "2026-01-01T00:01:12Z",
+          "createdAt": "2026-01-01T00:01:15Z",
           "evidence": {},
           "id": "00000000000000000000000000000022",
           "projectId": "00000000-0000-0000-0000-000000000002",
@@ -1067,6 +1075,14 @@ export const getGraphLocalHero200: WorkerOperationResponse<"getGraphLocalHero", 
     "id": "qc-check",
     "name": "QC check",
     "path": "<temp-path>"
+  }
+};
+
+/** getHeroBuilderThread answering 200. */
+export const getHeroBuilderThread200: WorkerOperationResponse<"getHeroBuilderThread", 200> = {
+  "data": {
+    "id": "00000000-0000-0000-0000-000000000074",
+    "messages": []
   }
 };
 
@@ -3110,16 +3126,16 @@ export const retryRun202: WorkerOperationResponse<"retryRun", 202> = {
 /** runGraph answering 201. */
 export const runGraph201: WorkerOperationResponse<"runGraph", 201> = {
   "data": {
-    "createdAt": "2026-01-01T00:01:11Z",
+    "createdAt": "2026-01-01T00:01:14Z",
     "flowVersionId": "qc@v000001",
     "inputs": {},
     "manifestDigest": "0000000000000000000000000000000000000000000000000000000000000020",
     "projectId": "00000000-0000-0000-0000-000000000002",
-    "runId": "00000000-0000-0000-0000-000000000076",
+    "runId": "00000000-0000-0000-0000-000000000080",
     "sessionId": "00000000-0000-0000-0000-000000000059",
     "state": "pending",
     "totalTokensUsed": 0,
-    "updatedAt": "2026-01-01T00:01:11Z"
+    "updatedAt": "2026-01-01T00:01:14Z"
   }
 };
 
@@ -3164,6 +3180,92 @@ export const sendGraphBuilderMessage201: WorkerOperationResponse<"sendGraphBuild
       "publishDiagnosticsUnavailable": "this Worker does not run the publish validator for the Graph Builder, so the proposal was not checked against the publish rules",
       "status": "pending",
       "summary": "Add a contract task."
+    }
+  }
+};
+
+/** sendHeroBuilderMessage answering 201. */
+export const sendHeroBuilderMessage201: WorkerOperationResponse<"sendHeroBuilderMessage", 201> = {
+  "data": {
+    "id": "00000000-0000-0000-0000-000000000074",
+    "messages": [
+      {
+        "content": "Draft a code reviewer.",
+        "createdAt": "2026-01-01T00:01:10Z",
+        "id": "00000000-0000-0000-0000-000000000075",
+        "ordinal": 1,
+        "role": "user",
+        "threadId": "00000000-0000-0000-0000-000000000074"
+      },
+      {
+        "content": "Drafted a reviewer.",
+        "createdAt": "2026-01-01T00:01:11Z",
+        "id": "00000000-0000-0000-0000-000000000076",
+        "ordinal": 2,
+        "role": "assistant",
+        "threadId": "00000000-0000-0000-0000-000000000074"
+      }
+    ],
+    "modelProfileId": "contract-provider/contract-model",
+    "proposal": {
+      "createdAt": "2026-01-01T00:01:12Z",
+      "diagnostics": [],
+      "document": {
+        "allowedTools": [
+          "grep",
+          "read"
+        ],
+        "authority": "read_only",
+        "color": "neutral",
+        "context": {
+          "allowedModes": [
+            "room",
+            "task_only"
+          ],
+          "defaultMode": "room",
+          "ownExecutionContinuity": "none"
+        },
+        "delegation": {
+          "admission": "auto_within_budget",
+          "allowedCallerKinds": [
+            "host"
+          ],
+          "allowedStrategies": [
+            "single"
+          ],
+          "budgetCeiling": {
+            "maxCostUsdMicros": 100000,
+            "maxModelCalls": 4,
+            "maxOutputTokens": 4000,
+            "maxToolCalls": 8,
+            "maxTotalTokens": 20000,
+            "maxWallTimeMs": 120000
+          },
+          "maxConcurrentInstances": 2,
+          "maxInvocationsPerParentRun": 4
+        },
+        "description": "Reviews a change",
+        "handle": "contract-reviewer",
+        "icon": "bot",
+        "maxLoopIterations": 8,
+        "model": {
+          "fallbacks": [],
+          "ref": "anthropic/claude-sonnet-4",
+          "thinkingEffort": "default"
+        },
+        "name": "Contract Reviewer",
+        "outputContract": "text-v1",
+        "permissionCeiling": "discuss",
+        "positioning": "Use after a change is ready.",
+        "prompt": "Review evidence independently.",
+        "schemaVersion": 1,
+        "skills": []
+      },
+      "id": "00000000-0000-0000-0000-000000000077",
+      "publishDiagnosticsUnavailable": "this Worker does not run the publish validator for the Hero Builder, so the draft was not checked against the publish rules",
+      "status": "pending",
+      "summary": "Drafted a reviewer.",
+      "threadId": "00000000-0000-0000-0000-000000000074"
     }
   }
 };

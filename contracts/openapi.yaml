@@ -303,6 +303,85 @@ paths:
                     properties: { data: { $ref: "#/components/schemas/GlobalHeroArchiveState" } }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /v1/global-heroes/builder/threads:
+    post:
+      operationId: createHeroBuilderThread
+      summary: Open a conversational Hero-creation thread
+      description: >-
+        Opens an empty authoring thread keyed by a creation-thread id (not a
+        handle: the Hero does not exist yet). The thread is a temporary authoring
+        artifact, never a Hero, and is never resolvable by a Run.
+      responses:
+        "201":
+          description: Empty Hero Builder thread
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties: { data: { $ref: "#/components/schemas/HeroBuilderThread" } }
+        "503": { $ref: "#/components/responses/Error" }
+  /v1/global-heroes/builder/threads/{threadID}:
+    parameters:
+      - { name: threadID, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getHeroBuilderThread
+      summary: Read a Hero Builder thread and its pending proposal
+      responses:
+        "200":
+          description: Hero Builder thread
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties: { data: { $ref: "#/components/schemas/HeroBuilderThread" } }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteHeroBuilderThread
+      summary: Discard a Hero Builder thread
+      description: Idempotent; a missing thread is not an error.
+      responses:
+        "204": { description: Deleted }
+  /v1/global-heroes/builder/threads/{threadID}/messages:
+    parameters:
+      - { name: threadID, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: sendHeroBuilderMessage
+      summary: Send an instruction and receive a validated Hero draft proposal
+      description: >-
+        One synchronous model round trip. The proposal is a full
+        PortableHeroDocument draft; there is no apply endpoint — the client seeds
+        the Hero editor's unsaved draft and the author creates it through
+        POST /v1/global-heroes. currentDocument carries the author's hand edits
+        as prompt context only; the proposal always comes from the model.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [modelProfileId, instruction]
+              properties:
+                modelProfileId: { type: string }
+                instruction: { type: string, minLength: 1, maxLength: 65536 }
+                currentDocument: { $ref: "#/components/schemas/PortableHeroDocument" }
+      responses:
+        "201":
+          description: Hero Builder thread with the new proposal
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties: { data: { $ref: "#/components/schemas/HeroBuilderThread" } }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
   /v1/global-heroes/{heroID}/versions:
     parameters:
       - { name: heroID, in: path, required: true, schema: { type: string } }
@@ -5955,6 +6034,68 @@ components:
         modelProfileId: { type: string }
         messages: { type: array, items: { $ref: "#/components/schemas/GraphBuilderMessage" } }
         proposal: { $ref: "#/components/schemas/GraphBuilderProposal" }
+    HeroBuilderMessage:
+      type: object
+      additionalProperties: false
+      required: [id, threadId, ordinal, role, content, createdAt]
+      properties:
+        id: { type: string }
+        threadId: { type: string }
+        ordinal: { type: integer, minimum: 1 }
+        role: { type: string, enum: [user, assistant] }
+        content: { type: string }
+        createdAt: { type: string, format: date-time }
+    HeroBuilderDiagnostic:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code: { type: string }
+        field: { type: string }
+        message: { type: string }
+    HeroBuilderProposal:
+      type: object
+      additionalProperties: false
+      required: [id, threadId, document, summary, status, diagnostics, createdAt]
+      properties:
+        id: { type: string }
+        threadId: { type: string }
+        document: { $ref: "#/components/schemas/PortableHeroDocument" }
+        summary: { type: string }
+        status: { type: string, enum: [pending, superseded] }
+        diagnostics:
+          type: array
+          description: >-
+            Findings that block "Continue configuration": the draft cannot be
+            created or the form cannot represent it. The only gate on Continue.
+          items: { $ref: "#/components/schemas/HeroBuilderDiagnostic" }
+        reportedDiagnostics:
+          type: array
+          description: >-
+            Non-blocking findings (handle derived/suffixed, model ref overridden,
+            unsupported fields stripped). They inform; they never gate Continue.
+          items: { $ref: "#/components/schemas/HeroBuilderDiagnostic" }
+        publishDiagnostics:
+          type: array
+          description: >-
+            The publish verdict, from the same rules POST /v1/global-heroes/{heroID}/publish
+            runs. Reported, never blocking: a draft may legitimately be unpublishable.
+          items: { $ref: "#/components/schemas/HeroBuilderDiagnostic" }
+        publishDiagnosticsUnavailable:
+          type: string
+          description: >-
+            Set when the publish validator could not run, so an empty
+            publishDiagnostics is never read as "publish will succeed".
+        createdAt: { type: string, format: date-time }
+    HeroBuilderThread:
+      type: object
+      additionalProperties: false
+      required: [id, messages]
+      properties:
+        id: { type: string }
+        modelProfileId: { type: string }
+        messages: { type: array, items: { $ref: "#/components/schemas/HeroBuilderMessage" } }
+        proposal: { $ref: "#/components/schemas/HeroBuilderProposal" }
     HeroScope:
       type: string
       enum: [builtin, global, project, flow]

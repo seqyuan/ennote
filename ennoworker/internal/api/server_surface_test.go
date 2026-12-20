@@ -66,6 +66,7 @@ var serverSurface = map[string][]string{
 	"prompt_templates.go":       {"Prompts"},
 	"provider_doctor.go":        {"Doctor"},
 	"provider_models.go":        {"Doctor", "Providers"},
+	"hero_builder.go":           {"GlobalSources", "HeroBuilder", "Models", "SkillCatalog"},
 	"hero_sources.go":           {"GlobalSources", "Models", "SkillCatalog"},
 	"run_mcp.go":                {"DB"},
 	"run_messages.go":           {"DB"},

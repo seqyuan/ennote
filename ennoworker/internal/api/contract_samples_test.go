@@ -27,6 +27,7 @@ import (
 	"github.com/seqyuan/ennote/ennoworker/internal/graphbuilder"
 	"github.com/seqyuan/ennote/ennoworker/internal/graphrun"
 	"github.com/seqyuan/ennote/ennoworker/internal/heroesource"
+	"github.com/seqyuan/ennote/ennoworker/internal/herobuilder"
 	"github.com/seqyuan/ennote/ennoworker/internal/packinstall"
 	"github.com/seqyuan/ennote/ennoworker/internal/projectstore"
 	"github.com/seqyuan/ennote/ennoworker/internal/prompts"
@@ -2046,6 +2047,49 @@ func TestContractSamples(t *testing.T) {
 		method: http.MethodPost, route: "/v1/graphs/{graphID}/builder/proposals/{proposalID}/apply", auth: true,
 		values: map[string]string{"graphID": "qc", "proposalID": builderThread.Proposal.ID},
 		status: http.StatusOK,
+	})
+
+	// Hero Builder: file-backed creation threads; a CompleteFunc stub returns a
+	// full valid draft so the proposal path runs offline. There is no apply
+	// endpoint (Continue is a client-side seed into the Hero form), so only
+	// create/get/send are sampled.
+	server.HeroBuilder = &herobuilder.Service{
+		Sources: server.GlobalSources,
+		Completer: herobuilder.CompleteFunc(func(context.Context, string, string, string) (string, error) {
+			document := &heroesource.Document{
+				SchemaVersion: 1, Handle: "contract-reviewer", Name: "Contract Reviewer", Description: "Reviews a change",
+				Positioning: "Use after a change is ready.", Icon: "bot", Color: "neutral",
+				Model: heroesource.ModelBinding{Ref: "anthropic/claude-sonnet-4", ThinkingEffort: domain.ThinkingDefault, Fallbacks: []string{}},
+				Skills: []heroesource.SkillBinding{}, Authority: heroesource.AuthorityReadOnly, PermissionCeiling: domain.PermissionDiscuss,
+				AllowedTools: []string{"read", "grep"},
+				Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextRoom, AllowedModes: []domain.HeroContextMode{domain.HeroContextRoom, domain.HeroContextTask}, OwnExecutionContinuity: domain.HeroContinuityNone},
+				Delegation: heroesource.DelegationPolicy{Admission: domain.DelegationAutoWithinBudget, AllowedCallerKinds: []string{"host"}, AllowedStrategies: []string{"single"}, MaxInvocationsPerParentRun: 4, MaxConcurrentInstances: 2, BudgetCeiling: heroesource.DelegationBudgetCeiling{MaxModelCalls: 4, MaxToolCalls: 8, MaxTotalTokens: 20000, MaxOutputTokens: 4000, MaxCostUSDMicros: 100000, MaxWallTimeMS: 120000}},
+				OutputContract: "text-v1", MaxLoopIterations: 8, Prompt: "Review evidence independently.",
+			}
+			encoded, _ := json.Marshal(struct {
+				Message  string                `json:"message"`
+				Document *heroesource.Document `json:"document"`
+			}{Message: "Drafted a reviewer.", Document: document})
+			return string(encoded), nil
+		}),
+	}
+	handler = server.Handler()
+	samples.handler = handler
+	heroBuilderCreated := samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/global-heroes/builder/threads", auth: true, status: http.StatusCreated,
+	})
+	var heroBuilderThread herobuilder.Thread
+	decodeData(t, heroBuilderCreated, &heroBuilderThread)
+	heroBuilderRoute := map[string]string{"threadID": heroBuilderThread.ID}
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/global-heroes/builder/threads/{threadID}", auth: true,
+		values: heroBuilderRoute, status: http.StatusOK,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/global-heroes/builder/threads/{threadID}/messages", auth: true,
+		values: heroBuilderRoute,
+		body:   map[string]any{"modelProfileId": modelProfile.ID, "instruction": "Draft a code reviewer."},
+		status: http.StatusCreated,
 	})
 
 	// Binding from a project-file candidate: the materialized version id is a

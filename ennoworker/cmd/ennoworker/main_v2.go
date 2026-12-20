@@ -26,6 +26,7 @@ import (
 	"github.com/seqyuan/ennote/ennoworker/internal/globalsource"
 	"github.com/seqyuan/ennote/ennoworker/internal/goaleval"
 	"github.com/seqyuan/ennote/ennoworker/internal/graphbuilder"
+	"github.com/seqyuan/ennote/ennoworker/internal/herobuilder"
 	"github.com/seqyuan/ennote/ennoworker/internal/graphrun"
 	"github.com/seqyuan/ennote/ennoworker/internal/hooks"
 	"github.com/seqyuan/ennote/ennoworker/internal/keyring"
@@ -361,6 +362,22 @@ func run() error {
 		})
 	})
 
+	// The Hero Builder reuses the Graph Builder's local completer (same Complete
+	// signature) and resolves the generating model's portable ref so the draft's
+	// model is the author's, not the model's invention. PublishReport is wired
+	// after the server exists because it is a Server method.
+	heroBuilder := &herobuilder.Service{
+		Sources:   globalSources,
+		Completer: builderCompleter,
+		ResolveRef: func(ctx context.Context, modelProfileID string) (string, error) {
+			model, err := models.FindByID(ctx, modelProfileID)
+			if err != nil || model == nil {
+				return "", fmt.Errorf("resolve Hero Builder model: %w", err)
+			}
+			return model.ProviderID + "/" + model.ModelName, nil
+		},
+	}
+
 	server := &api.Server{
 		CatalogDB: projections.Catalog, UsageDB: projections.Usage, Coordination: coordinationDB, SessionStores: sessionManager,
 		Token: cfg.BootstrapToken, Sandbox: cfg.SandboxMode,
@@ -381,6 +398,7 @@ func run() error {
 		SkillRoots: &store.SkillRootRepo{Settings: modelFiles.Settings},
 		Trust:      trustStore, GlobalSources: globalSources,
 		GraphBuilder:   &graphbuilder.Service{Sources: globalSources, Completer: builderCompleter, ValidatorFactory: builderValidators},
+		HeroBuilder:    heroBuilder,
 		Packs:          packInstaller,
 		HostRoots:      cfg.HostRoots,
 		RuntimeHome:    cfg.HomeDir,
@@ -395,6 +413,7 @@ func run() error {
 		},
 		GraphRunFork: graphRuns.Fork,
 	}
+	heroBuilder.PublishReport = server.HeroBuilderPublishReport
 
 	listener, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {

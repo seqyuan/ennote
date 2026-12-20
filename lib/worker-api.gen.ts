@@ -185,6 +185,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/global-heroes/builder/threads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open a conversational Hero-creation thread
+         * @description Opens an empty authoring thread keyed by a creation-thread id (not a handle: the Hero does not exist yet). The thread is a temporary authoring artifact, never a Hero, and is never resolvable by a Run.
+         */
+        post: operations["createHeroBuilderThread"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/global-heroes/builder/threads/{threadID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadID: string;
+            };
+            cookie?: never;
+        };
+        /** Read a Hero Builder thread and its pending proposal */
+        get: operations["getHeroBuilderThread"];
+        put?: never;
+        post?: never;
+        /**
+         * Discard a Hero Builder thread
+         * @description Idempotent; a missing thread is not an error.
+         */
+        delete: operations["deleteHeroBuilderThread"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/global-heroes/builder/threads/{threadID}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadID: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send an instruction and receive a validated Hero draft proposal
+         * @description One synchronous model round trip. The proposal is a full PortableHeroDocument draft; there is no apply endpoint — the client seeds the Hero editor's unsaved draft and the author creates it through POST /v1/global-heroes. currentDocument carries the author's hand edits as prompt context only; the proposal always comes from the model.
+         */
+        post: operations["sendHeroBuilderMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/global-heroes/{heroID}/versions": {
         parameters: {
             query?: never;
@@ -4039,6 +4104,45 @@ export interface components {
             messages: components["schemas"]["GraphBuilderMessage"][];
             proposal?: components["schemas"]["GraphBuilderProposal"];
         };
+        HeroBuilderMessage: {
+            id: string;
+            threadId: string;
+            ordinal: number;
+            /** @enum {string} */
+            role: "user" | "assistant";
+            content: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        HeroBuilderDiagnostic: {
+            code: string;
+            field?: string;
+            message: string;
+        };
+        HeroBuilderProposal: {
+            id: string;
+            threadId: string;
+            document: components["schemas"]["PortableHeroDocument"];
+            summary: string;
+            /** @enum {string} */
+            status: "pending" | "superseded";
+            /** @description Findings that block "Continue configuration": the draft cannot be created or the form cannot represent it. The only gate on Continue. */
+            diagnostics: components["schemas"]["HeroBuilderDiagnostic"][];
+            /** @description Non-blocking findings (handle derived/suffixed, model ref overridden, unsupported fields stripped). They inform; they never gate Continue. */
+            reportedDiagnostics?: components["schemas"]["HeroBuilderDiagnostic"][];
+            /** @description The publish verdict, from the same rules POST /v1/global-heroes/{heroID}/publish runs. Reported, never blocking: a draft may legitimately be unpublishable. */
+            publishDiagnostics?: components["schemas"]["HeroBuilderDiagnostic"][];
+            /** @description Set when the publish validator could not run, so an empty publishDiagnostics is never read as "publish will succeed". */
+            publishDiagnosticsUnavailable?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        HeroBuilderThread: {
+            id: string;
+            modelProfileId?: string;
+            messages: components["schemas"]["HeroBuilderMessage"][];
+            proposal?: components["schemas"]["HeroBuilderProposal"];
+        };
         /** @enum {string} */
         HeroScope: "builtin" | "global" | "project" | "flow";
         HeroModelBinding: {
@@ -5679,6 +5783,109 @@ export interface operations {
             };
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    createHeroBuilderThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Empty Hero Builder thread */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["HeroBuilderThread"];
+                    };
+                };
+            };
+            503: components["responses"]["Error"];
+        };
+    };
+    getHeroBuilderThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hero Builder thread */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["HeroBuilderThread"];
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    deleteHeroBuilderThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    sendHeroBuilderMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    modelProfileId: string;
+                    instruction: string;
+                    currentDocument?: components["schemas"]["PortableHeroDocument"];
+                };
+            };
+        };
+        responses: {
+            /** @description Hero Builder thread with the new proposal */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["HeroBuilderThread"];
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     listGlobalHeroRevisions: {

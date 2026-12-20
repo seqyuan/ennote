@@ -23,6 +23,7 @@ import (
 	"github.com/seqyuan/ennote/ennoworker/internal/events"
 	"github.com/seqyuan/ennote/ennoworker/internal/globalsource"
 	"github.com/seqyuan/ennote/ennoworker/internal/graphbuilder"
+	"github.com/seqyuan/ennote/ennoworker/internal/herobuilder"
 	"github.com/seqyuan/ennote/ennoworker/internal/packinstall"
 	"github.com/seqyuan/ennote/ennoworker/internal/prompts"
 	"github.com/seqyuan/ennote/ennoworker/internal/sessionstore"
@@ -135,6 +136,9 @@ type Server struct {
 	Trust               *workspace.TrustStore
 	GlobalSources       *globalsource.Store
 	GraphBuilder        *graphbuilder.Service
+	// HeroBuilder is the conversational Hero-creation surface. Nil disables it
+	// with a 503 instead of panicking; local manual authoring is unaffected.
+	HeroBuilder         *herobuilder.Service
 	// Packs installs, lists, and removes Agent Packs (S2a). Nil disables the
 	// install surface with a 503 instead of panicking or half-installing.
 	Packs *packinstall.Service
@@ -209,6 +213,10 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /v1/global-heroes/{heroID}/publish", s.publishGlobalHero)
 	mux.HandleFunc("POST /v1/global-heroes/{heroID}/archive", s.archiveGlobalHero)
 	mux.HandleFunc("POST /v1/global-heroes/{heroID}/restore", s.restoreGlobalHero)
+	mux.HandleFunc("POST /v1/global-heroes/builder/threads", s.createHeroBuilderThread)
+	mux.HandleFunc("GET /v1/global-heroes/builder/threads/{threadID}", s.getHeroBuilderThread)
+	mux.HandleFunc("DELETE /v1/global-heroes/builder/threads/{threadID}", s.deleteHeroBuilderThread)
+	mux.HandleFunc("POST /v1/global-heroes/builder/threads/{threadID}/messages", s.sendHeroBuilderMessage)
 	mux.HandleFunc("DELETE /v1/global-heroes/{heroID}", s.deleteGlobalHero)
 	mux.HandleFunc("GET /v1/global-heroes/{heroID}/versions", s.listGlobalHeroRevisions)
 	mux.HandleFunc("GET /v1/global-heroes/{heroID}/resolved", s.getResolvedGlobalHero)
