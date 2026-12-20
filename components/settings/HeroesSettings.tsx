@@ -9,6 +9,7 @@ import { SettingsLoading } from "@/components/settings/SettingsPrimitives";
 import { HeroDiffDialog, HeroLeaveDialog } from "@/components/settings/HeroDialogs";
 import { HeroStartPanel } from "@/components/settings/HeroStartPanel";
 import { HeroToolsField } from "@/components/settings/HeroToolsField";
+import { HeroIdentityFields } from "@/components/settings/HeroIdentityFields";
 import { heroFromTemplate, type HeroTemplate } from "@/components/settings/hero-templates";
 import type { ModelProfile } from "@/components/settings/types";
 import { apiFetch, isSourceDigestConflict } from "@/lib/worker-api.client";
@@ -411,16 +412,16 @@ export function HeroesSettings({ models, setError }: {
           <div className="global-hero-form">
             {draftTemplate && <p className="global-hero-template-origin">{t("settings.heroes.start.templateOrigin", { name: t(`settings.heroes.template.${draftTemplate}.name`) })}</p>}
             <section><h3>{t("settings.heroes.identity")}</h3><div className="global-hero-identity">
-              <label>{t("settings.heroes.name")}<input value={activeDoc.name} onChange={(event) => updateName(event.target.value)} onBlur={commitText} placeholder={t("settings.heroes.namePlaceholder")} /></label>
-              <label>{t("settings.heroes.description")}<input value={activeDoc.description} onChange={(event) => updateLocal((document) => ({ ...document, description: event.target.value }))} onBlur={commitText} placeholder={t("settings.heroes.descriptionPlaceholder")} /></label>
-              <label>{t("settings.heroes.handle")}
-                {isDraft
-                  ? <input value={activeDoc.handle} onChange={(event) => updateHandle(event.target.value)} placeholder={t("settings.heroes.handlePlaceholder")} aria-describedby={identityValid ? "hero-handle-hint" : "hero-handle-hint hero-create-hint"} />
-                  : <input value={activeDoc.handle} disabled aria-describedby="hero-handle-hint" />}
-              </label>
-              <span id="hero-handle-hint" className="global-hero-hint">{t("settings.heroes.handleHint")}</span>
-              {/* Explains the disabled Create button instead of leaving it dead. */}
-              {isDraft && !identityValid && <span id="hero-create-hint" className="global-hero-hint is-invalid">{t("settings.heroes.createInvalid")}</span>}
+              <HeroIdentityFields
+                document={activeDoc}
+                isDraft={isDraft}
+                identityValid={identityValid}
+                onNameChange={updateName}
+                onDescriptionChange={(value) => updateLocal((document) => ({ ...document, description: value }))}
+                onHandleChange={updateHandle}
+                onCommitText={commitText}
+                onAvatarChange={(update) => updateAndSave((document) => ({ ...document, ...update }))}
+              />
             </div></section>
             <section><h3>{t("settings.heroes.runtime")}</h3><div className="global-hero-grid">
               <label className="wide">{t("settings.heroes.model")}<select value={activeDoc.model.ref} onChange={(event) => updateAndSave((document) => ({ ...document, model: { ...document.model, ref: event.target.value } }))}>

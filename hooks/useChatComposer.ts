@@ -467,7 +467,7 @@ export function useChatComposer(deps: ChatComposerDeps): { composer: ComposerVie
     },
     promptPanel: {
       templates: promptCatalog.templates,
-      heroes: heroes.map((role) => ({ id: role.id, handle: role.handle, name: role.name, description: role.description })),
+      heroes: heroes.map((role) => ({ id: role.id, handle: role.handle, name: role.name, description: role.description, icon: role.icon, color: role.color })),
       flows: flowCatalog,
       show: commandPanelOpen && !promptPanelDismissed,
       skills: skillCatalog.skills,

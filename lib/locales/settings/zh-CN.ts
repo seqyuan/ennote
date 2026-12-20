@@ -454,6 +454,8 @@ export const settingsZhCN: Record<string, string> = {
   "settings.heroes.publishing": "发布中…",
   "settings.heroes.publish": "发布",
   "settings.heroes.identity": "身份",
+  "settings.heroes.avatarIcon": "头像图标",
+  "settings.heroes.avatarColor": "头像颜色",
   "settings.heroes.name": "名称",
   "settings.heroes.handle": "Handle",
   "settings.heroes.description": "描述",

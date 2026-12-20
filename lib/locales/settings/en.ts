@@ -454,6 +454,8 @@ export const settingsEn: Record<string, string> = {
   "settings.heroes.publishing": "Publishing…",
   "settings.heroes.publish": "Publish",
   "settings.heroes.identity": "Identity",
+  "settings.heroes.avatarIcon": "Avatar icon",
+  "settings.heroes.avatarColor": "Avatar colour",
   "settings.heroes.name": "Name",
   "settings.heroes.handle": "Handle",
   "settings.heroes.description": "Description",

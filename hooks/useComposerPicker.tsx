@@ -1,14 +1,15 @@
 "use client";
 
-import { Bot, FileText, ImagePlus, Minimize2, Paperclip, Sparkles, Workflow } from "lucide-react";
+import { FileText, ImagePlus, Minimize2, Paperclip, Sparkles, Workflow } from "lucide-react";
 import { useCallback, useMemo, useRef, useState, type ChangeEvent, type RefObject } from "react";
 import { useT } from "@/components/LocaleProvider";
+import { HeroAvatar } from "@/components/settings/HeroAvatar";
 import type { ComposerPickerHandle, PickerItem, PickerSection } from "@/components/ComposerPicker";
 import { detectComposerTrigger, type TriggerKind } from "@/lib/composer-trigger";
 
 export interface ComposerPickerData {
   templates: { name: string; description: string; argumentHint: string; source: string; editable: boolean }[];
-  heroes: { id: string; handle: string; name: string; description?: string }[];
+  heroes: { id: string; handle: string; name: string; description?: string; icon?: string; color?: string }[];
   graphs: { name: string; version?: number }[];
   skills: { id: string; label: string; description?: string; heroBound: boolean; boundBy: string[] }[];
   oneShotLocked?: boolean;
@@ -74,7 +75,9 @@ export function useComposerPicker({
           label: `@${hero.handle}`,
           hint: hero.id === data.selectedHeroId ? t("picker.selected") : undefined,
           description: hero.description ?? hero.name,
-          icon: <Bot size={14} aria-hidden="true" />,
+          // The Hero’s own icon and colour, so the row in the picker is the same
+          // mark the Hero carries in its document.
+          icon: <HeroAvatar icon={hero.icon ?? "bot"} color={hero.color ?? "neutral"} size={12} />,
         })),
       },
       {
