@@ -392,7 +392,7 @@ export function FileTreePanel({ projectId, displayPath, onOpenFile, onOpenFileTo
         ) : rows.length === 0 ? (
           <>
             {error && <p className="file-tree-inline-error" role="alert">{error}</p>}
-            <div className="file-tree-state">{query ? "No files match." : "No files found."}</div>
+            <div className="file-tree-state">{query ? t("fileTree.noMatch") : t("fileTree.noFiles")}</div>
           </>
         ) : (
           <>
@@ -454,7 +454,7 @@ export function FileTreePanel({ projectId, displayPath, onOpenFile, onOpenFileTo
                 <FileTreeEditor
                   key="creator"
                   depth={createDepth()}
-                  label={pending.entryKind === "directory" ? "New folder name" : "New file name"}
+                  label={pending.entryKind === "directory" ? t("fileTree.newFolderName") : t("fileTree.newFileName")}
                   initialValue=""
                   onCommit={(value) => void submitCreate(value)}
                   onCancel={() => setPending(null)}

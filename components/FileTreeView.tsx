@@ -166,7 +166,7 @@ export function FileTreeMenu(props: {
     try {
       await navigator.clipboard.writeText(entry.path);
     } catch {
-      props.onError("The clipboard is unavailable in this window.");
+      props.onError(t("fileTree.clipboardUnavailable"));
     }
     onClose();
   };

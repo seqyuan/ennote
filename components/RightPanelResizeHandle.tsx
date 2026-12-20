@@ -1,6 +1,7 @@
 "use client";
 
 import { ResizeHandle } from "./ResizeHandle";
+import { useT } from "@/components/LocaleProvider";
 import { RIGHT_MIN_WIDTH } from "@/lib/right-panel-width";
 import type { useRightPanelWidth } from "@/hooks/useRightPanelWidth";
 
@@ -15,10 +16,11 @@ import type { useRightPanelWidth } from "@/hooks/useRightPanelWidth";
 export function RightPanelResizeHandle({ resize }: {
   resize: ReturnType<typeof useRightPanelWidth>;
 }) {
+  const t = useT();
   return (
     <ResizeHandle
       side="left"
-      ariaLabel="Resize right panel"
+      ariaLabel={t("resize.rightPanel")}
       value={resize.width}
       min={RIGHT_MIN_WIDTH}
       max={resize.maxWidth}

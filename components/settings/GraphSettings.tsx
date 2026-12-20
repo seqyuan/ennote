@@ -424,7 +424,7 @@ export function GraphSettings({ setError }: { setError: (value: string | null) =
         <div className="graph-create-strip" role="dialog" aria-label={t("settings.graph.addAria")}>
           <label>{t("settings.graph.id")}<input autoFocus value={newGraph.id} onChange={(event) => setNewGraph((value) => ({ ...value, id: event.target.value }))} placeholder="rna-seq" /></label>
           <label>{t("settings.graph.name")}<input value={newGraph.name} onChange={(event) => setNewGraph((value) => ({ ...value, name: event.target.value }))} placeholder="RNA-seq" /></label>
-          <button type="button" onClick={() => void createGraph()} disabled={busy === "creating"}>{busy === "creating" ? "Creating…" : "Create Graph"}</button>
+          <button type="button" onClick={() => void createGraph()} disabled={busy === "creating"}>{busy === "creating" ? t("graph.create.creating") : t("graph.create.button")}</button>
           <button type="button" onClick={() => setCreateOpen(false)}>{t("settings.graph.cancel")}</button>
         </div>
       )}
@@ -435,7 +435,7 @@ export function GraphSettings({ setError }: { setError: (value: string | null) =
         ))}
       </div>
 
-      {!detail && busy === "loading" && <div className="graph-loading"><SettingsLoading label="Loading Graph…" /></div>}
+      {!detail && busy === "loading" && <div className="graph-loading"><SettingsLoading label={t("graph.loading")} /></div>}
       {!detail && busy !== "loading" && graphs.length === 0 && (
         <div className="graph-welcome"><Workflow size={28} /><h2>{t("settings.graph.welcomeTitle")}</h2><p>{t("settings.graph.welcomeDesc")}</p><button type="button" onClick={() => setCreateOpen(true)}><Plus size={16} /> {t("settings.graph.add")}</button></div>
       )}
@@ -468,7 +468,7 @@ export function GraphSettings({ setError }: { setError: (value: string | null) =
               {addTaskOpen && (
                 <AddTaskForm
                   takenIds={Object.keys(definition.tasks)}
-                  defaultGoal="Describe the outcome this Task must produce."
+                  defaultGoal={t("graph.task.defaultGoal")}
                   modelRef={models[0]?.ref ?? ""}
                   onAdd={addTask}
                   onCancel={() => setAddTaskOpen(false)}

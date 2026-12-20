@@ -98,7 +98,7 @@ export function FilePreviewWindow({ projectId, filePath, fileName, onClose, iner
       >
         <span title={filePath}>{fileName}</span>
         <div className="file-preview-window-actions" onPointerDown={(event) => event.stopPropagation()}>
-          <button type="button" onClick={toggleMaximized} aria-label={bounds.maximized ? "Restore preview" : "Maximize preview"} title={bounds.maximized ? "Restore preview" : "Maximize preview"}>
+          <button type="button" onClick={toggleMaximized} aria-label={bounds.maximized ? t("fileTree.restorePreview") : t("fileTree.maximizePreview")} title={bounds.maximized ? t("fileTree.restorePreview") : t("fileTree.maximizePreview")}>
             {bounds.maximized ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
           </button>
           <button type="button" onClick={onClose} aria-label={t("fileTree.closePreview")} title={t("fileTree.closePreview")}><X size={15} /></button>

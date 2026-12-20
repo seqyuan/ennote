@@ -34,9 +34,11 @@ import { useWorkspaceSessionConnect } from "@/hooks/useWorkspaceSessionConnect";
 import { useWorkerReachability } from "@/hooks/useWorkerReachability";
 import { reuseOrCreateBlankSession, SELECTED_SESSION_KEY, writeStoredId } from "@/lib/ensure-blank-session";
 import { apiFetch } from "@/lib/worker-api.client";
+import { useT } from "@/components/LocaleProvider";
 import type { SettingsTab, Session } from "@/components/settings/types";
 
 export function AppShell({ initialView = "chat" }: { initialView?: WorkspaceView }) {
+  const t = useT();
   const isMobile = useMediaQuery("(max-width: 640px)");
   const {
     projects, projectsReady, selectedProject, switchProject: workspaceSwitchProject,
@@ -361,7 +363,7 @@ export function AppShell({ initialView = "chat" }: { initialView?: WorkspaceView
         {sidebarOpen && !isMobile && (
           <ResizeHandle
             side="right"
-            ariaLabel="Resize sidebar"
+            ariaLabel={t("resize.sidebar")}
             value={sidebarResize.width}
             min={264}
             max={420}

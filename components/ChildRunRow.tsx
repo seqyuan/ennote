@@ -1,6 +1,7 @@
 "use client";
 
 import { useT } from "@/components/LocaleProvider";
+import type { Translator } from "@/lib/messages";
 
 import { Bot, CircleAlert, CircleCheck, Clock3, MessageSquareMore, PauseCircle, RotateCcw, XCircle } from "lucide-react";
 import type { components } from "@/lib/worker-api.gen";
@@ -43,19 +44,19 @@ export function ChildRunRow({ child, reused = false, activity, onRetry, onContin
         <RotateCcw size={13} aria-hidden="true" />
       </button>}
       {continuationKind && onContinue && <button type="button" className="child-run-retry"
-        aria-label={`${continuationKind === "input" ? "Reply" : "Follow up"} ${child.name}`}
-        title={continuationKind === "input" ? "Reply to this delegated task" : "Follow up privately"}
+        aria-label={continuationKind === "input" ? t("delegation.replyAria", { name: child.name }) : t("delegation.followUpAria", { name: child.name })}
+        title={continuationKind === "input" ? t("delegation.replyTitle") : t("delegation.followUpTitle")}
         onClick={() => onContinue(child.itemId, continuationKind)}>
         <MessageSquareMore size={13} aria-hidden="true" />
       </button>}
-      <span className="child-run-status">{stateIcon(state)}{stateLabel(state)}
+      <span className="child-run-status">{stateIcon(state)}{stateLabel(state, t)}
         {liveActivity && <span className="child-run-activity" title={liveActivity}>{liveActivity}</span>}
-        {errorCodeLabel(child) && (state === "failed" || state === "blocked") &&
-          <span className="child-run-error-code">{errorCodeLabel(child)}</span>}
+        {errorCodeLabel(child, t) && (state === "failed" || state === "blocked") &&
+          <span className="child-run-error-code">{errorCodeLabel(child, t)}</span>}
       </span>
     </span>
     {result && <details className="child-run-result">
-      <summary>{child.result ? "Result" : "Failure"}</summary>
+      <summary>{child.result ? t("delegation.result") : t("delegation.failure")}</summary>
       <div>{boundedToolOutput(result, 1200, t)}</div>
     </details>}
   </div>;
@@ -80,15 +81,15 @@ function childState(child: ChildActivity): ChildState {
 
 // errorCodeLabel maps known delegation terminal error codes to a stable,
 // scannable label. Unknown codes fall back to the raw code.
-function errorCodeLabel(child: ChildActivity): string | null {
-  if (child.itemStatus === "blocked") return "Blocked";
+function errorCodeLabel(child: ChildActivity, t: Translator): string | null {
+  if (child.itemStatus === "blocked") return t("delegation.error.blocked");
   switch (child.errorCode) {
-    case "delegation_budget_exceeded": return "Budget exceeded";
-    case "delegation_not_authorized": return "Not authorized";
-    case "delegation_dag_invalid": return "Blocked";
-    case "tool_batch_failed": return "Tool failure";
-    case "process_not_allowed": return "Process not allowed";
-    case "permission_mode_sensitive": return "Sensitive action";
+    case "delegation_budget_exceeded": return t("delegation.error.budgetExceeded");
+    case "delegation_not_authorized": return t("delegation.error.notAuthorized");
+    case "delegation_dag_invalid": return t("delegation.error.blocked");
+    case "tool_batch_failed": return t("delegation.error.toolFailure");
+    case "process_not_allowed": return t("delegation.error.processNotAllowed");
+    case "permission_mode_sensitive": return t("delegation.error.sensitiveAction");
     default: return child.errorCode ? child.errorCode : null;
   }
 }
@@ -111,13 +112,6 @@ function stateIcon(state: ChildState) {
   return <Clock3 {...props} />;
 }
 
-function stateLabel(state: ChildState): string {
-  if (state === "queued") return "Queued";
-  if (state === "running") return "Running";
-  if (state === "approval") return "Approval";
-  if (state === "completed") return "Completed";
-  if (state === "blocked") return "Blocked";
-  if (state === "interrupted") return "Interrupted";
-  if (state === "cancelled") return "Cancelled";
-  return "Failed";
+function stateLabel(state: ChildState, t: Translator): string {
+  return t(`delegation.state.${state}`);
 }

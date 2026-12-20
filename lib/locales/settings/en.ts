@@ -475,4 +475,6 @@ export const settingsEn: Record<string, string> = {
   "settings.policies.deactivateConfirm.title": "Deactivate policy “{name}” v{version}?",
   "settings.policies.deactivateConfirm.description": "Existing Runs keep their frozen policy. New Runs will no longer select it as the default.",
   "settings.policies.deactivateConfirm.confirm": "Deactivate",
+  "settings.models.hideKey": "Hide key",
+  "settings.models.showKey": "Show key",
 };

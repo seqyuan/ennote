@@ -221,8 +221,8 @@ export function LocalHeroPanel({ graphId, heroId, models, onError, onSaved }: {
       {stale ? (
         <div className="graph-local-hero-error" role="alert">
           <span>{t("graph.localHero.changedOnDisk")}</span>
-          <button type="button" onClick={() => void reloadFromDisk()}>Use disk version</button>
-          <button type="button" onClick={() => void overwriteDisk()}>Save mine over it</button>
+          <button type="button" onClick={() => void reloadFromDisk()}>{t("graph.localHero.useDisk")}</button>
+          <button type="button" onClick={() => void overwriteDisk()}>{t("graph.localHero.saveMine")}</button>
         </div>
       ) : error && (
         <div className="graph-local-hero-error" role="alert">

@@ -476,4 +476,6 @@ export const settingsZhCN: Record<string, string> = {
   "settings.policies.deactivateConfirm.title": "停用策略「{name}」v{version}？",
   "settings.policies.deactivateConfirm.description": "现有 Run 保留其冻结策略。新 Run 不再默认选择它。",
   "settings.policies.deactivateConfirm.confirm": "停用",
+  "settings.models.hideKey": "隐藏密钥",
+  "settings.models.showKey": "显示密钥",
 };

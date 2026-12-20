@@ -37,7 +37,7 @@ export function GraphSaveBanners({ saveError, conflict, saving, diskPreview, onR
       {conflict && (
         <div className="graph-conflict-bar" role="status">
           <span>{conflict.reason === "reload"
-            ? "This Graph changed while you had unsaved edits."
+            ? t("graph.save.reloadConflict")
             : t("graph.save.fileChanged")}</span>
           {/* A conflict is decided once the save in flight has landed: until then
               the disk read is stale and the in-flight answer would overwrite the

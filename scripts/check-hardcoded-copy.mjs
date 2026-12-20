@@ -36,21 +36,25 @@ const SCAN_ROOTS = [
 ];
 
 /** Names that are product names, not words to translate. Hero/Graph are not
- * here: the UI translates them (英雄/图谱), so the guard must catch them. */
+ * here: the UI translates them (英雄/图谱), so the guard must catch them.
+ * Transport protocol names stay verbatim in every locale, like MCP/JSON/API. */
 const PROPER_NOUNS = new Set([
   "Skills", "Chat", "MCP", "Task", "Tasks",
   "Packs", "Builder", "Claude Code", "Codex", "Cursor", "pi", "Ennote", "PubMed", "Session",
   "Sessions", "Project", "Projects", "Run", "Runs", "Worker", "API", "JSON",
+  "Streamable HTTP", "HTTP + SSE",
 ]);
 
 /** A JSX text node: `>` + copy + the next tag or expression. Spans lines, and
- * the lookbehind keeps `=>` arrows out. */
-const TEXT_NODE = /(?<!=)>\s*([A-Za-z][a-zA-Z0-9 ',.:;!?()—–-]{2,}?)\s*(?=[<{])/g;
+ * the lookbehind keeps `=>` arrows out. The class includes `…` so a loading
+ * label ("Loading Graph…") is copy, not a gap the ellipsis slips through. */
+const TEXT_NODE = /(?<!=)>\s*([A-Za-z][a-zA-Z0-9 ',.:;!?()—–…-]{2,}?)\s*(?=[<{])/g;
 /** A quote-valued attribute that a reader hears or sees. */
 const ATTRIBUTE = /(?:aria-label|title|placeholder|alt)="([A-Z][^"]{2,})"/g;
 /** Confirm-dialog options are copy even though they are object properties. */
 const CONFIRM_OPTION = /(?:title|description|confirmLabel|cancelLabel):\s*(?:"([A-Z][^"]{2,})"|`([A-Z][^`]{2,})`)/g;
-/** Prose string literals in hooks/lib: toasts, error sentences, labels. */
+/** Prose string literals in hooks/lib and components: toasts, error sentences,
+ * labels, and the ternary branches of a button ("Publishing…" : "Publish"). */
 const TS_LITERAL = /"([A-Z][^"\\]{3,})"/g;
 
 /** Lines that look like code rather than copy: type members, signatures, generics. */
@@ -67,6 +71,9 @@ function looksLikeCopy(text) {
   if (PROPER_NOUNS.has(text.trim())) return false;
   if (!/[a-z]/.test(text)) return false;
   const trimmed = text.trim();
+  // SVG path data ("M1 4.5A1 1 0 0 1 …") is geometry, not copy. It starts with a
+  // moveto command followed by a coordinate, which no reader-facing sentence does.
+  if (/^[Mm]\d/.test(trimmed)) return false;
   // One word is copy when it is capitalised and a word ("Open", "Close"); it is
   // data when it looks like a path or an identifier. A lowercase single word
   // after `>` is a variable in a comparison, not a text node.
@@ -97,6 +104,7 @@ function countFile(path) {
   // reader-facing copy. Neither belongs to the t() surface.
   const exempt = new Set();
   let inMetadata = false;
+  let inJsxComment = false;
   lines.forEach((line, index) => {
     if (/export const metadata\b/.test(line)) inMetadata = true;
     if (inMetadata) {
@@ -104,6 +112,17 @@ function countFile(path) {
       if (/^};/.test(line)) inMetadata = false;
     }
     if (/\bprompt:\s*"/.test(line)) exempt.add(index + 1);
+    // A JSX comment {/* … */} can span lines whose continuation does not start
+    // with `*`, so isCodeLine misses them. Track the block and exempt it: comment
+    // prose is never reader-facing copy. The opener is `{/*`, which no string
+    // literal in the scanned sources contains (a `text/*` accept pattern is not it).
+    if (inJsxComment) {
+      exempt.add(index + 1);
+      if (line.includes("*/}")) inJsxComment = false;
+    } else if (line.includes("{/*")) {
+      exempt.add(index + 1);
+      if (!line.includes("*/}")) inJsxComment = true;
+    }
   });
   const skipped = (lineNumber) => {
     if (exempt.has(lineNumber)) return true;
@@ -132,11 +151,11 @@ function countFile(path) {
       const copy = match[1] ?? match[2];
       if (looksLikeCopy(copy)) record(index + 1, "confirm", copy);
     }
-    if (path.endsWith(".ts")) {
+    if (path.endsWith(".ts") || path.endsWith(".tsx")) {
       for (const match of line.matchAll(TS_LITERAL)) {
         const copy = match[1].trim();
-        // Single-word literals in .ts are usually state values or identifiers;
-        // prose (a space or a sentence ending) is what a reader sees.
+        // Single-word literals are usually state values or identifiers; prose
+        // (a space or a sentence ending) is what a reader sees.
         if (!/\s/.test(copy) && !/[.!?…]$/.test(copy)) continue;
         // A literal compared against (`=== "Not found"`, `case "Ready"`) is
         // logic, not copy: wrapping it in t() would silently compare against the

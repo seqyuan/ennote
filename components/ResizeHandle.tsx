@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useT } from "@/components/LocaleProvider";
 
 interface ResizeHandleProps {
   side: "left" | "right";
@@ -19,6 +20,7 @@ function resetBodyDragStyles() {
 }
 
 export function ResizeHandle({ side, onResize, onResizeStart, onResizeEnd, ariaLabel, value, min, max }: ResizeHandleProps) {
+  const t = useT();
   const handleRef = useRef<HTMLDivElement>(null);
   const isDragging = useRef(false);
   const startX = useRef(0);
@@ -89,7 +91,7 @@ export function ResizeHandle({ side, onResize, onResizeStart, onResizeEnd, ariaL
     <div
       ref={handleRef}
       role="separator"
-      aria-label={ariaLabel ?? "Resize panel"}
+      aria-label={ariaLabel ?? t("resize.panel")}
       aria-orientation="vertical"
       aria-valuemin={min}
       aria-valuemax={max}

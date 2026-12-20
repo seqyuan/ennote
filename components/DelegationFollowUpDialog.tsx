@@ -57,7 +57,7 @@ export function DelegationFollowUpDialog({ itemID, itemName, kind, sourceAttempt
     }
   };
 
-  return <div className="follow-up-dialog" role="dialog" aria-label={`${kind === "input" ? "Reply" : "Follow up"} ${itemName}`}>
+  return <div className="follow-up-dialog" role="dialog" aria-label={kind === "input" ? t("delegation.replyAria", { name: itemName }) : t("delegation.followUpAria", { name: itemName })}>
     <div className="follow-up-header">
       <span><MessageSquareMore size={14} aria-hidden="true" />
         {kind === "input" ? t("delegation.reply") : t("delegation.privateFollowUp")}</span>
@@ -69,12 +69,12 @@ export function DelegationFollowUpDialog({ itemID, itemName, kind, sourceAttempt
       <span>generation {expectedGeneration} → {expectedGeneration + 1}</span>
     </div>
     <textarea ref={inputRef} className="follow-up-input" rows={3}
-      placeholder={kind === "input" ? "Answer the question the delegated task asked…" : "Additional private instruction…"}
+      placeholder={kind === "input" ? t("delegation.replyPlaceholder") : t("delegation.followUpPlaceholder")}
       value={text} onChange={event => setText(event.target.value)} />
     {error && <div className="follow-up-error" role="status">Refreshed: {error}</div>}
     <div className="follow-up-actions">
       <button type="button" className="follow-up-submit" disabled={busy || !text.trim()} onClick={submit}>
-        <Send size={13} aria-hidden="true" /> {kind === "input" ? "Send reply" : "Follow up"}
+        <Send size={13} aria-hidden="true" /> {kind === "input" ? t("delegation.sendReply") : t("delegation.followUp")}
       </button>
     </div>
   </div>;

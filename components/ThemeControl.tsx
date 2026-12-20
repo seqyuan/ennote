@@ -2,6 +2,7 @@
 
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "@/hooks/useTheme";
+import { useT } from "@/components/LocaleProvider";
 import { IconButton } from "@/components/ui";
 
 /**
@@ -11,10 +12,11 @@ import { IconButton } from "@/components/ui";
  */
 export function ThemeControl() {
   const { isDark, toggleTheme } = useTheme();
+  const t = useT();
   return (
     <IconButton
-      label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-      title={isDark ? "Switch to light mode" : "Switch to dark mode"}
+      label={isDark ? t("topbar.switchToLight") : t("topbar.switchToDark")}
+      title={isDark ? t("topbar.switchToLight") : t("topbar.switchToDark")}
       aria-pressed={isDark}
       onClick={(event) => {
         const rect = event.currentTarget.getBoundingClientRect();

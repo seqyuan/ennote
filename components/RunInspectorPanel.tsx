@@ -27,15 +27,15 @@ type PromptSection = components["schemas"]["PromptSection"];
 type RunMCPServerSnapshot = components["schemas"]["RunMCPServerSnapshot"];
 
 const KIND_LABELS: Record<string, string> = {
-  base: "Platform",
-  hero: "Hero",
-  context: "Project context",
-  skills_catalog: "Skill catalog",
-  skill_preload: "Preloaded skill",
+  base: "inspector.kind.base",
+  hero: "inspector.kind.hero",
+  context: "inspector.kind.context",
+  skills_catalog: "inspector.kind.skills_catalog",
+  skill_preload: "inspector.kind.skill_preload",
 };
 
 const ROLE_LABEL: Record<string, string> = {
-  system: "System", user: "User", assistant: "Assistant", tool: "Tool",
+  system: "inspector.role.system", user: "inspector.role.user", assistant: "inspector.role.assistant", tool: "inspector.role.tool",
 };
 
 /** Presentational body: pure props, so its states are directly testable. */
@@ -94,7 +94,7 @@ export function RunInspectorBody({ runId, composition, mcp, transcript, loading,
         </div>
       )}
       <div className={styles.group}>
-        {sections.map((section) => <SectionRow key={section.id} section={section} />)}
+        {sections.map((section) => <SectionRow key={section.id} section={section} t={t} />)}
       </div>
     </div>}
 
@@ -160,9 +160,9 @@ export function RunInspectorBody({ runId, composition, mcp, transcript, loading,
   </div>;
 }
 
-function SectionRow({ section }: { section: PromptSection }) {
+function SectionRow({ section, t }: { section: PromptSection; t: Translator }) {
   return <div data-prompt-section={section.kind} className={styles.sectionRow}>
-    <span className={styles.sectionKind}>{KIND_LABELS[section.kind] ?? section.kind}</span>
+    <span className={styles.sectionKind}>{KIND_LABELS[section.kind] ? t(KIND_LABELS[section.kind]) : section.kind}</span>
     <span className={styles.sectionIdentity}>
       <span className={styles.sectionId}>{section.id}</span>
       <span className={styles.sectionSource}>{` · ${section.source}`}</span>
@@ -213,7 +213,7 @@ function TranscriptRow({ message, t }: { message: RunMessagePage["messages"][num
     <summary className={styles.transcriptSummary}>
       <span className={`${styles.muted} ${styles.transcriptOrdinal}`}>{message.ordinal}</span>
       <span className={styles.transcriptRole}>
-        {ROLE_LABEL[message.role] ?? message.role}
+        {ROLE_LABEL[message.role] ? t(ROLE_LABEL[message.role]) : message.role}
       </span>
       {message.visibility === "private" && <span data-transcript-private className={styles.privateBadge}>
         {t("inspector.transcriptPrivate")}

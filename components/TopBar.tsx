@@ -50,8 +50,8 @@ export function TopBar(props: {
       {/* Sidebar toggle */}
       <IconButton
         ref={navigationTriggerRef}
-        label={sidebarOpen ? "Hide navigation" : "Open navigation"}
-        title={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
+        label={sidebarOpen ? t("topbar.hideNavigation") : t("topbar.openNavigation")}
+        title={sidebarOpen ? t("topbar.hideSidebar") : t("topbar.showSidebar")}
         aria-expanded={sidebarOpen}
         aria-controls="workspace-navigation"
         onClick={onToggleSidebar}
@@ -117,8 +117,8 @@ export function TopBar(props: {
 
       {/* Right panel toggle */}
       <IconButton
-        label={rightPanelOpen ? "Hide panel" : "Show panel"}
-        title={rightPanelOpen ? "Hide panel" : "Show panel"}
+        label={rightPanelOpen ? t("topbar.hidePanel") : t("topbar.showPanel")}
+        title={rightPanelOpen ? t("topbar.hidePanel") : t("topbar.showPanel")}
         active={rightPanelOpen}
         onClick={onToggleRightPanel}
       >

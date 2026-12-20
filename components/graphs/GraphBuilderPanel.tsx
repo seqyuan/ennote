@@ -96,12 +96,12 @@ export function GraphBuilderPanel({ graphId, models, onApplied, setError }: {
           </select>
         </label>
         <div className="graph-builder-messages" aria-live="polite">
-          {busy === "loading" && <div className="graph-builder-loading"><Loader2 className="spin" size={16} /> Loading conversation…</div>}
-          {thread?.messages.map((message) => <div key={message.id} className={`graph-builder-message is-${message.role}`}><span>{message.role === "user" ? "You" : "Builder"}</span><p>{message.content}</p></div>)}
+          {busy === "loading" && <div className="graph-builder-loading"><Loader2 className="spin" size={16} /> {t("graph.builder.loading")}</div>}
+          {thread?.messages.map((message) => <div key={message.id} className={`graph-builder-message is-${message.role}`}><span>{message.role === "user" ? t("graph.builder.you") : t("graph.builder.assistant")}</span><p>{message.content}</p></div>)}
           {!busy && (thread?.messages.length ?? 0) === 0 && <div className="graph-builder-intro"><Bot size={22} /><p>{t("graph.builder.hint")}</p></div>}
         </div>
         {thread?.proposal && <div className={`graph-builder-proposal ${thread.proposal.diagnostics.length ? "is-invalid" : ""}`}>
-          <header>{thread.proposal.diagnostics.length ? <AlertTriangle size={15} /> : <Check size={15} />}<strong>{t("graph.builder.proposal")}</strong><span>{thread.proposal.operations.length} changes</span></header>
+          <header>{thread.proposal.diagnostics.length ? <AlertTriangle size={15} /> : <Check size={15} />}<strong>{t("graph.builder.proposal")}</strong><span>{t("graph.builder.changes", { count: thread.proposal.operations.length })}</span></header>
           <p>{thread.proposal.summary}</p>
           <ul>{thread.proposal.operations.map((operation, index) => <li key={index}><code>{operation.kind}</code>{operation.taskId ? ` · ${operation.taskId}` : ""}</li>)}</ul>
           {thread.proposal.diagnostics.map((diagnostic) => <div className="graph-builder-diagnostic" key={diagnostic}>{diagnostic}</div>)}
@@ -117,11 +117,11 @@ export function GraphBuilderPanel({ graphId, models, onApplied, setError }: {
             <div className="graph-builder-diagnostic" role="status" title={thread.proposal.publishDiagnosticsUnavailable}>
               {t("graph.builder.publishUnavailable")}
             </div>}
-          <button type="button" onClick={() => void apply()} disabled={thread.proposal.diagnostics.length > 0 || Boolean(busy)}>{busy === "applying" ? "Applying…" : "Apply proposal"}</button>
+          <button type="button" onClick={() => void apply()} disabled={thread.proposal.diagnostics.length > 0 || Boolean(busy)}>{busy === "applying" ? t("graph.builder.applying") : t("graph.builder.apply")}</button>
         </div>}
         <div className="graph-builder-composer">
           <textarea value={instruction} onChange={(event) => setInstruction(event.target.value)} aria-label={t("graph.builder.inputAria")} placeholder={t("graph.builder.placeholder")} disabled={Boolean(busy) || !modelId} onKeyDown={(event) => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) void send(); }} />
-          <button type="button" onClick={() => void send()} disabled={!instruction.trim() || !modelId || Boolean(busy)} aria-label="Send Builder instruction">{busy === "sending" ? <Loader2 className="spin" size={17} /> : <Send size={17} />}</button>
+          <button type="button" onClick={() => void send()} disabled={!instruction.trim() || !modelId || Boolean(busy)} aria-label={t("graph.builder.sendAria")}>{busy === "sending" ? <Loader2 className="spin" size={17} /> : <Send size={17} />}</button>
         </div>
       </div>
     </aside>

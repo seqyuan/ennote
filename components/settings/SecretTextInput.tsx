@@ -2,6 +2,7 @@
 
 import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
+import { useT } from "@/components/LocaleProvider";
 
 /** Secret input matching dsh's 32px field, with a reveal toggle. */
 export function SecretTextInput({ value, onChange, placeholder, ariaLabel }: {
@@ -11,6 +12,7 @@ export function SecretTextInput({ value, onChange, placeholder, ariaLabel }: {
   ariaLabel?: string;
 }) {
   const [visible, setVisible] = useState(false);
+  const t = useT();
   return (
     <span className="settings-models-secret">
       <input
@@ -25,8 +27,8 @@ export function SecretTextInput({ value, onChange, placeholder, ariaLabel }: {
       <button
         type="button"
         className="settings-models-secret-toggle"
-        title={visible ? "Hide key" : "Show key"}
-        aria-label={visible ? "Hide key" : "Show key"}
+        title={visible ? t("settings.models.hideKey") : t("settings.models.showKey")}
+        aria-label={visible ? t("settings.models.hideKey") : t("settings.models.showKey")}
         onClick={() => setVisible((current) => !current)}
       >
         {visible ? <EyeOff size={13} aria-hidden="true" /> : <Eye size={13} aria-hidden="true" />}

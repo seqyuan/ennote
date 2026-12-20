@@ -89,9 +89,9 @@ export function TaskAccordion({ id, task, expanded, onToggle, onChange, onRemove
               onChange={(event) => onChange({ ...task, hero: event.target.value })} />
             <span>{t("graph.task.localHeroNote")}</span>
           </label>
-          <ListField id={`${id}-skills`} label="Skills" value={task.skills ?? []}
+          <ListField id={`${id}-skills`} label={t("graph.task.skills")} value={task.skills ?? []}
             placeholder="local/alignment, global/report-writing"
-            hint="Use explicit local/ or global/ references."
+            hint={t("graph.task.skillsHint")}
             onChange={(skills) => onChange({ ...task, skills })} />
           <label className="graph-task-goal">{t("graph.task.goal")}
             <textarea value={task.goal ?? ""} onChange={(event) => onChange({ ...task, goal: event.target.value })} />
@@ -99,7 +99,7 @@ export function TaskAccordion({ id, task, expanded, onToggle, onChange, onRemove
           {heroPanel}
           <details>
             <summary>{t("graph.task.advanced")}</summary>
-            <ListField id={`${id}-writes`} label="Writes" value={task.writes ?? []}
+            <ListField id={`${id}-writes`} label={t("graph.task.writes")} value={task.writes ?? []}
               placeholder="data/**, reports/*.md"
               onChange={(writes) => onChange({ ...task, writes })} />
           </details>

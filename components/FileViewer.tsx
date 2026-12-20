@@ -50,14 +50,14 @@ export function FileViewer({ projectId, filePath, fileName }: Props) {
         const mime = response.headers.get("Content-Type")?.split(";", 1)[0] ?? "application/octet-stream";
 
         if (MARKDOWN_EXTENSIONS.has(extension)) {
-          if (contentLength > MAX_TEXT_BYTES) throw new Error("Text preview exceeds the 4 MiB limit");
+          if (contentLength > MAX_TEXT_BYTES) throw new Error(t("fileViewer.tooLarge"));
           const content = await response.text();
           if (!controller.signal.aborted) setState({ kind: "markdown", content, size: content.length });
           return;
         }
 
         if (isTextFile(name, mime)) {
-          if (contentLength > MAX_TEXT_BYTES) throw new Error("Text preview exceeds the 4 MiB limit");
+          if (contentLength > MAX_TEXT_BYTES) throw new Error(t("fileViewer.tooLarge"));
           const content = await response.text();
           const language = shikiLanguage(name);
           let highlighted: string | null = null;
@@ -102,7 +102,7 @@ export function FileViewer({ projectId, filePath, fileName }: Props) {
       controller.abort();
       if (objectURL) URL.revokeObjectURL(objectURL);
     };
-  }, [extension, filePath, name, projectId]);
+  }, [extension, filePath, name, projectId, t]);
 
   const size = "size" in state ? formatFileSize(state.size) : null;
   const typeLabel = state.kind === "code" ? state.language : extension || state.kind;

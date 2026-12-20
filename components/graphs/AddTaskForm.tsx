@@ -47,12 +47,12 @@ export function AddTaskForm({ takenIds, defaultGoal, modelRef, onAdd, onCancel }
     const id = taskID.trim();
     if (!id) return;
     if (takenIds.includes(id)) {
-      setError(`“${id}” is already a Task in this Graph.`);
+      setError(t("graph.task.duplicateId", { id }));
       return;
     }
     if (mode === "global") {
       if (!heroID) {
-        setError("Choose a shared Hero, or create a Graph-local one.");
+        setError(t("graph.task.chooseHeroError"));
         return;
       }
       onAdd({ id, value: { hero: `global/${heroID}`, goal: defaultGoal } });
@@ -64,7 +64,7 @@ export function AddTaskForm({ takenIds, defaultGoal, modelRef, onAdd, onCancel }
       return;
     }
     if (!modelRef) {
-      setError("Create an active model before adding a Task that needs its own Hero.");
+      setError(t("graph.task.noModelError"));
       return;
     }
     onAdd({

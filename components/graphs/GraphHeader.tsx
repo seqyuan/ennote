@@ -33,7 +33,7 @@ export function GraphHeader({ definition, identity, saveState, publishing, publi
           : saveState === "unsaved"
             ? <>{t("graph.header.unsaved")}</>
             : <><Check size={14} /> {t("graph.header.draftSaved")}</>}</div>
-        <button type="button" onClick={onPublish} disabled={publishDisabled}>{publishing ? "Publishing…" : "Publish"}</button>
+        <button type="button" onClick={onPublish} disabled={publishDisabled}>{publishing ? t("graph.header.publishing") : t("graph.header.publish")}</button>
       </div>
     </header>
   );
