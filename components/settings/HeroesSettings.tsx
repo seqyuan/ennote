@@ -1,14 +1,15 @@
 "use client";
 
-import { Bot, FileText, Plus, Search } from "lucide-react";
+import { Bot } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { modelOptions } from "@/components/graphs/types";
 import { useT } from "@/components/LocaleProvider";
 import { useOverlayLayer } from "@/hooks/useOverlayLayer";
 import { SettingsLoading } from "@/components/settings/SettingsPrimitives";
 import { HeroConfirmDialog, HeroDiffDialog, HeroLeaveDialog } from "@/components/settings/HeroDialogs";
-import { HeroArchivedPanel } from "@/components/settings/HeroArchivedPanel";
+import { HeroCatalogList } from "@/components/settings/HeroCatalogList";
 import { HeroStartPanel } from "@/components/settings/HeroStartPanel";
+import { HeroBuilderPanel } from "@/components/settings/HeroBuilderPanel";
 import { HeroToolsField } from "@/components/settings/HeroToolsField";
 import { HeroContextModesField } from "@/components/settings/HeroContextModesField";
 import { HeroRuntimeFields } from "@/components/settings/HeroRuntimeFields";
@@ -51,6 +52,13 @@ export function HeroesSettings({ models, setError }: {
   // The template id the draft was seeded from, so the form can say where the
   // prompt and tools came from instead of presenting them as the author's own.
   const [draftTemplate, setDraftTemplate] = useState<string | null>(null);
+  // The draft was seeded by the Hero Builder rather than a template; the origin
+  // banner says so, and the seed went through the same unsaved-draft flow.
+  const [draftGenerated, setDraftGenerated] = useState(false);
+  // The conversational builder is open in the detail pane.
+  const [generating, setGenerating] = useState(false);
+  // Held across the view so re-entering Generate resumes the same conversation.
+  const [builderThreadId, setBuilderThreadId] = useState<string | null>(null);
   // The starting-point chooser is open ("+", or an empty catalog).
   const [choosing, setChoosing] = useState(false);
   // True once the catalog has answered at least once. Without it an empty
@@ -96,6 +104,8 @@ export function HeroesSettings({ models, setError }: {
     setBusy("loading");
     setSelected(id);
     setDraft(null);
+    setDraftGenerated(false);
+    setGenerating(false);
     try {
       let loaded = await apiFetch<HeroDetail>(`/v1/global-heroes/${encodeURIComponent(id)}`);
       // The default mode is derived (first allowed mode in canonical order), but
@@ -142,6 +152,9 @@ export function HeroesSettings({ models, setError }: {
     return () => { cancelled = true; window.clearTimeout(timer); };
   }, [openHero, refresh, setError]);
 
+  // The clears every "start something new" path shares, so a draft or conversation starts clean.
+  const clearEditor = () => { setSelected(null); setDetail(null); setConflict(false); setDiskDetail(null); setError(null); };
+
   // "+" opens a starting point rather than an inline id/name strip: the name is
   // typed in the detail pane and the handle is derived from it.
   const startDraft = (template?: HeroTemplate) => {
@@ -155,14 +168,36 @@ export function HeroesSettings({ models, setError }: {
       })
       : defaultHero("", "", modelRef));
     setDraftTemplate(template?.id ?? null);
+    setDraftGenerated(false);
+    setGenerating(false);
     setChoosing(false);
     setHandleTouched(false);
-    setSelected(null);
-    setDetail(null);
     setDirtyTick(0);
-    setConflict(false);
-    setDiskDetail(null);
-    setError(null);
+    clearEditor();
+  };
+
+  // The builder entry: no model means no generation, but manual authoring is
+  // untouched. The thread id is kept so re-entering Generate resumes the talk.
+  const startGenerate = () => {
+    if (!options[0]) { setError(t("settings.heroes.needModel")); return; }
+    setGenerating(true);
+    setChoosing(false);
+    setDraft(null);
+    setDraftTemplate(null);
+    setDraftGenerated(false);
+    clearEditor();
+  };
+
+  // Continue configuration: the proposal becomes an unsaved draft through the
+  // same flow a template uses. Nothing is POSTed until the author presses Create.
+  const startGeneratedDraft = (document: HeroDocument) => {
+    setDraft(document);
+    setDraftTemplate(null);
+    setDraftGenerated(true);
+    setGenerating(false);
+    setHandleTouched(true);
+    setDirtyTick(0);
+    clearEditor();
   };
 
   const createHero = async () => {
@@ -394,31 +429,22 @@ export function HeroesSettings({ models, setError }: {
   // A draft starts with a default prompt and a derived handle, so "typed into" is
   // measured by the edit counter rather than by comparing against the defaults.
   const draftHasEdits = isDraft && dirtyTick > 0;
-  const leave = () => { setSelected(null); setDetail(null); setDraft(null); setChoosing(false); setLeaving(false); };
+  const leave = () => { setSelected(null); setDetail(null); setDraft(null); setDraftGenerated(false); setGenerating(false); setChoosing(false); setLeaving(false); };
 
   return (
-    <div className={`global-heroes ${selected || isDraft || choosing ? "has-selection" : ""}`}>
-      <aside className="global-heroes-list">
-        <header><div><strong>{t("settings.heroes.catalog")}</strong><span>{t("settings.heroes.globalCount", { count: heroes.length })}</span></div><button type="button" onClick={() => { setChoosing(true); setDraft(null); setSelected(null); setDetail(null); }} aria-label={t("settings.heroes.addAria")}><Plus size={18} /></button></header>
-        <div className="heroes-filter" role="group" aria-label={t("settings.heroes.listFilterAria")}>
-          <button type="button" aria-pressed={!archived} onClick={() => { setArchived(false); }}>{t("settings.heroes.filterActive")}</button>
-          <button type="button" aria-pressed={archived} onClick={() => { setArchived(true); setSelected(null); setDetail(null); setDraft(null); setChoosing(false); }}>{t("settings.heroes.filterArchived")}</button>
-        </div>
-        {archived
-          ? <HeroArchivedPanel onError={setError} onChanged={() => void refresh()} />
-          : <>
-            <label className="global-hero-search"><Search size={15} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("settings.heroes.searchPlaceholder")} /></label>
-            <div role="listbox" aria-label={t("settings.heroes.listAria")}>
-              {visible.map((hero) => <button key={hero.id} type="button" role="option" aria-selected={selected === hero.id} onClick={() => void openHero(hero.id)}><Bot size={17} /><span><strong>{hero.name}</strong><code>{hero.id}</code>{hero.error && <small>{hero.error}</small>}</span><FileText size={14} /></button>)}
-              {visible.length === 0 && <div className="heroes-empty">{t("settings.heroes.empty")}</div>}
-            </div>
-          </>}
-      </aside>
+    <div className={`global-heroes ${selected || isDraft || choosing || generating ? "has-selection" : ""}`}>
+      <HeroCatalogList count={heroes.length} archived={archived} query={query} visible={visible} selected={selected}
+        onAdd={() => { setChoosing(true); setDraft(null); setSelected(null); setDetail(null); }}
+        onFilterActive={() => setArchived(false)}
+        onFilterArchived={() => { setArchived(true); setSelected(null); setDetail(null); setDraft(null); setChoosing(false); }}
+        onQuery={setQuery} onOpen={(id) => void openHero(id)} onError={setError} onChanged={() => void refresh()} />
 
       <section className="global-hero-detail">
-        {!activeDoc && busy === "loading" && <div className="heroes-detail-empty"><SettingsLoading label={t("settings.heroes.loading")} /></div>}
-        {!activeDoc && busy !== "loading" && (choosing || (loaded && heroes.length === 0)
-          ? <HeroStartPanel onBlank={() => startDraft()} onTemplate={(template) => startDraft(template)} onCancel={heroes.length === 0 ? undefined : () => setChoosing(false)} />
+        {!activeDoc && busy === "loading" && !generating && <div className="heroes-detail-empty"><SettingsLoading label={t("settings.heroes.loading")} /></div>}
+        {generating && <HeroBuilderPanel models={options} threadId={builderThreadId} onThreadId={setBuilderThreadId}
+          onContinue={startGeneratedDraft} onBack={() => { setGenerating(false); setChoosing(true); }} setError={setError} />}
+        {!activeDoc && busy !== "loading" && !generating && (choosing || (loaded && heroes.length === 0)
+          ? <HeroStartPanel onBlank={() => startDraft()} onTemplate={(template) => startDraft(template)} onGenerate={startGenerate} onCancel={heroes.length === 0 ? undefined : () => setChoosing(false)} />
           : <div className="heroes-detail-empty"><Bot size={26} /> {t("settings.heroes.selectOrCreate")}</div>)}
         {activeDoc && <>
           <HeroCommandBar
@@ -438,6 +464,7 @@ export function HeroesSettings({ models, setError }: {
             onArchive={() => setArchiving(true)}
           />
           <div className="global-hero-form">
+            {draftGenerated && <p className="global-hero-template-origin">{t("settings.heroes.start.generatedOrigin")}</p>}
             {draftTemplate && <p className="global-hero-template-origin">{t("settings.heroes.start.templateOrigin", { name: t(`settings.heroes.template.${draftTemplate}.name`) })}</p>}
             <section><h3>{t("settings.heroes.identity")}</h3><div className="global-hero-identity">
               <HeroIdentityFields

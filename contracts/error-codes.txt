@@ -4,7 +4,7 @@
 # ErrorCode constants, and literal envelope codes. Do not edit by hand: run
 # `npm run generate:error-codes` and commit the diff, which makes a vocabulary
 # change visible in review instead of at runtime.
-# 292 codes.
+# 298 codes.
 active_runs_unavailable
 approval_checkpoint_invalid
 approval_conflict
@@ -108,6 +108,12 @@ graph_run_resume_failed
 graph_runner_unavailable
 graph_unknown_task_field
 hero_archive_failed
+hero_builder_create_failed
+hero_builder_delete_failed
+hero_builder_failed
+hero_builder_load_failed
+hero_builder_thread_not_found
+hero_builder_unavailable
 hero_catalog_failed
 hero_create_failed
 hero_delete_failed

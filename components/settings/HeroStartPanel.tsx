@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, ChevronDown, ChevronRight, Plus } from "lucide-react";
+import { Bot, ChevronDown, ChevronRight, Plus, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { useT } from "@/components/LocaleProvider";
 import { HERO_TEMPLATES, type HeroTemplate } from "./hero-templates";
@@ -13,9 +13,10 @@ import { HERO_TEMPLATES, type HeroTemplate } from "./hero-templates";
  * taken, so "start from template" is never a surprise about what the Hero will
  * be told to do.
  */
-export function HeroStartPanel({ onBlank, onTemplate, onCancel }: {
+export function HeroStartPanel({ onBlank, onTemplate, onGenerate, onCancel }: {
   onBlank: () => void;
   onTemplate: (template: HeroTemplate) => void;
+  onGenerate: () => void;
   onCancel?: () => void;
 }) {
   const t = useT();
@@ -31,6 +32,14 @@ export function HeroStartPanel({ onBlank, onTemplate, onCancel }: {
         {onCancel && <button type="button" onClick={onCancel}>{t("settings.heroes.start.cancel")}</button>}
       </header>
       <div className="hero-start-rows" role="group" aria-label={t("settings.heroes.start.title")}>
+        <button type="button" className="hero-start-row" onClick={onGenerate}>
+          <Sparkles size={17} />
+          <span>
+            <strong>{t("settings.heroes.start.generate")}</strong>
+            <small>{t("settings.heroes.start.generateDesc")}</small>
+          </span>
+          <ChevronRight size={16} />
+        </button>
         <button type="button" className="hero-start-row" onClick={onBlank}>
           <Plus size={17} />
           <span>
