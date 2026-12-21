@@ -24,6 +24,7 @@ import { useRunningSessionIds } from "@/hooks/useRunningSessionIds";
 import { useSettingsProfiles } from "@/hooks/useSettingsProfiles";
 import { usePromptTemplates } from "@/hooks/usePromptTemplates";
 import { useChatController } from "@/hooks/useChatController";
+import { useMiniStatusProps } from "@/hooks/useMiniStatus";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useProjectFiles } from "@/hooks/useProjectFiles";
 import { useProjectSelector } from "@/hooks/useProjectSelector";
@@ -280,6 +281,8 @@ export function AppShell({ initialView = "chat" }: { initialView?: WorkspaceView
 
   useCanvasArtifactIntent(selectedSession, panel);
 
+  const miniStatusProps = useMiniStatusProps(chat.composer, chat.run.status, panel, openPanel, selectedProject ?? currentProjectId ?? undefined);
+
   // Title editing
   const titleEdit = useSessionTitle({ session: selectedSessionRecord, replaceSession: sessionNavigation.replaceSession });
 
@@ -403,6 +406,7 @@ export function AppShell({ initialView = "chat" }: { initialView?: WorkspaceView
                     if (item.sessionId && item.sessionId !== selectedSession) switchSession(item.sessionId);
                   },
                 }}
+                miniStatus={miniStatusProps}
               />
 
               {/* Chat area */}

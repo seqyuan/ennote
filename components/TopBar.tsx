@@ -5,6 +5,7 @@ import { useT } from "@/components/LocaleProvider";
 import type { RefObject } from "react";
 import { Menu, PanelLeft, PanelRight, Pencil } from "lucide-react";
 import { AttentionPanel } from "@/components/AttentionPanel";
+import { MiniStatusBar } from "@/components/MiniStatusBar";
 import { IconButton } from "@/components/ui";
 import { BranchControl } from "./BranchControl";
 import { ThemeControl } from "./ThemeControl";
@@ -34,11 +35,19 @@ export function TopBar(props: {
   rightPanelOpen: boolean;
   onToggleRightPanel: () => void;
   attention: { projectId?: string; onNavigate: (item: AttentionItem) => void };
+  miniStatus: {
+    projectId: string | undefined;
+    persona?: string;
+    runStatus: string;
+    hidden: boolean;
+    onToggleHidden: () => void;
+    onOpenMonitor: () => void;
+  };
 }) {
   const t = useT();
   const {
     sidebarOpen, onToggleSidebar, navigationTriggerRef, session,
-    title, projectName, projectPath, branch, rightPanelOpen, onToggleRightPanel, attention,
+    title, projectName, projectPath, branch, rightPanelOpen, onToggleRightPanel, attention, miniStatus,
   } = props;
   const {
     title: topBarSessionTitle, editing: editingTitle, draft: titleDraft, setDraft: setTitleDraft,
@@ -112,6 +121,15 @@ export function TopBar(props: {
           activate={branch.onActivate}
         />
       )}
+
+      <MiniStatusBar
+        projectId={miniStatus.projectId}
+        persona={miniStatus.persona}
+        runStatus={miniStatus.runStatus}
+        hidden={miniStatus.hidden}
+        onToggleHidden={miniStatus.onToggleHidden}
+        onOpenMonitor={miniStatus.onOpenMonitor}
+      />
 
       <ThemeControl />
 

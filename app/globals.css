@@ -112,6 +112,30 @@ button:disabled { cursor: default; }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   color: var(--text-muted); font-size: var(--text-sm); line-height: 1.2;
 }
+.mini-status-bar { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; }
+.mini-status-main {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 28px; padding: 0 9px;
+  border: 1px solid var(--border); border-radius: var(--radius-xs);
+  background: var(--bg-panel); color: var(--text-muted);
+  cursor: pointer; font-size: var(--text-xs);
+}
+.mini-status-main:hover { border-color: var(--accent); color: var(--text); }
+.mini-status-persona { color: var(--accent); font-weight: 600; }
+.mini-status-run { color: var(--text); }
+.mini-status-attention {
+  display: inline-grid; place-items: center;
+  min-width: 16px; height: 16px; padding: 0 4px;
+  border-radius: var(--radius-sm); background: var(--danger); color: var(--content-inverse);
+  font-size: var(--text-xs); font-weight: 700;
+}
+.mini-status-hide, .mini-status-restore {
+  display: inline-grid; place-items: center;
+  width: 24px; height: 24px;
+  border: 0; border-radius: var(--radius-xs);
+  background: transparent; color: var(--text-dim); cursor: pointer;
+}
+.mini-status-hide:hover, .mini-status-restore:hover { color: var(--text); background: var(--bg-panel); }
 
 /* Branch identity in the topbar. This used to render as an unstyled native
    button, which read as a floating black label in dark mode. */
