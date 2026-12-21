@@ -203,8 +203,11 @@ func (o *Orchestrator) runFanOutTask(ctx context.Context, runID string, flow *do
 			total = run.TotalTokensUsed
 		}
 		for _, i := range newlyCompleted {
-			usage, _ := o.Children.ChildUsage(ctx, instances[i].ChildRunID)
-			total, _ = o.Store.AddTokenUsage(ctx, runID, usage.Tokens)
+			billed, err := o.foldChildUsage(ctx, runID, instances[i].ChildRunID)
+			if err != nil {
+				return err
+			}
+			total = billed
 		}
 		if budgetLimit > 0 && total > budgetLimit {
 			_ = o.Store.UpdateFlowState(ctx, runID, domain.FlowStateBudgetExceeded, total,

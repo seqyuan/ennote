@@ -131,8 +131,10 @@ func (o *Orchestrator) waitAndFoldAny(ctx context.Context, runID string, flow *d
 				// observable (settleTimedOutAttempt), because re-dispatching a retry
 				// over a child that is still running would put two children for this
 				// node in the same workspace.
-				usage, _ := o.Children.ChildUsage(ctx, task.childID)
-				total, _ := o.Store.AddTokenUsage(ctx, runID, usage.Tokens)
+				total, err := o.foldChildUsage(ctx, runID, task.childID)
+				if err != nil {
+					return err
+				}
 				o.settleTimedOutAttempt(ctx, runID, flow, def, task, *inFlight, total)
 				return nil // whichever way it settled, the dispatch loop re-reads state
 			}
@@ -874,19 +876,25 @@ func (o *Orchestrator) reconcileCrashedNodes(ctx context.Context, runID string, 
 			}
 			continue
 		}
-		reset := func() {
+		reset := func() error {
 			// A crash consumed the attempt it was running: the reset SPENDS it, so
 			// retry.max stays an upper bound on dispatches instead of a budget a
-			// crash loop re-grants for free. The CAS is the same one that states
-			// `interrupted`, so the counter cannot be lost or applied twice.
-			_ = o.Store.UpdateNode(ctx, runID, NodeUpdate{
+			// crash loop re-grants for free. The increment rides the same CAS that
+			// states `interrupted`, so it cannot be applied twice — but a failed write
+			// must surface, or the crash re-grants the attempt for free after all.
+			if err := o.Store.UpdateNode(ctx, runID, NodeUpdate{
 				TaskIndex: node.TaskIndex, ExpectedStates: []domain.FlowNodeState{domain.FlowNodeRunning},
 				SetState: domain.FlowNodeInterrupted, IncrementAttempts: true,
-			})
+			}); err != nil && !errors.Is(err, ErrCheckpointConflict) {
+				return err
+			}
+			return nil
 		}
 		childIDs := o.nodeChildIDs(node)
 		if len(childIDs) == 0 {
-			reset()
+			if err := reset(); err != nil {
+				return err
+			}
 			continue
 		}
 		// Every recorded child must be terminal with the same verdict for the
@@ -909,7 +917,9 @@ func (o *Orchestrator) reconcileCrashedNodes(ctx context.Context, runID string, 
 					_ = o.Children.CancelChildRun(ctx, childID)
 				}
 			}
-			reset()
+			if err := reset(); err != nil {
+				return err
+			}
 			continue
 		}
 		aggregate := make([]json.RawMessage, 0, len(childIDs))
@@ -923,8 +933,10 @@ func (o *Orchestrator) reconcileCrashedNodes(ctx context.Context, runID string, 
 			} else if result != nil {
 				payload, _ = json.Marshal(map[string]any{"summary": result.Summary})
 			}
-			usage, _ := o.Children.ChildUsage(ctx, childID)
-			total, _ := o.Store.AddTokenUsage(ctx, runID, usage.Tokens)
+			total, err := o.foldChildUsage(ctx, runID, childID)
+			if err != nil {
+				return err
+			}
 			if budgetLimit > 0 && total > budgetLimit {
 				_ = o.Store.UpdateFlowState(ctx, runID, domain.FlowStateBudgetExceeded, total,
 					fmt.Sprintf("flow budget exceeded: %d > %d", total, budgetLimit))
@@ -1019,16 +1031,28 @@ func (o *Orchestrator) reconcileCrashedNodes(ctx context.Context, runID string, 
 		// attempt failed (the worktree stays as evidence) like the live path.
 		if err := o.mergeNodeWorktree(ctx, runID, node); err != nil {
 			// The ledger total is the one the fold loop already accumulated; a
-			// zero increment reads it back without spending anything.
-			ledger, _ := o.Store.AddTokenUsage(ctx, runID, 0)
+			// zero increment reads it back without spending anything. A read that
+			// fails must not report zero, which would settle the attempt against a
+			// budget figure nobody verified.
+			ledger, err := o.ledgerTotal(ctx, runID)
+			if err != nil {
+				return err
+			}
 			o.settleAttemptFailure(ctx, runID, def, node, worktreeMergeFailedCode, ledger, nil)
 			continue
 		}
-		_ = o.Store.UpdateNode(ctx, runID, NodeUpdate{
+		if err := o.Store.UpdateNode(ctx, runID, NodeUpdate{
 			TaskIndex: node.TaskIndex, ExpectedStates: []domain.FlowNodeState{domain.FlowNodeRunning},
 			SetState: domain.FlowNodeCompleted, OutputRef: output,
 			ClearWorktree: node.Worktree != nil,
-		})
+		}); err != nil {
+			// A lost CAS means the checkpoint is already settled: benign, and not a
+			// reason to fail a flow whose task is done. Any other error is.
+			if !errors.Is(err, ErrCheckpointConflict) {
+				return err
+			}
+			continue
+		}
 		_ = o.Events.PublishFlow(ctx, runID, "flow_task_completed", map[string]any{
 			"flowRunId": runID, "task": node.Handle, "outputRef": string(output), "childRunIds": childIDs,
 		})

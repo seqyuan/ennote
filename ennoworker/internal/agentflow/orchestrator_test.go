@@ -66,6 +66,9 @@ type fakeStore struct {
 	// once, exactly as another AcquireOrchestratorEpoch would.
 	supersedeAfterEpochReads int
 	epochReads               int
+	// addTokenUsageErr makes the ledger write fail. A swallowed error here used to
+	// leave total at 0, which made the budget comparison silently false.
+	addTokenUsageErr error
 }
 
 // errFakeSuperseded is what the fake returns for a flow write whose epoch no
@@ -315,6 +318,9 @@ func (f *fakeStore) AddTokenUsage(ctx context.Context, runID string, tokens int6
 	if err := f.ctxErr(ctx); err != nil {
 		return 0, err
 	}
+	if f.addTokenUsageErr != nil {
+		return 0, f.addTokenUsageErr
+	}
 	f.run.TotalTokensUsed += tokens
 	total := f.run.TotalTokensUsed
 	// A competing writer's increment lands after this call read the column, so a
@@ -373,6 +379,13 @@ type conflictError struct{}
 
 func (e *conflictError) Error() string { return "fake node state conflict" }
 
+// Is models the production adapter: OrchestratorStore.UpdateNode maps the store's
+// ErrFlowNodeStateConflict onto agentflow.ErrCheckpointConflict, so code that
+// branches on a lost checkpoint CAS must see the same error here. Without this the
+// fake reports a conflict the orchestrator cannot recognise, and a benign
+// already-settled node reads as a hard failure.
+func (e *conflictError) Is(target error) bool { return target == ErrCheckpointConflict }
+
 // fakeChildren auto-settles each created child with a per-handle result.
 //
 // It models one child Run per DISPATCH, not one per handle: the first dispatch
@@ -386,6 +399,9 @@ type fakeChildren struct {
 	results map[string]*domain.SubmitResult
 	status  map[string]domain.RunStatus
 	usage   map[string]domain.RunBudgetUsage
+	// usageErr makes the usage read fail. A swallowed read used to bill zero, so
+	// the flow under-reported its spend and kept dispatching.
+	usageErr error
 	// failureCodes maps a handle to the durable failure code its failed children
 	// carry (agent_runs.error_code), so a test can drive the infra-hold classifier.
 	failureCodes map[string]string
@@ -588,6 +604,9 @@ func (c *fakeChildren) ChildTerminalResult(ctx context.Context, runID string) (*
 func (c *fakeChildren) ChildUsage(ctx context.Context, runID string) (domain.RunBudgetUsage, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.usageErr != nil {
+		return domain.RunBudgetUsage{}, c.usageErr
+	}
 	handle := c.handleOf(runID)
 	return c.usage[handle], nil
 }

@@ -559,9 +559,14 @@ func (o *Orchestrator) dispatchHeroChild(ctx context.Context, runID string, flow
 func (o *Orchestrator) foldHeroChild(ctx context.Context, runID string, flow *domain.RunAgentFlow,
 	def *domain.FlowDefinition, node *domain.RunAgentFlowNode, childID string, status domain.RunStatus,
 	result *domain.SubmitResult, remaining []inflightTask) error {
-	// Budget accounting: fold the child's actual usage into the flow ledger.
-	usage, _ := o.Children.ChildUsage(ctx, childID)
-	total, _ := o.Store.AddTokenUsage(ctx, runID, usage.Tokens)
+	// Budget accounting: fold the child's actual usage into the flow ledger. A
+	// ledger that cannot be read or written fails the flow: continuing with a total
+	// of zero would make the budget comparison silently pass.
+	total, err := o.foldChildUsage(ctx, runID, childID)
+	if err != nil {
+		o.fail(ctx, runID, err.Error())
+		return nil
+	}
 	if def.Budget.MaxTotalTokens > 0 && total > def.Budget.MaxTotalTokens {
 		outcome := o.cancelInflight(ctx, runID, remaining)
 		reason := fmt.Sprintf("flow budget exceeded: %d > %d", total, def.Budget.MaxTotalTokens) + outcome.reasonSuffix()

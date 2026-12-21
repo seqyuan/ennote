@@ -374,22 +374,22 @@ func (r *AgentFlowRunRepo) UpdateFlowState(ctx context.Context, runID string, st
 	return r.GetRun(ctx, runID)
 }
 
-// AddTokenUsage increments the meta-Run token ledger and returns the new total.
-// A superseded orchestrator must not bill the flow it no longer owns.
+// AddTokenUsage increments the meta-Run token ledger and returns the total THIS
+// increment produced.
+//
+// RETURNING is load-bearing: the increment and the read are one statement. The
+// previous UPDATE-then-SELECT could read a concurrent writer's increment and hand
+// back a total this call did not produce, so the budget comparison reasoned about
+// someone else's spend. A superseded orchestrator must not bill the flow it no
+// longer owns, hence the epoch guard; a rejected write returns sql.ErrNoRows.
 func (r *AgentFlowRunRepo) AddTokenUsage(ctx context.Context, runID string, tokens int64) (int64, error) {
 	epochClause, epochArgs := flowEpochGuard(ctx, "run_agent_flow", "run_id")
 	args := append([]any{tokens, heroTime(time.Now().UTC()), runID}, epochArgs...)
-	res, err := r.DB.ExecContext(ctx, `UPDATE run_agent_flow SET
-		total_tokens_used=total_tokens_used+?, updated_at=? WHERE run_id=?`+epochClause,
-		args...)
-	if err != nil {
-		return 0, err
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return 0, sql.ErrNoRows
-	}
 	var total int64
-	if err := r.DB.QueryRowContext(ctx, `SELECT total_tokens_used FROM run_agent_flow WHERE run_id=?`, runID).Scan(&total); err != nil {
+	err := r.DB.QueryRowContext(ctx, `UPDATE run_agent_flow SET
+		total_tokens_used=total_tokens_used+?, updated_at=? WHERE run_id=?`+epochClause+`
+		RETURNING total_tokens_used`, args...).Scan(&total)
+	if err != nil {
 		return 0, err
 	}
 	return total, nil

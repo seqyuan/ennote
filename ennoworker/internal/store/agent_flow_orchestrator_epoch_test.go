@@ -197,3 +197,37 @@ func TestSetAnchorRunningRefusesASupersededOwner(t *testing.T) {
 	require.NoError(t, repo.SetAnchorRunning(domain.WithOrchestratorEpoch(ctx, newer), runID))
 	assert.Equal(t, "running", anchorStatus())
 }
+
+// RETURNING makes the increment and the read one statement, so the total handed
+// back is the one THIS call produced. A zero-token call is a read: it must report
+// the accumulated spend without changing it, which is what the recovery path uses
+// to settle an attempt against the ledger the fold loop already accumulated.
+func TestAddTokenUsageReturnsItsOwnIncrement(t *testing.T) {
+	ctx := context.Background()
+	repo, runID := epochFixture(t)
+
+	total, err := repo.AddTokenUsage(ctx, runID, 100)
+	require.NoError(t, err)
+	assert.Equal(t, int64(100), total)
+	total, err = repo.AddTokenUsage(ctx, runID, 250)
+	require.NoError(t, err)
+	assert.Equal(t, int64(350), total)
+
+	total, err = repo.AddTokenUsage(ctx, runID, 0)
+	require.NoError(t, err)
+	assert.Equal(t, int64(350), total, "a zero increment reads the ledger back")
+	run, err := repo.GetRun(ctx, runID)
+	require.NoError(t, err)
+	assert.Equal(t, int64(350), run.TotalTokensUsed, "the read must not have changed it")
+
+	// A superseded owner's increment is refused and bills nothing.
+	owner, err := repo.AcquireOrchestratorEpoch(ctx, runID)
+	require.NoError(t, err)
+	newer, err := repo.AcquireOrchestratorEpoch(ctx, runID)
+	require.NoError(t, err)
+	_, err = repo.AddTokenUsage(domain.WithOrchestratorEpoch(ctx, owner), runID, 999)
+	assert.Error(t, err)
+	total, err = repo.AddTokenUsage(domain.WithOrchestratorEpoch(ctx, newer), runID, 0)
+	require.NoError(t, err)
+	assert.Equal(t, int64(350), total, "the refused increment must not have billed")
+}

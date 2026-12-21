@@ -6,6 +6,7 @@ package agentflow
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
 )
@@ -45,4 +46,36 @@ func (o *Orchestrator) updateFlowStateKeepingUsage(ctx context.Context, runID st
 		total = run.TotalTokensUsed
 	}
 	return o.Store.UpdateFlowState(ctx, runID, state, total, reason)
+}
+
+// foldChildUsage bills one child's actual spend into the flow ledger and returns
+// the new total.
+//
+// Both errors are load-bearing, and both used to be discarded. A swallowed read
+// left usage at zero, so the flow under-billed; a swallowed increment left total
+// at zero, which made `total > max_total_tokens` silently false — a flow that could
+// not account its spend kept dispatching as if it had consumed nothing. Neither is
+// a degraded mode an auditable ledger may enter quietly: the caller fails the flow
+// instead, which is the safe direction.
+func (o *Orchestrator) foldChildUsage(ctx context.Context, runID, childID string) (int64, error) {
+	usage, err := o.Children.ChildUsage(ctx, childID)
+	if err != nil {
+		return 0, fmt.Errorf("read child %s usage: %w", childID, err)
+	}
+	total, err := o.Store.AddTokenUsage(ctx, runID, usage.Tokens)
+	if err != nil {
+		return 0, fmt.Errorf("bill child %s into flow %s: %w", childID, runID, err)
+	}
+	return total, nil
+}
+
+// ledgerTotal reads the flow's accumulated spend without billing anything. A read
+// that fails must not report zero: zero is a valid total, and reporting it for a
+// failed read is how a budget check passes on no evidence.
+func (o *Orchestrator) ledgerTotal(ctx context.Context, runID string) (int64, error) {
+	total, err := o.Store.AddTokenUsage(ctx, runID, 0)
+	if err != nil {
+		return 0, fmt.Errorf("read flow %s ledger: %w", runID, err)
+	}
+	return total, nil
 }

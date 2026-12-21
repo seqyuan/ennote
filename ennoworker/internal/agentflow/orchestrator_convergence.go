@@ -8,6 +8,7 @@ package agentflow
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
@@ -76,11 +77,19 @@ func (o *Orchestrator) applyConvergence(ctx context.Context, runID string, def *
 			// The reset must un-record the failure code as well: a node left with
 			// error_code=acceptance_failed and a cleared verdict would make the
 			// run loop fail a flow whose task is about to be retried.
-			_ = o.Store.UpdateNode(ctx, runID, NodeUpdate{
+			if err := o.Store.UpdateNode(ctx, runID, NodeUpdate{
 				TaskIndex: node.TaskIndex, ExpectedStates: []domain.FlowNodeState{node.TerminalState},
 				SetState: domain.FlowNodePending, AcceptanceVerdict: clearedAcceptanceVerdict(),
 				ClearErrorCode: true,
-			})
+			}); err != nil {
+				// A lost CAS means the node is already reset: benign. Any other error
+				// must surface. Swallowing it let the round counter advance while the
+				// loop path stayed terminal, so the flow spun to convergence_exceeded
+				// without ever re-running the loop it was counting.
+				if !errors.Is(err, ErrCheckpointConflict) {
+					return false, err
+				}
+			}
 		}
 	}
 	if changed {
