@@ -137,7 +137,25 @@ func (o *Orchestrator) Start(ctx context.Context, runID string) {
 		slog.Warn("acquire orchestrator epoch", "flowRunId", runID, "error", err)
 		return
 	}
-	go o.run(domain.WithOrchestratorEpoch(ctx, epoch), runID, epoch)
+	go o.runGuarded(domain.WithOrchestratorEpoch(ctx, epoch), runID, epoch)
+}
+
+// runGuarded is the goroutine body. A panicking orchestrator must settle its flow
+// failed, not die silently and leave the meta-Run reading `running` forever with
+// nothing on the host saying why. The run coordinator already guards agent loops
+// this way (runExecutor); the orchestration goroutine had no equivalent.
+func (o *Orchestrator) runGuarded(ctx context.Context, runID string, epoch int64) {
+	defer func() {
+		recovered := recover()
+		if recovered == nil {
+			return
+		}
+		slog.Error("orchestrator panicked", "flowRunId", runID, "epoch", epoch, "panic", recovered)
+		// WithoutCancel: a cancelled context may be why this unwound, and the
+		// failure still has to reach the durable record and the reader.
+		o.fail(context.WithoutCancel(ctx), runID, fmt.Sprintf("orchestrator panic: %v", recovered))
+	}()
+	o.run(ctx, runID, epoch)
 }
 
 // Recover resumes every non-terminal meta-Run after a Worker restart. It is
@@ -155,6 +173,10 @@ func (o *Orchestrator) Recover(ctx context.Context, runIDs []string) {
 func (o *Orchestrator) run(ctx context.Context, runID string, epoch int64) {
 	run, err := o.Store.GetRun(ctx, runID)
 	if err != nil {
+		// Leave the flow recoverable rather than concluding it on a read that may
+		// have failed transiently: the next start's Recover picks up a non-terminal
+		// run. What must not happen is exiting with no trace of why.
+		slog.Error("orchestrator cannot read its flow", "flowRunId", runID, "epoch", epoch, "error", err)
 		return
 	}
 	version, err := o.Store.GetVersion(ctx, run.FlowVersionID)
@@ -185,6 +207,11 @@ func (o *Orchestrator) run(ctx context.Context, runID string, epoch int64) {
 	}
 	if run.State == domain.FlowStatePending {
 		if err := o.Store.UpdateFlowState(ctx, runID, domain.FlowStateRunning, run.TotalTokensUsed, ""); err != nil {
+			// A refused write is usually a conclusion that landed first (a cancel),
+			// so this is an exit rather than a failure to report — but it must not be
+			// a silent one.
+			slog.Warn("orchestrator could not mark its flow running",
+				"flowRunId", runID, "epoch", epoch, "error", err)
 			return
 		}
 		// flow_started is emitted once, on first start; recovery resumes the
@@ -235,8 +262,9 @@ func (o *Orchestrator) run(ctx context.Context, runID string, epoch int64) {
 	// reconciled against its child Run's terminal fact (folded when terminal,
 	// reset to interrupted otherwise) before the dispatch loop runs, so a
 	// completed child's output is never lost and an interrupted child is
-	// re-dispatched exactly once. Idempotent: the loop re-runs it each
-	// iteration as a safety net for double-start races.
+	// re-dispatched exactly once. It runs ONCE, here, not per iteration: the
+	// double-start case is handled by the orchestrator epoch, which makes a
+	// superseded goroutine leave instead of racing this one.
 	if err := o.reconcileCrashedNodes(ctx, runID, &def); err != nil {
 		o.fail(ctx, runID, "reconcile crashed nodes: "+err.Error())
 		return
@@ -258,6 +286,7 @@ func (o *Orchestrator) run(ctx context.Context, runID string, epoch int64) {
 			return
 		}
 		if current != epoch {
+			slog.Info("orchestrator superseded", "flowRunId", runID, "epoch", epoch, "owner", current)
 			return
 		}
 		if o.isCancelled(ctx, runID) {
@@ -267,6 +296,9 @@ func (o *Orchestrator) run(ctx context.Context, runID string, epoch int64) {
 		}
 		state, err := o.Store.GetRun(ctx, runID)
 		if err != nil {
+			// Recoverable, not concluded: a transient read failure must not end a
+			// healthy flow, and the next start's Recover resumes a non-terminal run.
+			slog.Error("orchestrator cannot read its flow state", "flowRunId", runID, "epoch", epoch, "error", err)
 			return
 		}
 		if state.State.Terminal() {
@@ -570,6 +602,8 @@ func (o *Orchestrator) foldHeroChild(ctx context.Context, runID string, flow *do
 	if def.Budget.MaxTotalTokens > 0 && total > def.Budget.MaxTotalTokens {
 		outcome := o.cancelInflight(ctx, runID, remaining)
 		reason := fmt.Sprintf("flow budget exceeded: %d > %d", total, def.Budget.MaxTotalTokens) + outcome.reasonSuffix()
+		slog.Warn("flow budget exceeded", "flowRunId", runID, "task", node.Handle,
+			"used", total, "limit", def.Budget.MaxTotalTokens)
 		_ = o.updateFlowStateKeepingUsage(ctx, runID, domain.FlowStateBudgetExceeded, total, reason)
 		_ = o.Events.PublishFlow(ctx, runID, "flow_budget_exceeded", map[string]any{
 			"flowRunId": runID, "used": total, "limit": def.Budget.MaxTotalTokens,

@@ -216,6 +216,31 @@ func TestHubDropsTheOldestEventWhenTheSubscriberLags(t *testing.T) {
 	assert.Equal(t, "second", receive(t, live).StreamID)
 }
 
+// A dropped delta is invisible to the client by design — the durable cursor is
+// what makes the stream replayable. "Invisible" must not mean "unmeasurable":
+// without a count, a subscriber too slow to keep up looks exactly like a quiet run.
+func TestHubCountsDroppedLiveDeltas(t *testing.T) {
+	hub := NewHub()
+	assert.Equal(t, uint64(0), hub.LiveDropped())
+
+	live, unsubscribe := hub.SubscribeLive("run-1", 1)
+
+	hub.PublishLive(domain.LiveRunEvent{RunID: "run-1", StreamID: "first"})
+	assert.Equal(t, uint64(0), hub.LiveDropped(), "a delivered delta is not a drop")
+
+	hub.PublishLive(domain.LiveRunEvent{RunID: "run-1", StreamID: "second"})
+	hub.PublishLive(domain.LiveRunEvent{RunID: "run-1", StreamID: "third"})
+	assert.Equal(t, uint64(2), hub.LiveDropped(),
+		"each full-channel publish drains one buffered delta to make room")
+	assert.Equal(t, "third", receive(t, live).StreamID)
+
+	// With no subscriber there is nothing to drop: the counter measures loss to a
+	// live reader, not events nobody asked for.
+	unsubscribe()
+	hub.PublishLive(domain.LiveRunEvent{RunID: "run-1", StreamID: "fourth"})
+	assert.Equal(t, uint64(2), hub.LiveDropped())
+}
+
 func TestHubSubscribeLiveDefaultsItsCapacity(t *testing.T) {
 	hub := NewHub()
 	live, unsubscribe := hub.SubscribeLive("run-1", 0)

@@ -69,6 +69,10 @@ type fakeStore struct {
 	// addTokenUsageErr makes the ledger write fail. A swallowed error here used to
 	// leave total at 0, which made the budget comparison silently false.
 	addTokenUsageErr error
+	// panicOnListNodes makes the checkpoint read panic, which is how a test drives
+	// the orchestrator's recover: a panicking goroutine must settle its flow, not
+	// die silently and leave the meta-Run reading `running` forever.
+	panicOnListNodes bool
 }
 
 // errFakeSuperseded is what the fake returns for a flow write whose epoch no
@@ -150,6 +154,9 @@ func (f *fakeStore) ListNodes(ctx context.Context, runID string) ([]*domain.RunA
 	defer f.mu.Unlock()
 	if err := f.ctxErr(ctx); err != nil {
 		return nil, err
+	}
+	if f.panicOnListNodes {
+		panic("fake checkpoint read panicked")
 	}
 	out := make([]*domain.RunAgentFlowNode, len(f.nodes))
 	for i := range f.nodes {

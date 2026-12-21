@@ -7,6 +7,7 @@ package agentflow
 import (
 	"context"
 	"fmt"
+	"log/slog"
 
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
 )
@@ -29,6 +30,10 @@ func (o *Orchestrator) fail(ctx context.Context, runID, reason string) {
 // accumulated. A flow that runs tasks and then fails must not look like it
 // consumed nothing: the failure is reported, the spend is not.
 func (o *Orchestrator) failKeepingUsage(ctx context.Context, runID string, total int64, reason string) {
+	// Warn, not Error: the flow ended badly but the runtime worked correctly.
+	// Error is reserved for the runtime itself malfunctioning (panic, unreadable
+	// state), so an operator scanning Error sees machinery, not task outcomes.
+	slog.Warn("flow failed", "flowRunId", runID, "tokens", total, "reason", reason)
 	_ = o.updateFlowStateKeepingUsage(ctx, runID, domain.FlowStateFailed, total, reason)
 	_ = o.Events.PublishFlow(ctx, runID, "flow_failed", map[string]any{"flowRunId": runID, "reason": reason})
 	_ = o.Store.TerminateAnchor(ctx, runID, domain.RunFailed, "flow_failed", reason)

@@ -12,6 +12,19 @@ type Hub struct {
 	subscribers map[string]map[uint64]chan domain.RunEvent
 	// liveSubscribers mirrors subscribers but carries LiveRunEvent instead.
 	liveSubs map[string]map[uint64]chan domain.LiveRunEvent
+	// liveDropped counts live deltas no subscriber received. A dropped delta is
+	// invisible to the client by design — the durable cursor is what makes the
+	// stream replayable — but "invisible" must not mean "unmeasurable": without a
+	// count, a subscriber too slow to keep up looks exactly like a quiet run.
+	liveDropped uint64
+}
+
+// LiveDropped reports how many live deltas have been dropped since this Hub was
+// created. It is a monotonic counter, not a gauge: a reader diffs two samples.
+func (h *Hub) LiveDropped() uint64 {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.liveDropped
 }
 
 func NewHub() *Hub {
@@ -74,12 +87,14 @@ func (h *Hub) PublishLive(event domain.LiveRunEvent) {
 			// and only the oldest event is lost.
 			select {
 			case <-sub:
+				h.liveDropped++
 			default:
 			}
 			select {
 			case sub <- event:
 			default:
 				// Still full; event is dropped.
+				h.liveDropped++
 			}
 		}
 	}
