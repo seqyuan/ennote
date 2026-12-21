@@ -12,6 +12,42 @@ export interface SidebarProjectGroup {
   error: string | null;
 }
 
+/**
+ * Response versions keyed by project. One shared counter would let a later
+ * project's load invalidate an earlier project's in-flight response: the periodic
+ * refresh loads every group in one tick, so all but the last would be rejected and
+ * stranded on their loading placeholder, with no retry because the placeholder
+ * already satisfies the "group is missing" check.
+ */
+export function beginGroupVersion(versions: Map<string, number>, projectId: string): number {
+  const next = (versions.get(projectId) ?? 0) + 1;
+  versions.set(projectId, next);
+  return next;
+}
+
+export function isCurrentGroupVersion(versions: Map<string, number>, projectId: string, version: number): boolean {
+  return versions.get(projectId) === version;
+}
+
+/**
+ * A refresh keeps the sessions already on screen. Blanking them would empty the
+ * reader's session list for the duration of every fetch, and a rejected response
+ * would leave it empty for good.
+ */
+export function loadingGroup(
+  existing: SidebarProjectGroup | undefined,
+  projectId: string,
+  projectName: string,
+): SidebarProjectGroup {
+  return {
+    projectId,
+    projectName,
+    sessions: existing?.sessions ?? [],
+    loading: existing === undefined,
+    error: null,
+  };
+}
+
 const COLLAPSED_KEY = "ennote:sidebar:collapsed-projects";
 const REFRESH_INTERVAL_MS = 30_000;
 
@@ -46,7 +82,7 @@ export function useSidebarProjectGroups(
   const [groups, setGroups] = useState<Record<string, SidebarProjectGroup>>({});
   const [archived, setArchived] = useState<Record<string, Session[]>>({});
   const [collapsed, setCollapsed] = useState<Set<string>>(loadCollapsed);
-  const generation = useRef(0);
+  const versions = useRef(new Map<string, number>());
 
   const groupIds = useMemo(() => {
     const ids: string[] = [];
@@ -57,17 +93,28 @@ export function useSidebarProjectGroups(
   }, [currentProjectId, pinnedProjectIds]);
 
   const loadProject = useCallback(async (projectId: string) => {
-    const version = ++generation.current;
+    const version = beginGroupVersion(versions.current, projectId);
     const project = projects.find((p) => p.id === projectId);
     const projectName = project?.name ?? projectId;
-    setGroups((cur) => ({ ...cur, [projectId]: { projectId, projectName, sessions: [], loading: true, error: null } }));
+    setGroups((cur) => ({ ...cur, [projectId]: loadingGroup(cur[projectId], projectId, projectName) }));
     try {
       const sessions = (await apiFetch<Session[]>(`/v1/projects/${encodeURIComponent(projectId)}/sessions?status=active`)) ?? [];
-      if (generation.current !== version) return;
+      if (!isCurrentGroupVersion(versions.current, projectId, version)) return;
       setGroups((cur) => ({ ...cur, [projectId]: { projectId, projectName, sessions, loading: false, error: null } }));
     } catch (reason) {
-      if (generation.current !== version) return;
-      setGroups((cur) => ({ ...cur, [projectId]: { projectId, projectName, sessions: [], loading: false, error: (reason as Error).message } }));
+      if (!isCurrentGroupVersion(versions.current, projectId, version)) return;
+      // A failed refresh keeps the last good list: a transient error must not
+      // empty the sidebar.
+      setGroups((cur) => ({
+        ...cur,
+        [projectId]: {
+          projectId,
+          projectName,
+          sessions: cur[projectId]?.sessions ?? [],
+          loading: false,
+          error: (reason as Error).message,
+        },
+      }));
     }
   }, [projects]);
 
