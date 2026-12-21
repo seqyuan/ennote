@@ -11,7 +11,8 @@ import (
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
 )
 
-// ValidationDiagnostic is one publish-time failure.
+// ValidationDiagnostic is one publish-time finding. It appears in Diagnostics
+// when it blocks the publish, and in Warnings when it is advisory.
 type ValidationDiagnostic struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
@@ -20,8 +21,13 @@ type ValidationDiagnostic struct {
 
 // ValidationResult is the fail-loud publish verdict.
 type ValidationResult struct {
-	Valid        bool                   `json:"valid"`
-	Diagnostics  []ValidationDiagnostic `json:"diagnostics"`
+	Valid       bool                   `json:"valid"`
+	Diagnostics []ValidationDiagnostic `json:"diagnostics"`
+	// Warnings are advisory findings that do NOT block the publish. They exist for
+	// estimates a graph can legitimately exceed in the worst case but rarely reaches
+	// in practice: gating on those would refuse valid graphs, while saying nothing
+	// would leave a misconfiguration invisible until it ran.
+	Warnings     []ValidationDiagnostic `json:"warnings,omitempty"`
 	ConfigDigest string                 `json:"configDigest,omitempty"`
 }
 
@@ -84,6 +90,9 @@ func (v *Validator) Validate(ctx context.Context, def *domain.FlowDefinition) *V
 	result := &ValidationResult{}
 	add := func(d ValidationDiagnostic) {
 		result.Diagnostics = append(result.Diagnostics, d)
+	}
+	addWarning := func(d ValidationDiagnostic) {
+		result.Warnings = append(result.Warnings, d)
 	}
 	if def == nil {
 		result.Diagnostics = append(result.Diagnostics, v.fail("definition_required", "flow definition is required", ""))
@@ -413,6 +422,14 @@ func (v *Validator) Validate(ctx context.Context, def *domain.FlowDefinition) *V
 
 	// 14. conditional edges: declarative predicate branches on structured output.
 	validateRoute(add, def)
+
+	// 15. worst-case spend against the declared total. Advisory: the bound is
+	// pessimistic, so it warns rather than refusing a graph that would publish.
+	// Only on an otherwise-valid graph: an estimate over a definition that cannot
+	// publish is noise, and every Hero ceiling is known positive here.
+	if len(result.Diagnostics) == 0 {
+		v.validateBudgetWorstCase(addWarning, def, heroFacts)
+	}
 
 	result.Valid = len(result.Diagnostics) == 0
 	if result.Valid {

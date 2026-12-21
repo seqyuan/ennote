@@ -137,4 +137,5 @@ export const graphEn: Record<string, string> = {
   "graph.publishCheck.blocked": "Publish will fail until:",
   "graph.publishCheck.unavailable": "Publish not checked",
   "graph.publishCheck.diagnostic": "{code}: {message}",
+  "graph.publishCheck.warning": "Note {code}: {message}",
 };

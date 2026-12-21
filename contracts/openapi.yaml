@@ -4793,6 +4793,18 @@ components:
               code: { type: string }
               message: { type: string }
               field: { type: string }
+        warnings:
+          type: array
+          description: >-
+            Advisory findings that do not block the publish. Same shape as
+            diagnostics; `valid` never consults them. Used for pessimistic
+            estimates a graph can legitimately exceed in the worst case.
+          items:
+            type: object
+            properties:
+              code: { type: string }
+              message: { type: string }
+              field: { type: string }
     MCPCatalogEntry:
       type: object
       properties:

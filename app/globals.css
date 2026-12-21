@@ -2133,6 +2133,9 @@ html.dark .file-code .shiki span { color: var(--shiki-dark); }
 .graph-publish-check.is-blocked { color: var(--danger); }
 .graph-publish-check.is-blocked strong { font-size: var(--text-xs); }
 .graph-publish-check.is-blocked ul { margin: 3px 0 0; padding-left: 16px; line-height: 1.4; }
+/* Advisory findings: publishable, but worth reading. Warning colour and normal
+   weight so they never read as the blocking diagnostics above them. */
+.graph-publish-warnings { margin: 3px 0 0; padding-left: 16px; line-height: 1.4; color: var(--warning); font-weight: 400; }
 .global-hero-command-actions button.is-secondary { border: 1px solid var(--border); background: var(--bg-panel); color: var(--text); }
 /* Hero avatar: a themed glyph. The colour names are tokens, so the accent
    follows light/dark instead of freezing a hex value into the Hero file. */

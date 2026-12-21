@@ -137,4 +137,5 @@ export const graphZhCN: Record<string, string> = {
   "graph.publishCheck.blocked": "发布前需解决：",
   "graph.publishCheck.unavailable": "未检查发布条件",
   "graph.publishCheck.diagnostic": "{code}：{message}",
+  "graph.publishCheck.warning": "提示 {code}：{message}",
 };

@@ -3147,6 +3147,12 @@ export interface components {
                 message?: string;
                 field?: string;
             }[];
+            /** @description Advisory findings that do not block the publish. Same shape as diagnostics; `valid` never consults them. Used for pessimistic estimates a graph can legitimately exceed in the worst case. */
+            warnings?: {
+                code?: string;
+                message?: string;
+                field?: string;
+            }[];
         };
         MCPCatalogEntry: {
             remoteName?: string;

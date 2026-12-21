@@ -40,8 +40,22 @@ export function GraphPublishCheck({ graphId, digest }: { graphId: string; digest
   if (state === "unavailable") {
     return <span className="graph-publish-check is-unavailable" role="status">{t("graph.publishCheck.unavailable")}</span>;
   }
+  const warnings = verdict?.warnings ?? [];
   if (verdict?.valid) {
-    return <span className="graph-publish-check is-ready" role="status">{t("graph.publishCheck.ready")}</span>;
+    return (
+      <div className="graph-publish-check is-ready" role="status">
+        <span>{t("graph.publishCheck.ready")}</span>
+        {warnings.length > 0 && (
+          <ul className="graph-publish-warnings">
+            {warnings.map((item, index) => (
+              <li key={`${item.code}.${item.field}.${index}`}>
+                {t("graph.publishCheck.warning", { code: item.code ?? "", message: item.message ?? "" })}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
   }
   const diagnostics = verdict?.diagnostics ?? [];
   return (
@@ -50,6 +64,15 @@ export function GraphPublishCheck({ graphId, digest }: { graphId: string; digest
       <ul>{diagnostics.map((item, index) => (
         <li key={`${item.code}.${item.field}.${index}`}>{t("graph.publishCheck.diagnostic", { code: item.code ?? "", message: item.message ?? "" })}</li>
       ))}</ul>
+      {warnings.length > 0 && (
+        <ul className="graph-publish-warnings">
+          {warnings.map((item, index) => (
+            <li key={`${item.code}.${item.field}.${index}`}>
+              {t("graph.publishCheck.warning", { code: item.code ?? "", message: item.message ?? "" })}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

@@ -219,8 +219,13 @@ Task 是 checkpoint：每个节点完成时写入，所以恢复时不需要重�
 ## 预算
 
 - **Graph 级 `max_total_tokens` 必填**，发布时缺失直接拒绝
-- Task 级 `budget.tokens` 可以收紧单个任务的额度
+- Task 级 `budget.tokens` 可以收紧单个任务的额度；不写则用该 Hero 的 `budgetCeiling.maxTotalTokens`
 - 累计超过 Graph 预算，以 `budget_exceeded` 终结，并停掉未完成的任务
+- **这是事后检查，不是派发前的闸门**：预算在一个 Task 结算后才比较，所以一个并行批次在飞期间
+  可能超出总额。每个子 Run 的每次模型调用仍被它自己的 ceiling 事前硬拦，超支幅度受在飞数量约束
+- **发布预检会给一条最坏情况提示**（不阻止发布）：把每个 Task 的 ceiling × (1+`retry.max`)
+  × `fan_out` 上界 × 收敛轮数上界加总，超过 `max_total_tokens` 就提示。这是悲观上界，
+  实际很少跑到；它抓的是「声明的总额小于它授权的各 ceiling 之和」这种配置错误
 - 预算按 run 计：fork（从终态 run 的 checkpoint 重放出的新 run）只计自己花费，不继承父 run 已用量。
   Inspector 把复制祖先的花费单独标为「继承用量」展示；若父 run 已不可读，继承用量显示为「不可得」，而非 0。
 

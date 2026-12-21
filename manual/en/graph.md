@@ -240,8 +240,16 @@ A task is a checkpoint: it is written when the node completes, so a resume never
 ## Budget
 
 - **The Graph's `max_total_tokens` is mandatory**; publish rejects a missing value
-- A task's `budget.tokens` can tighten one task's ceiling
+- A task's `budget.tokens` can tighten one task's ceiling; without it the Hero's
+  `budgetCeiling.maxTotalTokens` applies
 - Crossing the Graph budget terminalises as `budget_exceeded` and stops unfinished tasks
+- **This is a post-hoc check, not a dispatch gate**: the budget is compared after a task settles, so a
+  parallel batch can overshoot the total while in flight. Each child Run is still hard-bounded before
+  every model call by its own ceiling, so the overshoot is bounded by how many are in flight
+- **The publish pre-check reports a worst-case estimate** (advisory, never blocks): each task's ceiling
+  × (1+`retry.max`) × its `fan_out` bound × its convergence round bound, summed. It is a pessimistic
+  upper bound rarely reached in practice; what it catches is a declared total smaller than the sum of
+  the ceilings it authorises
 - Budget is counted per run: a fork (a new run replayed from a terminal run's checkpoint) counts
   only its own spend and does not inherit the source run's already-used tokens. The Inspector shows
   the copied ancestors' spend separately as inherited usage; if the source run can no longer be read,
