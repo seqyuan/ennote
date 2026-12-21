@@ -517,6 +517,33 @@ type FlowParallelism struct {
 // FlowIsolationWorktree is the only supported parallelism.isolation value.
 const FlowIsolationWorktree = "worktree"
 
+// Infra-hold bounds. A task whose child failed on a delayable provider condition
+// (rate limit, timeout, credential) is held and retried after a backoff rather
+// than spending its product retry budget. Either bound exhausting fails the task.
+//
+// The defaults suit an attended session: half an hour is long enough to ride out a
+// rate limit, short enough that a broken credential surfaces while someone is
+// watching. An unattended Graph — an overnight run, a workflow waiting on a billing
+// top-up — needs longer, so a flow may declare its own bounds.
+const (
+	DefaultFlowInfraHoldCount     = 8
+	DefaultFlowInfraHoldWallClock = 30 * time.Minute
+	// MaxFlowInfraHoldCount and MaxFlowInfraHoldWallClock bound the declaration at
+	// publish. A hold is a delay, not a licence to wait forever: past a week the
+	// condition is not transient and the task should fail with its reason intact.
+	MaxFlowInfraHoldCount     = 64
+	MaxFlowInfraHoldWallClock = 7 * 24 * time.Hour
+)
+
+// FlowInfraHold overrides how long a flow tolerates a delayable provider failure
+// before failing the task. Both fields are optional; zero keeps the default.
+// MaxWallClockMinutes is minutes rather than a duration string so the YAML stays a
+// plain number, like every other budget knob.
+type FlowInfraHold struct {
+	MaxCount            int `json:"maxCount,omitempty" yaml:"max_count,omitempty"`
+	MaxWallClockMinutes int `json:"maxWallClockMinutes,omitempty" yaml:"max_wall_clock_minutes,omitempty"`
+}
+
 // FlowDefinition is the parsed flow contract. It is the authoring unit; the
 // store publishes immutable versions from it and computes a config digest over
 // its canonical JSON form.
@@ -536,6 +563,9 @@ type FlowDefinition struct {
 	// Parallelism controls ready-set parallel dispatch (defaults: max 10,
 	// allowDisjointWriters false). Optional; nil means defaults.
 	Parallelism *FlowParallelism `json:"parallelism,omitempty" yaml:"parallelism,omitempty"`
+	// InfraHold overrides the bounded-hold caps for delayable provider failures.
+	// Optional; nil keeps the defaults (8 holds / 30 minutes).
+	InfraHold *FlowInfraHold `json:"infraHold,omitempty" yaml:"infra_hold,omitempty"`
 	// UnknownTaskFields records the task-node YAML keys that the parser dropped
 	// because the task struct does not know them (task -> keys, sorted).
 	//

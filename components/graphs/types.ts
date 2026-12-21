@@ -98,6 +98,14 @@ export interface FlowParallelism {
   isolation?: "" | "worktree";
 }
 
+// How long a flow tolerates a delayable provider failure (rate limit, credential)
+// before failing the task. Zero keeps the default for that bound. The form does not
+// edit it, but a PATCH must round-trip it.
+export interface FlowInfraHold {
+  maxCount?: number;
+  maxWallClockMinutes?: number;
+}
+
 export interface FlowDefinition {
   schemaVersion: number;
   id: string;
@@ -110,6 +118,7 @@ export interface FlowDefinition {
   tasks: Record<string, FlowTask>;
   convergence?: FlowConvergenceRule[];
   parallelism?: FlowParallelism;
+  infraHold?: FlowInfraHold;
 }
 
 // GraphDetail carries the unified Graph definition.

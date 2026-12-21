@@ -294,6 +294,30 @@ PUT /v1/projects/{projectID}/graph-bindings/{graphID}
 - fork 请求可携带 `Idempotency-Key` 头：用同一个 key 重试会返回原来的 fork，不会重复创建；
   同一个 key 换 `fromTask` 会被拒绝。不带这个头时，并发 fork 相互独立
 
+### 断供之后：充值可以续跑，换模型不行
+
+Provider 因为限流、超时、认证或凭据不可用而失败时，那不是对任务产出的裁决，所以节点被
+**hold**（保持 pending 但到 `resume_at` 才可派发），带退避重试，且**不消耗产品 retry 预算**。
+`auth_required` 会发一条可操作的 Attention。
+
+hold 有上限，默认 **8 次或 30 分钟**，先到者让任务以 `infra_hold_exhausted` 失败。
+这个默认值适合有人看着的会话；无人值守的图（过夜跑、等充值）可以自己声明：
+
+```yaml
+infra_hold:
+  max_count: 20                  # 0 或不写 = 默认 8，上限 64
+  max_wall_clock_minutes: 480    # 0 或不写 = 默认 30，上限 10080（7 天）
+```
+
+**充值后**：即使 hold 已耗尽、flow 已失败，`resume` 仍然可用——它接受 failed 状态，
+已完成的 checkpoint 不重放，只续跑未完成节点。
+
+**换模型后：目前不能续跑。** resume 只重置状态并重启编排器，不重新解析配置；
+fork 的请求体只有 `fromTask`，是重放/what-if，**不是参数覆盖**，冻结计划逐字复用。
+模型绑定在冻结的 Hero revision 上，所以换模型意味着换 Hero revision、换 Graph revision、
+起一个**新 run**——已完成的 checkpoint 不会带过去。要保留已完成的工作，就在同一 revision 上
+resume（先充值或修好凭据），而不是换模型。
+
 ## 读一次运行
 
 | 看什么 | 在哪 |

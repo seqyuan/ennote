@@ -44,6 +44,10 @@ func ParseDefinition(data []byte) (*domain.FlowDefinition, error) {
 			AllowDisjointWriters bool   `yaml:"allow_disjoint_writers"`
 			Isolation            string `yaml:"isolation"`
 		} `yaml:"parallelism"`
+		InfraHold *struct {
+			MaxCount            int `yaml:"max_count"`
+			MaxWallClockMinutes int `yaml:"max_wall_clock_minutes"`
+		} `yaml:"infra_hold"`
 	}
 	decoder := yaml.NewDecoder(bytes.NewReader(data))
 	decoder.KnownFields(true)
@@ -94,6 +98,12 @@ func ParseDefinition(data []byte) (*domain.FlowDefinition, error) {
 			Max:                  raw.Parallelism.Max,
 			AllowDisjointWriters: raw.Parallelism.AllowDisjointWriters,
 			Isolation:            strings.TrimSpace(raw.Parallelism.Isolation),
+		}
+	}
+	if raw.InfraHold != nil {
+		def.InfraHold = &domain.FlowInfraHold{
+			MaxCount:            raw.InfraHold.MaxCount,
+			MaxWallClockMinutes: raw.InfraHold.MaxWallClockMinutes,
 		}
 	}
 	for name, node := range raw.Tasks {

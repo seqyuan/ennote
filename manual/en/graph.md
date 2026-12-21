@@ -332,6 +332,33 @@ Recovery semantics:
   original fork instead of creating a duplicate; reusing the key with a different `fromTask` is
   rejected. Without the header, concurrent forks stay independent
 
+### After a provider cutoff: topping up resumes, switching models does not
+
+When a provider fails on a rate limit, timeout, authentication or unavailable credential, that is not
+a verdict on the task's product, so the node is **held** (still pending, but not dispatchable until
+`resume_at`) and retried after a backoff **without spending the product retry budget**.
+`auth_required` raises an actionable Attention item.
+
+The hold is bounded: by default **8 holds or 30 minutes**, whichever comes first, after which the task
+fails with `infra_hold_exhausted`. That default suits an attended session. An unattended Graph — an
+overnight run, a workflow waiting on a billing top-up — can declare its own:
+
+```yaml
+infra_hold:
+  max_count: 20                  # 0 or absent = default 8, ceiling 64
+  max_wall_clock_minutes: 480    # 0 or absent = default 30, ceiling 10080 (7 days)
+```
+
+**After topping up**: even if the hold exhausted and the flow failed, `resume` still works — it accepts
+a failed state, does not replay completed checkpoints, and continues only the unfinished nodes.
+
+**After switching models: continuing is not currently possible.** Resume only resets state and
+restarts the orchestrator; it does not re-resolve configuration. A fork's body carries only
+`fromTask` — it is replay/what-if, **not a parameter override**, and reuses the frozen plan verbatim.
+The model is bound to the frozen Hero revision, so switching models means a new Hero revision, a new
+Graph revision and a **new run**: completed checkpoints do not carry over. To keep the work already
+done, resume on the same revision (top up or fix the credential first) rather than switching models.
+
 ## Reading a run
 
 | Question | Where |

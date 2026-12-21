@@ -327,6 +327,9 @@ func (v *Validator) Validate(ctx context.Context, def *domain.FlowDefinition) *V
 	// it, so provenance is decided at publish rather than guessed at completion.
 	v.validateFlowOutputBindings(add, def)
 
+	// Infra hold: a delay is not a licence to wait forever.
+	validateInfraHoldBounds(add, def)
+
 	// Parallelism: ready-set dispatch bounds + the disjoint-writers opt-in gate.
 	if def.Parallelism != nil {
 		if def.Parallelism.Max < 1 || def.Parallelism.Max > domain.MaxFlowParallelismMax {

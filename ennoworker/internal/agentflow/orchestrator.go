@@ -196,6 +196,14 @@ func (o *Orchestrator) run(ctx context.Context, runID string, epoch int64) {
 		o.fail(ctx, runID, "flow manifest identity mismatch (fail-closed)")
 		return
 	}
+	// This flow's hold bounds ride its context: one Orchestrator serves many runs,
+	// so a per-graph declaration cannot live on its fields. Only a declaration is
+	// injected — writing the defaults here would override a cap the orchestrator
+	// was constructed with, and an unset field must keep falling back to it.
+	if def.InfraHold != nil {
+		ctx = withInfraHoldCaps(ctx, def.InfraHold.MaxCount,
+			time.Duration(def.InfraHold.MaxWallClockMinutes)*time.Minute)
+	}
 	// Isolation hygiene: whatever exit this run takes (completion, failure,
 	// cancel, recovery, shutdown), prune the worktrees no node fact claims.
 	if def.WorktreeIsolationEnabled() && o.ReconcileWorktrees != nil {

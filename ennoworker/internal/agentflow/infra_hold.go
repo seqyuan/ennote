@@ -98,14 +98,31 @@ func (o *Orchestrator) defaultInfraHoldKnobs() {
 	}
 }
 
-func (o *Orchestrator) infraHoldCountCap() int {
+// infraHoldCapsKey carries one flow's declared hold bounds. One Orchestrator serves
+// many runs concurrently, so a per-graph bound cannot live on its fields: it rides
+// the run's context, exactly like the orchestrator epoch.
+type infraHoldCapsKey struct{}
+
+func withInfraHoldCaps(ctx context.Context, count int, wallClock time.Duration) context.Context {
+	return context.WithValue(ctx, infraHoldCapsKey{}, [2]int64{int64(count), int64(wallClock)})
+}
+
+// infraHoldCountCap prefers the flow's declaration, then the orchestrator's field
+// (a test may set it), then the default.
+func (o *Orchestrator) infraHoldCountCap(ctx context.Context) int {
+	if caps, ok := ctx.Value(infraHoldCapsKey{}).([2]int64); ok && caps[0] > 0 {
+		return int(caps[0])
+	}
 	if o.MaxInfraHoldCount > 0 {
 		return o.MaxInfraHoldCount
 	}
 	return defaultMaxInfraHoldCount
 }
 
-func (o *Orchestrator) infraHoldWallClockCap() time.Duration {
+func (o *Orchestrator) infraHoldWallClockCap(ctx context.Context) time.Duration {
+	if caps, ok := ctx.Value(infraHoldCapsKey{}).([2]int64); ok && caps[1] > 0 {
+		return time.Duration(caps[1])
+	}
 	if o.MaxInfraHoldWallClock > 0 {
 		return o.MaxInfraHoldWallClock
 	}
@@ -162,8 +179,8 @@ func nextHoldResume(nodes []*domain.RunAgentFlowNode, now time.Time) (time.Time,
 func (o *Orchestrator) holdTask(ctx context.Context, runID string, def *domain.FlowDefinition,
 	node *domain.RunAgentFlowNode, kind string, total int64, remaining []inflightTask) {
 	now := o.now()
-	if node.HoldCount >= o.infraHoldCountCap() ||
-		(node.HoldStartedAt != nil && now.Sub(*node.HoldStartedAt) > o.infraHoldWallClockCap()) {
+	if node.HoldCount >= o.infraHoldCountCap(ctx) ||
+		(node.HoldStartedAt != nil && now.Sub(*node.HoldStartedAt) > o.infraHoldWallClockCap(ctx)) {
 		o.exhaustInfraHold(ctx, runID, node, total, remaining)
 		return
 	}
