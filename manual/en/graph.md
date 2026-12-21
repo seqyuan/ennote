@@ -214,6 +214,47 @@ A task is a checkpoint: it is written when the node completes, so a resume never
   the copied ancestors' spend separately as inherited usage; if the source run can no longer be read,
   that inherited usage is shown as unavailable, not as zero.
 
+## Creating and maintaining in the UI
+
+Settings → Graph offers three starting points under "Create Graph":
+
+| Starting point | What you get |
+|---|---|
+| Let Builder generate | An empty Graph first; the Builder then drafts Tasks in the editor from your description |
+| Create from blank | An empty Graph you fill in yourself |
+| Create from template | The template's Task DAG lands in the draft, each Task with its own local Hero |
+
+Two templates ship: **QC review** (inspect samples → stats and audit in parallel → report) and
+**Research brief** (gather sources → synthesize findings → write a brief). Expanding a template's
+details shows the Tasks it will create, their dependencies and the default budget before you commit
+to it. Both templates and the Builder require an available model first.
+
+The Builder's proposal card lists the Hero, goal and dependencies it proposes, and the goal and
+dependencies are editable. The order matters: the Worker merges the proposal first, then your edit
+is applied on top of the **full merged Task** — so an edit never drops a field the merge kept.
+Hand edits you make in the editor after Apply are naturally visible to the Builder on its next turn,
+because it re-reads the draft from disk every turn.
+
+### Publish pre-check
+
+The editor header always shows a publish verdict: "Ready to publish", or "Publish will fail until:"
+followed by the specific `code: message`. It runs exactly the validation publish runs
+(`GET /v1/graphs/{graphID}/publish-check`), but it is **a report, not a gate** — it never disables the
+Publish button. It fires 500ms after the draft settles, not on every keystroke.
+
+### Archive and delete
+
+- **Archive** moves the Graph into the `.archive` directory. That name starts with a dot, which the
+  legal character set for a Graph id rejects, so listing, resolution and revision reads cannot reach
+  it — an archived Graph is unreachable from new Runs and from binding resolution by construction.
+- **Restore** moves it back into the current list.
+- **Permanent delete** only works on an **archived** Graph; deleting one that is not archived returns
+  `graph_not_archived`. It cannot be undone: the Graph directory and every published revision are removed.
+- Delete is refused while any Project binding still references the Graph (`graph_delete_blocked`);
+  the error lists those Projects.
+- Runs that already started keep their frozen definition, so neither archiving nor deleting costs a
+  running or finished Run its traceability.
+
 ## Publish and enable
 
 A definition is a draft until two steps complete:
@@ -254,7 +295,7 @@ Recovery semantics:
 
 | Question | Where |
 |---|---|
-| Which tasks are done, running, blocked | the graph activity panel on `/graphs`, and the Run Inspector |
+| Which tasks are done, running, blocked | the [Run Monitor](monitoring.md): Graph run list plus Run Inspector |
 | Why did this task fail | open its child Run: event stream, tool calls, approvals |
 | How many tokens were spent | Graph total, plus per-child usage |
 | Why did a check gate fail | the check task's outcome and its approval record |
