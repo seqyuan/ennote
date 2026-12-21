@@ -55,7 +55,7 @@ test("a rejected submit restores the draft and leaves no ghost turn", async ({ p
   // bubble plus the "sending" status carry the turn.
   const messages = page.getByTestId("chat-messages");
   await expect(messages.getByText(draft, { exact: true })).toBeVisible();
-  await expect(page.getByText("Sending…")).toBeVisible();
+  await expect(messages.getByText("Sending…")).toBeVisible();
 
   // On failure the three residues must be gone: text back in the composer, no
   // ghost bubble in the timeline, and the status released back to idle.

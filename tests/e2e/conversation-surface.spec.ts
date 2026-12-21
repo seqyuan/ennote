@@ -129,7 +129,7 @@ test("a nonterminal stream EOF reconnects the same run and refreshes canonical h
   await page.getByRole("button", { name: session.title, exact: true }).click();
   await expect.poll(() => streams, { timeout: 5000 }).toBe(2);
   await expect(page.getByText("Recovered response", { exact: true })).toBeVisible();
-  await expect(page.getByText("Completed", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("chat-messages").getByText("Completed", { exact: true })).toBeVisible();
 });
 
 test.describe("mobile", () => {
