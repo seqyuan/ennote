@@ -73,6 +73,35 @@ tasks:
     terminal: { status: success, output: report }
 ```
 
+### 输出端口由谁产出
+
+`outputs` 声明的是**端口**，不是任务。每个端口必须能确定一个产出它的任务，发布时就校验：
+
+| 写法 | 含义 |
+|---|---|
+| `outputs: {report: {type: artifact, from: writer}}` | 显式指定 `writer` 的产出填入 `report` |
+| `outputs: {report: {type: artifact}}` + 存在名为 `report` 的任务 | 端口名即任务名，无需 `from` |
+| 终点任务只依赖一个任务 | 那个唯一的依赖就是产出者（无歧义） |
+| 终点任务有多个依赖、又没声明 | **发布被拒**：不再替你猜第一个 |
+
+只有 hero 任务能产出端口——check 任务提交的是裁决，终点任务不跑子 Run，两者都没有产出。
+把端口指向它们会在发布时被拒，而不是等 flow 跑完才失败。
+
+**分支流**：同一个端口在不同分支由不同任务产出，所以在**终点**上声明：
+
+```yaml
+tasks:
+  acceptPass:
+    terminal: { status: success, output: report, from: passWork }
+    depends: [passWork]
+  acceptFail:
+    terminal: { status: success, output: report, from: failWork }
+    depends: [failWork]
+```
+
+**未产出就省略**：`optional` 任务失败后 flow 仍可完成，此时它的端口**缺席**——
+不会拿别的任务的产出顶替。缺席是诚实的，顶替不是。
+
 ### 任务字段
 
 | 字段 | 作用 |

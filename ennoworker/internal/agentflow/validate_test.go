@@ -74,7 +74,7 @@ id: maker-checker
 inputs:
   target: {type: path, required: true}
 outputs:
-  decision: {type: string}
+  decision: {type: string, from: reviewer}
 budget:
   max_total_tokens: 120000
 tasks:
@@ -502,7 +502,7 @@ id: maker-checker
 inputs:
   target: {type: path, required: true}
 outputs:
-  decision: {type: string}
+  decision: {type: string, from: reviewer}
 budget:
   max_total_tokens: 120000
 tasks:
@@ -921,7 +921,7 @@ id: maker-checker
 inputs:
   target: {type: path, required: true}
 outputs:
-  decision: {type: string}
+  decision: {type: string, from: reviewer}
 budget:
   max_total_tokens: 120000
 tasks:

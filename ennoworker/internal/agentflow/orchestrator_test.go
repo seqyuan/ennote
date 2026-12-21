@@ -2317,7 +2317,7 @@ func TestOptionalCheckGateFailureDoesNotFailFlow(t *testing.T) {
 	failing := &failingChecker{}
 	def := &domain.FlowDefinition{
 		SchemaVersion: 1, ID: "optional-gate",
-		Outputs: map[string]domain.FlowPort{"report": {Type: domain.PortTypeString}},
+		Outputs: map[string]domain.FlowPort{"report": {Type: domain.PortTypeString, From: "producer"}},
 		Budget:  domain.FlowBudget{MaxTotalTokens: 100000},
 		Tasks: map[string]domain.FlowTask{
 			"producer": {Type: domain.FlowTaskHero, Hero: "writer@1", Goal: "produce",

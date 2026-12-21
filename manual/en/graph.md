@@ -78,6 +78,39 @@ tasks:
     terminal: { status: success, output: report }
 ```
 
+### Who produces an output port
+
+`outputs` declares **ports**, not tasks. Every port must have a determinable producer, checked at
+publish:
+
+| Form | Meaning |
+|---|---|
+| `outputs: {report: {type: artifact, from: writer}}` | `writer`'s output fills `report`, explicitly |
+| `outputs: {report: {type: artifact}}` with a task named `report` | the port name is the task name; no `from` needed |
+| a terminal with exactly one dependency | that sole dependency is the producer (unambiguous) |
+| a terminal with several dependencies and no declaration | **publish is refused**: it no longer guesses the first one |
+
+Only a hero task can produce a port — a check task submits a verdict and a terminal runs no child, so
+neither has an output. Pointing a port at either is refused at publish rather than failing when the
+flow completes.
+
+**Branch flows**: the same port is produced by a different task on each branch, so declare it on the
+**terminal**:
+
+```yaml
+tasks:
+  acceptPass:
+    terminal: { status: success, output: report, from: passWork }
+    depends: [passWork]
+  acceptFail:
+    terminal: { status: success, output: report, from: failWork }
+    depends: [failWork]
+```
+
+**Unproduced means absent**: a flow can still complete after an `optional` task failed, and that
+task's port is then **absent** — never filled from another task's output. Absent is honest;
+substituted is not.
+
 ### Task fields
 
 | Field | Meaning |

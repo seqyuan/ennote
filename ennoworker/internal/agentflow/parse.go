@@ -222,6 +222,7 @@ func normalizeDefinition(def *domain.FlowDefinition) error {
 		if task.Terminal != nil {
 			task.Terminal.Status = strings.TrimSpace(task.Terminal.Status)
 			task.Terminal.Output = strings.TrimSpace(task.Terminal.Output)
+			task.Terminal.From = strings.TrimSpace(task.Terminal.From)
 		}
 		if task.Outputs != nil {
 			for name, port := range task.Outputs {
@@ -270,6 +271,7 @@ func normalizePort(port domain.FlowPort) domain.FlowPort {
 	if port.Type == "" {
 		port.Type = domain.PortTypeString
 	}
+	port.From = strings.TrimSpace(port.From)
 	port.Items = strings.TrimSpace(port.Items)
 	if port.Type == domain.PortTypeList && port.Items == "" {
 		port.Items = domain.PortTypeString

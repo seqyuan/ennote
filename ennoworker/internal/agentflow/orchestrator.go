@@ -423,7 +423,11 @@ func (o *Orchestrator) run(ctx context.Context, runID string, epoch int64) {
 				return
 			}
 			if terminal != nil {
-				outputs := resolveFlowOutputs(def, *terminal, byHandle, taskOutputs)
+				outputs, err := resolveFlowOutputs(def, *terminal, taskOutputs)
+				if err != nil {
+					o.fail(ctx, runID, err.Error())
+					return
+				}
 				if err := o.complete(ctx, runID, state.TotalTokensUsed, outputs, nodes); err != nil {
 					return
 				}
@@ -488,7 +492,12 @@ func (o *Orchestrator) run(ctx context.Context, runID string, epoch int64) {
 		}
 	}
 	// All tasks completed.
-	if err := o.complete(ctx, runID, run.TotalTokensUsed, resolveFlowOutputsAll(def, taskOutputs), nodes); err != nil {
+	outputs, err := resolveFlowOutputsAll(def, taskOutputs)
+	if err != nil {
+		o.fail(ctx, runID, err.Error())
+		return
+	}
+	if err := o.complete(ctx, runID, run.TotalTokensUsed, outputs, nodes); err != nil {
 		return
 	}
 }
@@ -1156,67 +1165,4 @@ func taskBudgetCeiling(node *domain.RunAgentFlowNode) domain.BudgetCeilingJSON {
 	var ceiling domain.BudgetCeilingJSON
 	_ = json.Unmarshal(node.BudgetJSON, &ceiling)
 	return ceiling
-}
-
-// resolveFlowOutputs maps the terminal task's declared output port to its
-// dependency task output (the task whose handle equals the port name, else the
-// first depends task).
-func resolveFlowOutputs(def domain.FlowDefinition, terminal domain.FlowTask,
-	completed map[string]*domain.RunAgentFlowNode, taskOutputs map[string]json.RawMessage) map[string]json.RawMessage {
-	outputs := map[string]json.RawMessage{}
-	if terminal.Terminal == nil {
-		return outputs
-	}
-	port := terminal.Terminal.Output
-	source := ""
-	if port != "" {
-		for _, dep := range terminal.Depends {
-			if dep == port {
-				source = dep
-				break
-			}
-		}
-		if source == "" && len(terminal.Depends) > 0 {
-			source = terminal.Depends[0]
-		}
-	} else if len(terminal.Depends) > 0 {
-		source = terminal.Depends[0]
-	}
-	if source != "" {
-		if payload, ok := taskOutputs[source]; ok {
-			if port != "" {
-				outputs[port] = payload
-			} else {
-				outputs[source] = payload
-			}
-		}
-	}
-	return outputs
-}
-
-func resolveFlowOutputsAll(def domain.FlowDefinition, taskOutputs map[string]json.RawMessage) map[string]json.RawMessage {
-	outputs := map[string]json.RawMessage{}
-	for name, port := range def.Outputs {
-		if payload, ok := taskOutputs[name]; ok {
-			outputs[name] = payload
-			continue
-		}
-		_ = port
-	}
-	// Fall back to the last completed task output for declared ports without a
-	// matching task handle.
-	for name := range def.Outputs {
-		if _, ok := outputs[name]; ok {
-			continue
-		}
-		handles := make([]string, 0, len(taskOutputs))
-		for handle := range taskOutputs {
-			handles = append(handles, handle)
-		}
-		sort.Strings(handles)
-		if len(handles) > 0 {
-			outputs[name] = taskOutputs[handles[len(handles)-1]]
-		}
-	}
-	return outputs
 }

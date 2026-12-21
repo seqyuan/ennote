@@ -122,6 +122,13 @@ type FlowPort struct {
 	Required   bool                `json:"required,omitempty" yaml:"required,omitempty"`
 	Items      string              `json:"items,omitempty" yaml:"items,omitempty"`
 	ItemFields map[string]FlowPort `json:"itemFields,omitempty" yaml:"item_fields,omitempty"`
+	// From names the task whose output fills this flow output port. Without it a
+	// port binds to the task whose handle equals the port name; a port with neither
+	// is rejected at publish. The alternative was guessing, and the two exit paths
+	// guessed differently — the terminal's first dependency versus the
+	// alphabetically-last completed task — so one graph could report different
+	// provenance depending on how it ended.
+	From string `json:"from,omitempty" yaml:"from,omitempty"`
 }
 
 // FlowBudget is the flow-level total budget. max_total_tokens is mandatory
@@ -181,6 +188,40 @@ type FlowRouteEntry struct {
 type FlowTerminal struct {
 	Status string `json:"status" yaml:"status"` // "success"
 	Output string `json:"output,omitempty" yaml:"output,omitempty"`
+	// From names the task whose output fills Output on this exit. A branch flow
+	// needs it: the same port is produced by a different task on each branch, so a
+	// single flow-level producer cannot express the binding. Without it the port's
+	// own `from`, a task named after the port, or a sole dependency is used.
+	From string `json:"from,omitempty" yaml:"from,omitempty"`
+}
+
+// FlowOutputProducer names the task that fills a flow output port, given the
+// terminal task the flow ended through (nil for the all-tasks-completed exit).
+// ok is false when nothing determines a producer: publish rejects that, and the
+// runtime fails loud rather than substituting another task's output.
+//
+// One definition shared by the validator and both runtime exits, so the binding a
+// graph is published with is the binding it runs with. The order is explicit
+// declaration first, then the unambiguous cases; a terminal with several
+// dependencies and no declaration is ambiguous, not "the first one".
+func FlowOutputProducer(def FlowDefinition, portName string, terminal *FlowTask) (string, bool) {
+	port, declared := def.Outputs[portName]
+	if !declared {
+		return "", false
+	}
+	if terminal != nil && terminal.Terminal != nil && terminal.Terminal.From != "" {
+		return terminal.Terminal.From, true
+	}
+	if port.From != "" {
+		return port.From, true
+	}
+	if _, ok := def.Tasks[portName]; ok {
+		return portName, true
+	}
+	if terminal != nil && len(terminal.Depends) == 1 {
+		return terminal.Depends[0], true
+	}
+	return "", false
 }
 
 // FlowTaskRetry is a task's retry budget. Max counts EXTRA attempts, so max: 2

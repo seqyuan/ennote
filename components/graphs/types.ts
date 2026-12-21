@@ -19,6 +19,9 @@ export interface FlowPort {
   // Element type of a `list` port; meaningless for every other type. The task
   // form does not edit it, but a PATCH must not drop it on the way through.
   items?: string;
+  // The task whose output fills this flow output port. Without it the port binds
+  // to the task named after it; publish rejects a port with neither.
+  from?: string;
 }
 
 export interface FlowTaskBudget {
@@ -37,6 +40,10 @@ export interface FlowFanOut {
 export interface FlowTerminal {
   status: string;
   output?: string;
+  // The task whose output fills `output` on this exit. A branch flow needs it:
+  // each branch produces the same port from a different task. The form does not
+  // edit it, but a PATCH must round-trip it.
+  from?: string;
 }
 
 export interface FlowRouteWhen {

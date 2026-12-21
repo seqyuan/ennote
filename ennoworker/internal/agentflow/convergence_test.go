@@ -40,7 +40,7 @@ func (c *sequenceChecker) ExecuteCheck(ctx context.Context, command string, time
 func makerCheckerDef(maxRounds int) *domain.FlowDefinition {
 	return &domain.FlowDefinition{
 		SchemaVersion: 1, ID: "maker",
-		Outputs: map[string]domain.FlowPort{"report": {Type: domain.PortTypeString}},
+		Outputs: map[string]domain.FlowPort{"report": {Type: domain.PortTypeString, From: "reviewers"}},
 		Budget:  domain.FlowBudget{MaxTotalTokens: 100000},
 		Tasks: map[string]domain.FlowTask{
 			"producer": {Type: domain.FlowTaskHero, Hero: "writer@1",

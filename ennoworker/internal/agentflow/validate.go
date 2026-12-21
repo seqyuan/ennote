@@ -314,6 +314,9 @@ func (v *Validator) Validate(ctx context.Context, def *domain.FlowDefinition) *V
 	// 2b. Multiple terminals are allowed only when every pair is mutually
 	// exclusive; otherwise the runtime terminal gate could find two unlocked.
 	validateTerminalExclusivity(add, def)
+	// Every declared flow output port must name a producer that can actually fill
+	// it, so provenance is decided at publish rather than guessed at completion.
+	v.validateFlowOutputBindings(add, def)
 
 	// Parallelism: ready-set dispatch bounds + the disjoint-writers opt-in gate.
 	if def.Parallelism != nil {
@@ -825,6 +828,108 @@ func branchConditions(def *domain.FlowDefinition) (map[string]*branchCondition, 
 		conditions[name] = cond
 	}
 	return conditions, true
+}
+
+// validateFlowOutputBindings makes every declared flow output port's producer
+// explicit and checkable at publish. A port binds to its `from` task, or to the
+// task whose handle equals the port name; a port with neither is rejected here
+// rather than guessed at runtime.
+//
+// The guessing it replaces was not even consistent: the terminal exit bound a port
+// to the terminal's first dependency, while the all-completed exit bound it to the
+// alphabetically-last completed task. One graph could therefore report different
+// provenance depending on which way it ended — the opposite of what an auditable
+// output contract is for.
+//
+// Only a hero task can fill a port: a terminal task runs no child and a check task
+// submits a verdict, so neither has an output to bind. Pointing a port at one is
+// rejected here instead of failing when the flow completes.
+func (v *Validator) validateFlowOutputBindings(add func(ValidationDiagnostic), def *domain.FlowDefinition) {
+	// A terminal that names a port must bind it to a task that can submit one. The
+	// binding is resolved with the same function the runtime uses, so a graph is
+	// published with the provenance it will run with.
+	for name, task := range def.Tasks {
+		if task.Terminal == nil {
+			continue
+		}
+		field := "tasks." + name + ".terminal"
+		if task.Terminal.From != "" {
+			v.checkOutputProducer(add, def, task.Terminal.From, field+".from")
+		}
+		if task.Terminal.Output == "" {
+			continue
+		}
+		producer, ok := domain.FlowOutputProducer(*def, task.Terminal.Output, &task)
+		if !ok {
+			add(v.fail("flow_output_producer_unknown",
+				fmt.Sprintf("task %q terminal output %q has no producing task: declare terminal.from, or outputs.%s.from, or name the port after its producing task",
+					name, task.Terminal.Output, task.Terminal.Output),
+				field+".output"))
+			continue
+		}
+		v.checkOutputProducer(add, def, producer, field+".output")
+	}
+	for name, port := range def.Outputs {
+		field := "outputs." + name
+		if port.From != "" {
+			v.checkOutputProducer(add, def, port.From, field)
+		}
+		if _, ok := domain.FlowOutputProducer(*def, name, nil); ok {
+			continue
+		}
+		// A port only a branch terminal can bind is legitimate: the same port is
+		// produced by a different task on each branch, so it has no single
+		// flow-level producer. Every terminal naming it was checked above.
+		if namedByTerminal(def, name) {
+			continue
+		}
+		add(v.fail("flow_output_producer_unknown",
+			fmt.Sprintf("flow output %q has no producing task: declare `from` naming a task, or name the port after the task that produces it", name),
+			field))
+	}
+	// `from` names a producer, which only a flow output port has. Accepting it on
+	// an input or a task output would be a declaration the runtime silently ignores.
+	for name, port := range def.Inputs {
+		if port.From != "" {
+			add(v.fail("port_from_not_supported",
+				fmt.Sprintf("input %q cannot declare `from`: only a flow output port names a producing task", name),
+				"inputs."+name))
+		}
+	}
+	for name, task := range def.Tasks {
+		for portName, port := range task.Outputs {
+			if port.From != "" {
+				add(v.fail("port_from_not_supported",
+					fmt.Sprintf("task %q output %q cannot declare `from`: only a flow output port names a producing task", name, portName),
+					"tasks."+name+".outputs."+portName))
+			}
+		}
+	}
+}
+
+// checkOutputProducer refuses a producer that cannot submit an output. Only a hero
+// task runs a child that submits a result: a terminal runs no child and a check task
+// submits a verdict, so binding a port to either would fail when the flow completes.
+func (v *Validator) checkOutputProducer(add func(ValidationDiagnostic), def *domain.FlowDefinition, producer, field string) {
+	task, ok := def.Tasks[producer]
+	if !ok {
+		add(v.fail("flow_output_producer_unknown",
+			fmt.Sprintf("producing task %q does not exist in this flow", producer), field))
+		return
+	}
+	if task.Terminal != nil || task.Type == domain.FlowTaskCheck {
+		add(v.fail("flow_output_producer_no_output",
+			fmt.Sprintf("task %q cannot produce a flow output: only a hero task submits an output", producer), field))
+	}
+}
+
+func namedByTerminal(def *domain.FlowDefinition, portName string) bool {
+	for _, task := range def.Tasks {
+		if task.Terminal != nil && task.Terminal.Output == portName {
+			return true
+		}
+	}
+	return false
 }
 
 // validateTerminalExclusivity enforces the multi-terminal contract: a flow may

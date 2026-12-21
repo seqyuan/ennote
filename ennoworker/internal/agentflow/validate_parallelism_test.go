@@ -17,7 +17,7 @@ id: parallel-design
 inputs:
   target: {type: path, required: true}
 outputs:
-  final: {type: string}
+  final: {type: string, from: a1}
 budget:
   max_total_tokens: 120000
 parallelism:
