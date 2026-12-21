@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -8,6 +9,9 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"time"
+
+	"github.com/seqyuan/ennote/ennoworker/internal/safeenv"
 )
 
 // Host-side git worktree operations for per-task isolation. These run on the
@@ -16,6 +20,13 @@ import (
 // workspace trust/approval; this helper only performs the deterministic git
 // mechanics. Every command uses an argv slice (no shell), and worker-controlled
 // names are validated so they cannot be mistaken for git flags.
+//
+// Running outside the sandbox makes this the one place where repository-controlled
+// configuration would otherwise execute with the Worker's own privileges: the
+// default sandbox binds the workspace writable and masks only .ennote, so an
+// agent can plant .git/config or .git/hooks and wait for a worktree operation to
+// run it. Every invocation therefore overrides the execution-capable git knobs,
+// drops the ambient environment, and carries a deadline.
 
 // WorktreeInfo is one entry of `git worktree list --porcelain`.
 type WorktreeInfo struct {
@@ -42,20 +53,63 @@ func GitExecutable() (string, error) {
 	return binary, nil
 }
 
-func gitCmd(canonicalRoot string, args ...string) (*exec.Cmd, error) {
+// hostGitTimeout bounds one host-side git invocation. A wedged git (a network
+// filesystem, a lock held by a crashed attempt) must not pin the orchestrator
+// goroutine that called it.
+const hostGitTimeout = 2 * time.Minute
+
+// hostGitOverrides neutralizes the git knobs whose value is a command to execute.
+// -c outranks system, global and repository config alike, so a planted .git/config
+// cannot reintroduce them. Signing is disabled rather than pointed at a stub
+// program: an unsigned worker merge is honest, a fake gpg.program would forge a
+// signature.
+//
+// Not covered: attribute-driven filter and merge drivers, which need a planted
+// .gitattributes as well as a config entry and cannot be enumerated by name.
+// Closing those belongs at the sandbox boundary — bind .git/config and .git/hooks
+// read-only in the default workspace, as the worktree mount already does.
+var hostGitOverrides = []string{
+	"core.hooksPath=/dev/null",
+	"core.fsmonitor=false",
+	"core.pager=cat",
+	"core.editor=true",
+	"diff.external=",
+	"commit.gpgSign=false",
+}
+
+// hostGitEnv keeps the locale/PATH allowlist and adds HOME back, because git reads
+// the committer identity a merge commit needs from ~/.gitconfig. Everything else
+// the Worker holds — provider keys above all — stays out of the child.
+func hostGitEnv() []string {
+	environment := safeenv.Whitelist()
+	if home, err := os.UserHomeDir(); err == nil {
+		environment = append(environment, "HOME="+home)
+	}
+	return environment
+}
+
+func gitCmd(canonicalRoot string, args ...string) (*exec.Cmd, context.CancelFunc, error) {
 	binary, err := GitExecutable()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	full := append([]string{"-C", canonicalRoot}, args...)
-	return exec.Command(binary, full...), nil
+	full := []string{"-C", canonicalRoot, "--no-pager", "--no-optional-locks"}
+	for _, override := range hostGitOverrides {
+		full = append(full, "-c", override)
+	}
+	full = append(full, args...)
+	ctx, cancel := context.WithTimeout(context.Background(), hostGitTimeout)
+	cmd := exec.CommandContext(ctx, binary, full...)
+	cmd.Env = hostGitEnv()
+	return cmd, cancel, nil
 }
 
 func runGit(canonicalRoot string, args ...string) (string, error) {
-	cmd, err := gitCmd(canonicalRoot, args...)
+	cmd, cancel, err := gitCmd(canonicalRoot, args...)
 	if err != nil {
 		return "", err
 	}
+	defer cancel()
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return string(out), fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(string(out)))
@@ -197,10 +251,11 @@ func BranchExists(canonicalRoot, branch string) (bool, error) {
 	if err := validateBranch(branch); err != nil {
 		return false, err
 	}
-	cmd, err := gitCmd(canonicalRoot, "show-ref", "--verify", "--quiet", "refs/heads/"+branch)
+	cmd, cancel, err := gitCmd(canonicalRoot, "show-ref", "--verify", "--quiet", "refs/heads/"+branch)
 	if err != nil {
 		return false, err
 	}
+	defer cancel()
 	err = cmd.Run()
 	if err == nil {
 		return true, nil
@@ -318,10 +373,11 @@ func BranchMergedInto(canonicalRoot, branch, commit string) (bool, error) {
 	if strings.TrimSpace(commit) == "" {
 		return false, fmt.Errorf("merge target commit is required")
 	}
-	cmd, err := gitCmd(canonicalRoot, "merge-base", "--is-ancestor", branch, commit)
+	cmd, cancel, err := gitCmd(canonicalRoot, "merge-base", "--is-ancestor", branch, commit)
 	if err != nil {
 		return false, err
 	}
+	defer cancel()
 	if err := cmd.Run(); err != nil {
 		var exit *exec.ExitError
 		if errors.As(err, &exit) && exit.ExitCode() == 1 {

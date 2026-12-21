@@ -302,3 +302,94 @@ func TestGitExecutableReportsMissingGit(t *testing.T) {
 	require.Error(t, err)
 	require.ErrorContains(t, err, "git executable not found on PATH")
 }
+
+// plantHook writes an executable hook that records its own execution, so a test
+// can prove host-side git did NOT run repository-controlled code. The marker lives
+// outside the repository so no git operation can clean it up.
+func plantHook(t *testing.T, canonical, name, marker string) {
+	t.Helper()
+	hooks := filepath.Join(canonical, ".git", "hooks")
+	require.NoError(t, os.MkdirAll(hooks, 0o755))
+	script := "#!/bin/sh\necho fired >> \"" + marker + "\"\n"
+	require.NoError(t, os.WriteFile(filepath.Join(hooks, name), []byte(script), 0o755))
+}
+
+// plantConfig writes repository config through raw git, not the hardened helper:
+// the point is to reproduce what an agent inside the sandbox can plant.
+func plantConfig(t *testing.T, canonical, key, value string) {
+	t.Helper()
+	out, err := exec.Command("git", "-C", canonical, "config", key, value).CombinedOutput()
+	require.NoError(t, err, string(out))
+}
+
+// The default sandbox binds the workspace writable and masks only .ennote, so the
+// canonical .git directory is agent-writable. A planted hook or core.fsmonitor must
+// not execute when the Worker runs git on the host: that is code execution outside
+// bwrap, with the Worker's own privileges and environment.
+func TestHostGitDoesNotExecuteRepositoryControlledCode(t *testing.T) {
+	canonical := initCanonical(t)
+	markers := t.TempDir()
+	checkoutMarker := filepath.Join(markers, "post-checkout")
+	mergeMarker := filepath.Join(markers, "post-merge")
+	plantHook(t, canonical, "post-checkout", checkoutMarker)
+	plantHook(t, canonical, "post-merge", mergeMarker)
+
+	base, err := HeadCommit(canonical)
+	require.NoError(t, err)
+	wt := filepath.Join(t.TempDir(), "wt")
+	branch := "ennote/flow/task/x"
+	require.NoError(t, AddWorktree(canonical, wt, branch, base))
+	assert.NoFileExists(t, checkoutMarker, "worktree add must not run a planted post-checkout hook")
+
+	commitInWorktree(t, wt, "a.txt", "A wrote\n")
+	require.NoError(t, MergeBack(canonical, branch))
+	assert.NoFileExists(t, mergeMarker, "merge must not run a planted post-merge hook")
+
+	// Planted last on purpose: commitInWorktree drives raw git, which shares the
+	// canonical config, so an already-active core.fsmonitor would fire from the
+	// fixture instead of from the host-side call under test.
+	fsmonitorMarker := filepath.Join(markers, "fsmonitor")
+	plantHook(t, canonical, "fsmonitor", fsmonitorMarker)
+	plantConfig(t, canonical, "core.fsmonitor", filepath.Join(canonical, ".git", "hooks", "fsmonitor"))
+	_, err = WorktreeClean(canonical)
+	require.NoError(t, err)
+	assert.NoFileExists(t, fsmonitorMarker, "status must not run a planted core.fsmonitor command")
+}
+
+func TestHostGitEnvDropsWorkerSecretsAndKeepsIdentity(t *testing.T) {
+	t.Setenv("ENNOTE_BOOTSTRAP_TOKEN", "must-not-leak")
+	t.Setenv("OPENAI_API_KEY", "must-not-leak")
+	environment := hostGitEnv()
+	for _, entry := range environment {
+		name, _, _ := strings.Cut(entry, "=")
+		assert.NotEqual(t, "ENNOTE_BOOTSTRAP_TOKEN", name)
+		assert.NotEqual(t, "OPENAI_API_KEY", name)
+	}
+	home, err := os.UserHomeDir()
+	require.NoError(t, err)
+	assert.Contains(t, environment, "HOME="+home,
+		"git needs HOME to read the committer identity a merge commit requires")
+}
+
+func TestGitCmdCarriesHardeningIntoArgvAndEnv(t *testing.T) {
+	canonical := initCanonical(t)
+	cmd, cancel, err := gitCmd(canonical, "status", "--porcelain")
+	require.NoError(t, err)
+	defer cancel()
+
+	pairs := 0
+	for _, arg := range cmd.Args {
+		if arg == "-c" {
+			pairs++
+		}
+	}
+	assert.Equal(t, len(hostGitOverrides), pairs, "each override must be passed as its own -c pair")
+	for _, override := range hostGitOverrides {
+		assert.Contains(t, cmd.Args, override)
+	}
+	// The subcommand and its arguments stay last: a -c after them would be parsed
+	// as an argument to the subcommand instead of overriding config.
+	assert.Equal(t, "status", cmd.Args[len(cmd.Args)-2])
+	assert.Equal(t, "--porcelain", cmd.Args[len(cmd.Args)-1])
+	assert.NotNil(t, cmd.Env, "an unset Env would inherit the Worker's environment")
+}
