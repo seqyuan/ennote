@@ -340,6 +340,17 @@ func (r *AgentFlowRunRepo) GetNode(ctx context.Context, runID string, taskIndex 
 
 // UpdateFlowState transitions the meta-Run state. Terminal transitions also
 // record the finished timestamp.
+//
+// Two guards, both fail-safe in the same direction — a rejected write changes
+// nothing:
+//
+//   - A concluded flow keeps its conclusion. Re-writing the SAME terminal state
+//     stays legal, because crash recovery and a repeated fold are idempotent;
+//     moving away from a terminal state does not. Without this a superseded
+//     orchestrator overwrote a cancelled flow as completed, while TerminateAnchor
+//     on the anchor row already refused exactly that.
+//   - The orchestrator epoch, when ctx carries one: only the generation that
+//     currently owns the flow may write its state.
 func (r *AgentFlowRunRepo) UpdateFlowState(ctx context.Context, runID string, state domain.FlowState,
 	totalTokens int64, reason string) (*domain.RunAgentFlow, error) {
 	now := heroTime(time.Now().UTC())
@@ -347,10 +358,13 @@ func (r *AgentFlowRunRepo) UpdateFlowState(ctx context.Context, runID string, st
 	if state.Terminal() {
 		finished = now
 	}
+	keepConclusion := " AND (state NOT IN " + terminalFlowStatesSQL + " OR state=?)"
+	epochClause, epochArgs := flowEpochGuard(ctx, "run_agent_flow", "run_id")
+	args := append([]any{state, totalTokens, reason, now, finished, runID, state}, epochArgs...)
 	res, err := r.DB.ExecContext(ctx, `UPDATE run_agent_flow SET
 		state=?, total_tokens_used=?, terminal_reason=COALESCE(?, terminal_reason),
-		updated_at=?, finished_at=COALESCE(?, finished_at) WHERE run_id=?`,
-		state, totalTokens, reason, now, finished, runID)
+		updated_at=?, finished_at=COALESCE(?, finished_at) WHERE run_id=?`+keepConclusion+epochClause,
+		args...)
 	if err != nil {
 		return nil, err
 	}
@@ -361,10 +375,13 @@ func (r *AgentFlowRunRepo) UpdateFlowState(ctx context.Context, runID string, st
 }
 
 // AddTokenUsage increments the meta-Run token ledger and returns the new total.
+// A superseded orchestrator must not bill the flow it no longer owns.
 func (r *AgentFlowRunRepo) AddTokenUsage(ctx context.Context, runID string, tokens int64) (int64, error) {
+	epochClause, epochArgs := flowEpochGuard(ctx, "run_agent_flow", "run_id")
+	args := append([]any{tokens, heroTime(time.Now().UTC()), runID}, epochArgs...)
 	res, err := r.DB.ExecContext(ctx, `UPDATE run_agent_flow SET
-		total_tokens_used=total_tokens_used+?, updated_at=? WHERE run_id=?`,
-		tokens, heroTime(time.Now().UTC()), runID)
+		total_tokens_used=total_tokens_used+?, updated_at=? WHERE run_id=?`+epochClause,
+		args...)
 	if err != nil {
 		return 0, err
 	}
@@ -376,50 +393,6 @@ func (r *AgentFlowRunRepo) AddTokenUsage(ctx context.Context, runID string, toke
 		return 0, err
 	}
 	return total, nil
-}
-
-// SetAnchorRunning restores the anchor run to 'running' after crash recovery
-// (RecoverActive interrupts it on restart) or after a resume from a
-// cancelled/failed terminal state. Only a completed anchor is excluded: a
-// resumed flow must be able to dispatch new children through the delegation
-// substrate, which requires a running parent.
-func (r *AgentFlowRunRepo) SetAnchorRunning(ctx context.Context, runID string) error {
-	_, err := r.DB.ExecContext(ctx, `UPDATE agent_runs SET status='running', error_code=NULL, error_message=NULL
-		WHERE id=? AND status <> 'succeeded'`, runID)
-	return err
-}
-
-// TerminateAnchor ends the anchor run after a terminal flow state. The anchor
-// is the orchestration vehicle, not an agent loop run, so we record the
-// terminal state directly and leave the delegation history intact. The anchor
-// turn follows the run state.
-func (r *AgentFlowRunRepo) TerminateAnchor(ctx context.Context, runID string, status domain.RunStatus, code, message string) error {
-	if status != domain.RunSucceeded && status != domain.RunFailed && status != domain.RunCancelled {
-		return fmt.Errorf("invalid anchor terminal status %s", status)
-	}
-	tx, err := r.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, `UPDATE agent_runs SET status=?, error_code=?, error_message=?,
-		finished_at=? WHERE id=? AND status NOT IN `+terminalRunStatusesSQL+``,
-		status, code, message, heroTime(time.Now().UTC()), runID)
-	if err != nil {
-		return err
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return nil // already terminal
-	}
-	turnStatus := "succeeded"
-	if status != domain.RunSucceeded {
-		turnStatus = "failed"
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE turns SET status=?, updated_at=?
-		WHERE id=(SELECT turn_id FROM agent_runs WHERE id=?)`, turnStatus, heroTime(time.Now().UTC()), runID); err != nil {
-		return err
-	}
-	return tx.Commit()
 }
 
 func scanFlowNode(scan interface{ Scan(...any) error }) (*domain.RunAgentFlowNode, error) {
@@ -530,8 +503,13 @@ func (r *AgentFlowRunRepo) ResumeFlowRun(ctx context.Context, runID string) (*do
 		return nil, err
 	}
 	defer tx.Rollback()
+	// The epoch bump rides the same statement as the state reset: resume takes
+	// ownership atomically with returning the flow to pending, so the orchestrator
+	// that owned the cancelled attempt is superseded before any new one starts.
+	// Bumping it later, or in a separate statement, would leave a window in which
+	// the old goroutine still holds a valid token for a flow it no longer owns.
 	res, err := tx.ExecContext(ctx, `UPDATE run_agent_flow SET state='pending', cancel_requested=0,
-		terminal_reason=NULL, finished_at=NULL, updated_at=?
+		terminal_reason=NULL, finished_at=NULL, orchestrator_epoch=orchestrator_epoch+1, updated_at=?
 		WHERE run_id=? AND state IN ('cancelled','failed')`, heroTime(time.Now().UTC()), runID)
 	if err != nil {
 		return nil, err

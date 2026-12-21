@@ -59,7 +59,17 @@ func (r *AgentFlowRunRepo) SetConvergenceRounds(ctx context.Context, runID strin
 	if err != nil {
 		return err
 	}
-	_, err = r.DB.ExecContext(ctx, `UPDATE run_agent_flow SET convergence_rounds_json=?, updated_at=?
-		WHERE run_id=?`, string(encoded), heroTime(time.Now().UTC()), runID)
-	return err
+	epochClause, epochArgs := flowEpochGuard(ctx, "run_agent_flow", "run_id")
+	args := append([]any{string(encoded), heroTime(time.Now().UTC()), runID}, epochArgs...)
+	res, err := r.DB.ExecContext(ctx, `UPDATE run_agent_flow SET convergence_rounds_json=?, updated_at=?
+		WHERE run_id=?`+epochClause, args...)
+	if err != nil {
+		return err
+	}
+	// A superseded owner's write matches no row. Reporting nil would let the
+	// caller carry on as if the counters were durable when nothing was written.
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
 }

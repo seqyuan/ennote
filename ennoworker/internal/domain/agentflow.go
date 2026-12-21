@@ -38,14 +38,32 @@ const (
 	FlowStateBudgetExceeded      FlowState = "budget_exceeded"
 )
 
+// TerminalFlowStates is the one definition of a concluded meta-Run. Terminal()
+// reads it and the store renders its SQL list from it, so the state machine and
+// the queries that ask "has this flow concluded?" cannot drift apart.
+var TerminalFlowStates = []FlowState{
+	FlowStateCompleted, FlowStateFailed, FlowStateCancelled,
+	FlowStateConvergenceExceeded, FlowStateBudgetExceeded,
+}
+
 func (s FlowState) Terminal() bool {
-	switch s {
-	case FlowStateCompleted, FlowStateFailed, FlowStateCancelled,
-		FlowStateConvergenceExceeded, FlowStateBudgetExceeded:
-		return true
-	default:
-		return false
+	for _, candidate := range TerminalFlowStates {
+		if s == candidate {
+			return true
+		}
 	}
+	return false
+}
+
+// FlowStateListSQL renders states as a parenthesized SQL literal list. Callers
+// pass the state constants and nothing else — no value here reaches it from a
+// request — so inlining them into the statement cannot inject anything.
+func FlowStateListSQL(states []FlowState) string {
+	quoted := make([]string, 0, len(states))
+	for _, state := range states {
+		quoted = append(quoted, "'"+string(state)+"'")
+	}
+	return "(" + strings.Join(quoted, ",") + ")"
 }
 
 // FlowNodeState is one task checkpoint state.

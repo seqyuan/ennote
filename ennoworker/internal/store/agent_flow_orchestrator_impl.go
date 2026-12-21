@@ -78,6 +78,14 @@ func (s *OrchestratorStore) AddTokenUsage(ctx context.Context, runID string, tok
 	return s.Runs.AddTokenUsage(ctx, runID, tokens)
 }
 
+func (s *OrchestratorStore) AcquireOrchestratorEpoch(ctx context.Context, runID string) (int64, error) {
+	return s.Runs.AcquireOrchestratorEpoch(ctx, runID)
+}
+
+func (s *OrchestratorStore) OrchestratorEpoch(ctx context.Context, runID string) (int64, error) {
+	return s.Runs.OrchestratorEpoch(ctx, runID)
+}
+
 func (s *OrchestratorStore) SetCancelRequested(ctx context.Context, runID string) error {
 	_, err := s.Runs.DB.ExecContext(ctx, `UPDATE run_agent_flow SET cancel_requested=1, updated_at=?
 		WHERE run_id=?`, heroTime(time.Now().UTC()), runID)
@@ -417,6 +425,10 @@ func (r *AgentFlowRunRepo) UpdateNode(ctx context.Context, runID string, upd Nod
 	if upd.ClearWorktree {
 		clearWorktree = 1
 	}
+	// The node CAS already prevents two orchestrators claiming the SAME node; the
+	// epoch additionally stops a superseded one claiming a DIFFERENT ready node,
+	// which its own in-flight view would then budget and parallelise wrongly.
+	epochClause, epochArgs := flowEpochGuard(ctx, "run_agent_flow_nodes", "run_id")
 	res, err := r.DB.ExecContext(ctx, `UPDATE run_agent_flow_nodes SET
 		terminal_state=?, child_run_id=COALESCE(?, child_run_id),
 		child_run_ids_json=CASE WHEN ?='' THEN child_run_ids_json ELSE ? END,
@@ -432,16 +444,18 @@ func (r *AgentFlowRunRepo) UpdateNode(ctx context.Context, runID string, upd Nod
 		hold_started_at=CASE WHEN ?=1 THEN ? ELSE hold_started_at END,
 		worktree_json=CASE WHEN ?=1 THEN '' WHEN ?=1 THEN ? ELSE worktree_json END,
 		finished_at=CASE WHEN ? IS NULL THEN finished_at ELSE ? END
-		WHERE run_id=? AND task_index=?`+expected,
-		upd.SetState, nullableOrNil(upd.ChildRunID), childRunIDsJSON, childRunIDsJSON,
-		clearOutputRef, nullableOrNil(outputRef), nullableOrNil(upd.GoalText),
-		clearErrorCode, nullableOrNil(upd.ErrorCode),
-		setVerdict, verdict, spendAttempt,
-		setInstances, instancesJSON,
-		setResume, resumeVal, nullableOrNil(upd.HoldReason),
-		setHoldCount, holdCountVal, setHoldStarted, holdStartedVal,
-		clearWorktree, setWorktree, worktreeJSON,
-		nullableOrNil(now), nullableOrNil(now), runID, upd.TaskIndex)
+		WHERE run_id=? AND task_index=?`+expected+epochClause,
+		append([]any{
+			upd.SetState, nullableOrNil(upd.ChildRunID), childRunIDsJSON, childRunIDsJSON,
+			clearOutputRef, nullableOrNil(outputRef), nullableOrNil(upd.GoalText),
+			clearErrorCode, nullableOrNil(upd.ErrorCode),
+			setVerdict, verdict, spendAttempt,
+			setInstances, instancesJSON,
+			setResume, resumeVal, nullableOrNil(upd.HoldReason),
+			setHoldCount, holdCountVal, setHoldStarted, holdStartedVal,
+			clearWorktree, setWorktree, worktreeJSON,
+			nullableOrNil(now), nullableOrNil(now), runID, upd.TaskIndex,
+		}, epochArgs...)...)
 	if err != nil {
 		return nil, err
 	}

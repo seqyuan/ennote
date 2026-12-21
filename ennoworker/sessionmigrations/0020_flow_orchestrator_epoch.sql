@@ -1,0 +1,16 @@
+-- A meta-Run can have two orchestrators alive at once. A resume resets the state
+-- to pending and launches a new goroutine while the previous one is still
+-- winding down its cancel cleanup, and recovery launches one for every
+-- non-terminal run. Nothing told the older goroutine it had been superseded, so
+-- it kept writing: a cancelled flow could be overwritten as completed, because
+-- UpdateFlowState had no state guard while TerminateAnchor did.
+--
+-- orchestrator_epoch is the write-authority token. Start increments it before
+-- launching a goroutine, and every flow-level write carries the number it was
+-- launched with, so a superseded orchestrator's UPDATE matches no row instead of
+-- overwriting the live owner's conclusion. The number is internal: it never
+-- reaches an API response, because no client reasons about it.
+--
+-- NOT NULL DEFAULT 0 means every pre-existing row reads as "no owner yet" and the
+-- first Start takes 1. No backfill is needed.
+ALTER TABLE run_agent_flow ADD COLUMN orchestrator_epoch INTEGER NOT NULL DEFAULT 0;

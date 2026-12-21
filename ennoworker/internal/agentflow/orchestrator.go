@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sort"
 	"strconv"
 	"strings"
@@ -92,6 +93,12 @@ type FlowStore interface {
 	ListNodes(ctx context.Context, runID string) ([]*domain.RunAgentFlowNode, error)
 	UpdateNode(ctx context.Context, runID string, upd NodeUpdate) error
 	UpdateFlowState(ctx context.Context, runID string, state domain.FlowState, totalTokens int64, reason string) error
+	// AcquireOrchestratorEpoch takes ownership of the flow's orchestration before a
+	// goroutine launches; OrchestratorEpoch reads the current owner so a superseded
+	// goroutine can notice and exit. The number is a write-authority token, not a
+	// domain fact: it never reaches an API response.
+	AcquireOrchestratorEpoch(ctx context.Context, runID string) (int64, error)
+	OrchestratorEpoch(ctx context.Context, runID string) (int64, error)
 	AddTokenUsage(ctx context.Context, runID string, tokens int64) (int64, error)
 	SetCancelRequested(ctx context.Context, runID string) error
 	IsCancelRequested(ctx context.Context, runID string) (bool, error)
@@ -107,6 +114,10 @@ type EventSink interface {
 }
 
 // Start launches the meta-Run state machine in a background goroutine.
+//
+// Ownership is taken before the goroutine exists: the epoch it returns is the
+// token every flow-level write carries, so a resume or a recovery that starts a
+// newer orchestrator supersedes this one instead of racing it.
 func (o *Orchestrator) Start(ctx context.Context, runID string) {
 	if o.Now == nil {
 		o.Now = time.Now
@@ -118,7 +129,15 @@ func (o *Orchestrator) Start(ctx context.Context, runID string) {
 		o.CancelCleanupTimeout = defaultCancelCleanupTimeout
 	}
 	o.defaultInfraHoldKnobs()
-	go o.run(ctx, runID)
+	epoch, err := o.Store.AcquireOrchestratorEpoch(ctx, runID)
+	if err != nil {
+		// No token, no goroutine. Launching without one would produce an
+		// orchestrator whose every write is rejected — a flow that silently never
+		// runs, which is the failure this whole change exists to remove.
+		slog.Warn("acquire orchestrator epoch", "flowRunId", runID, "error", err)
+		return
+	}
+	go o.run(domain.WithOrchestratorEpoch(ctx, epoch), runID, epoch)
 }
 
 // Recover resumes every non-terminal meta-Run after a Worker restart. It is
@@ -133,7 +152,7 @@ func (o *Orchestrator) Recover(ctx context.Context, runIDs []string) {
 	}
 }
 
-func (o *Orchestrator) run(ctx context.Context, runID string) {
+func (o *Orchestrator) run(ctx context.Context, runID string, epoch int64) {
 	run, err := o.Store.GetRun(ctx, runID)
 	if err != nil {
 		return
@@ -228,6 +247,18 @@ func (o *Orchestrator) run(ctx context.Context, runID string) {
 		case <-ctx.Done():
 			return
 		default:
+		}
+		// Superseded by a resume or a recovery: a newer orchestrator owns this flow
+		// now. Exit before the cancel check, so a stale goroutine never runs cancel
+		// cleanup against the live owner's children. The SQL epoch guard is the
+		// backstop for writes between two iterations; this is what makes it leave.
+		current, err := o.Store.OrchestratorEpoch(ctx, runID)
+		if err != nil {
+			slog.Warn("read orchestrator epoch", "flowRunId", runID, "error", err)
+			return
+		}
+		if current != epoch {
+			return
 		}
 		if o.isCancelled(ctx, runID) {
 			o.cancelRemaining(ctx, runID)

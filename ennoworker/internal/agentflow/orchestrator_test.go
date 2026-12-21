@@ -57,7 +57,20 @@ type fakeStore struct {
 	// own read succeeds, the fold's read does not.
 	getRunFailFrom int
 	getRunCalls    int
+	// epoch mirrors run_agent_flow.orchestrator_epoch: the write-authority token a
+	// Start takes before launching. A second Start supersedes the first, whose
+	// flow-level writes then match no row.
+	epoch int64
+	// supersedeAfterEpochReads models a resume taking a newer token while this
+	// orchestrator is mid-flight: after N epoch reads the owner number advances
+	// once, exactly as another AcquireOrchestratorEpoch would.
+	supersedeAfterEpochReads int
+	epochReads               int
 }
+
+// errFakeSuperseded is what the fake returns for a flow write whose epoch no
+// longer owns the run, mirroring the SQL guard's zero-row outcome.
+var errFakeSuperseded = errors.New("superseded orchestrator")
 
 // ctxErr models database/sql's behaviour on a cancelled context: the statement
 // never runs.
@@ -263,10 +276,37 @@ func (f *fakeStore) UpdateFlowState(ctx context.Context, runID string, state dom
 	if err := f.ctxErr(ctx); err != nil {
 		return err
 	}
+	if epoch, ok := domain.OrchestratorEpoch(ctx); ok && epoch != f.epoch {
+		return errFakeSuperseded
+	}
 	f.run.State = state
 	f.run.TotalTokensUsed = totalTokens
 	f.run.TerminalReason = reason
 	return nil
+}
+
+func (f *fakeStore) AcquireOrchestratorEpoch(ctx context.Context, runID string) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.ctxErr(ctx); err != nil {
+		return 0, err
+	}
+	f.epoch++
+	return f.epoch, nil
+}
+
+func (f *fakeStore) OrchestratorEpoch(ctx context.Context, runID string) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.ctxErr(ctx); err != nil {
+		return 0, err
+	}
+	f.epochReads++
+	if f.supersedeAfterEpochReads > 0 && f.epochReads > f.supersedeAfterEpochReads {
+		f.epoch++
+		f.supersedeAfterEpochReads = 0
+	}
+	return f.epoch, nil
 }
 
 func (f *fakeStore) AddTokenUsage(ctx context.Context, runID string, tokens int64) (int64, error) {
