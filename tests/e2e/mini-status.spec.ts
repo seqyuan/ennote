@@ -35,7 +35,7 @@ test("the mini status bar shows run state and drills down into the Run Monitor",
 
   // The bar is visible in the top bar with the idle run state, panel closed.
   await expect(main(page)).toBeVisible();
-  await expect(main(page)).toContainText("Idle");
+  await expect(main(page)).toContainText("idle");
 
   // Clicking it opens the right panel on the Run Monitor channel.
   await main(page).click();
