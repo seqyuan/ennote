@@ -3,7 +3,9 @@ package agentflow
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
 	"github.com/stretchr/testify/assert"
@@ -178,4 +180,79 @@ func TestFanOutRecoveryFoldsAllCompletedInstances(t *testing.T) {
 	assert.Equal(t, 0, children.dispatched("scan-0"))
 	assert.Equal(t, 0, children.dispatched("scan-1"))
 	assert.JSONEq(t, `[{"file":"a.go"},{"file":"b.go"}]`, string(nodesByHandle(t, fake)["scan"].OutputRef))
+}
+
+// A crash must not re-grant the automatic retry budget. Recovery still dispatches
+// the unfinished instance once — recovery is not a retry, and the hero dispatch
+// gate never consults Attempts either — but the retries after it are bounded by
+// what was already spent. Resetting Attempt to zero gave a crash loop a fresh
+// 1+retryMax dispatches every time.
+func TestFanOutRecoveryDoesNotRegrantAnExhaustedRetryBudget(t *testing.T) {
+	def := fanOutRetryDef(2, 1)
+	fake, err := newFakeStore(def)
+	require.NoError(t, err)
+	children := newFakeChildren()
+	children.failHandles["scan-1"] = true
+	producer := nodesByHandle(t, fake)["producer"]
+	require.NoError(t, fake.UpdateNode(context.Background(), "flow-run-1", NodeUpdate{
+		TaskIndex: producer.TaskIndex, ExpectedStates: []domain.FlowNodeState{domain.FlowNodePending},
+		SetState: domain.FlowNodeCompleted, OutputRef: json.RawMessage(`{"changedFiles":["p.go"]}`),
+	}))
+	scan := nodesByHandle(t, fake)["scan"]
+	// retryMax 1 admits Attempt 0 and 1. Attempt 2 means both dispatches already ran,
+	// so this instance has no automatic retry budget left when the crash hits.
+	instances := []domain.FlowFanOutInstance{
+		{State: domain.FlowNodeCompleted, Attempt: 1, ChildRunID: "child-scan-0", OutputRef: json.RawMessage(`{"file":"a.go"}`)},
+		{State: domain.FlowNodeRunning, Attempt: 2, ChildRunID: "child-scan-1-crashed"},
+	}
+	require.NoError(t, fake.UpdateNode(context.Background(), "flow-run-1", NodeUpdate{
+		TaskIndex: scan.TaskIndex, ExpectedStates: []domain.FlowNodeState{domain.FlowNodePending},
+		SetState: domain.FlowNodeRunning, ChildRunIDs: []string{"child-scan-0", "child-scan-1-crashed"},
+		FanOutInstances: &instances,
+	}))
+	children.status["child-scan-0"] = domain.RunSucceeded
+	children.status["child-scan-1-crashed"] = domain.RunRunning
+	fake.mu.Lock()
+	fake.run.State = domain.FlowStateRunning
+	fake.mu.Unlock()
+
+	orch := newOrchestrator(fake, children, &fakeEvents{})
+	orch.Recover(context.Background(), []string{"flow-run-1"})
+
+	assert.Equal(t, domain.FlowStateFailed, waitTerminal(t, fake))
+	// Exactly one: the recovery dispatch. A re-granted budget would have run it
+	// 1+retryMax = 2 times.
+	assert.Equal(t, 1, children.dispatched("scan-1"),
+		"a crash must not re-grant the automatic retry budget the instance already spent")
+	assert.Equal(t, 0, children.dispatched("scan-0"), "the completed instance is never re-run")
+}
+
+// An infra hold is a delay, not a product failure, so it DOES re-grant the
+// per-instance budget — explicitly, at the hold, rather than by the resume path
+// treating every restart as a fresh grant.
+func TestFanOutInfraHoldRegrantsBudgetButCrashDoesNot(t *testing.T) {
+	def := fanOutRetryDef(1, 0)
+	fake, err := newFakeStore(def)
+	require.NoError(t, err)
+	children := newFakeChildren()
+	// retryMax 0: one dispatch only. An infra failure must still get another go
+	// after the hold, because a rate limit is not the product failing. Fan-out
+	// children are keyed per instance, so the handle is scan-0.
+	children.failureCodes["scan-0"] = string(domain.ErrorProviderRateLimited)
+	children.failHandles["scan-0"] = true
+	events := &fakeEvents{}
+	orch := newOrchestrator(fake, children, events)
+	orch.PollInterval = time.Millisecond
+
+	orch.Start(context.Background(), "flow-run-1")
+
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) && !slices.Contains(events.types(), "flow_task_held") {
+		time.Sleep(2 * time.Millisecond)
+	}
+	require.Contains(t, events.types(), "flow_task_held", "an infra failure must hold, not spend retry")
+	scan := nodesByHandle(t, fake)["scan"]
+	require.Len(t, scan.FanOutInstances, 1)
+	assert.Equal(t, 0, scan.FanOutInstances[0].Attempt,
+		"the hold re-grants the budget explicitly, so the delay does not spend retry")
 }

@@ -52,16 +52,18 @@ func (o *Orchestrator) runFanOutTask(ctx context.Context, runID string, flow *do
 		}
 	} else {
 		// Resumed (crash recovery or an explicit resume reset the node): a
-		// non-completed instance is granted a fresh dispatch from attempt 0, and
-		// the per-instance retry budget bounds the automatic retries within this
-		// invocation. Completed instances keep their folded output and are never
+		// non-completed instance KEEPS its persisted Attempt, so a crash does not
+		// re-grant the automatic retry budget. The dispatch that was running when the
+		// crash hit already counted itself (Attempt++ at dispatch), so keeping the
+		// count spends it — the same rule the hero path states at its crash reset.
+		// The recovery dispatch itself still happens (round 0 below): recovery is not
+		// a retry. Completed instances keep their folded output and are never
 		// re-dispatched or re-billed.
 		for i := range instances {
 			if instances[i].State == domain.FlowNodeCompleted {
 				continue
 			}
 			instances[i].State = domain.FlowNodePending
-			instances[i].Attempt = 0
 			instances[i].ChildRunID = ""
 			instances[i].OutputRef = nil
 		}
@@ -75,15 +77,18 @@ func (o *Orchestrator) runFanOutTask(ctx context.Context, runID string, flow *do
 		if o.isCancelled(ctx, runID) {
 			return o.cancelRemaining(ctx, runID)
 		}
-		// Dispatch every instance that has not completed and still has budget.
-		// Attempt counts dispatches so far (0 before the first), so an instance
-		// runs while Attempt <= retryMax: at most 1+retryMax dispatches each.
+		// Round 0 dispatches every unfinished instance once: on a fresh dispatch that
+		// is its first attempt, and on a resume it is the RECOVERY dispatch, which is
+		// not a retry. Later rounds are automatic retries and spend the persisted
+		// budget (Attempt counts dispatches so far, so an instance retries while
+		// Attempt <= retryMax). A crash does not re-grant that budget — the hero rule
+		// exactly: its dispatch gate never consults Attempts, only its retry gate does.
 		var toDispatch []int
 		for i := range instances {
 			if instances[i].State == domain.FlowNodeCompleted {
 				continue
 			}
-			if instances[i].Attempt <= retryMax {
+			if round == 0 || instances[i].Attempt <= retryMax {
 				toDispatch = append(toDispatch, i)
 			}
 		}
@@ -238,10 +243,22 @@ func (o *Orchestrator) runFanOutTask(ctx context.Context, runID string, flow *do
 		// An infra failure this round holds the WHOLE node (the product verdicts above
 		// already had precedence): the delay reuses the node-level resume_at gate, so
 		// the main loop waits and re-dispatches fan_out without spending per-instance
-		// retry. Completed instances keep their folded output and billing; the resume
-		// path re-runs only the rest from attempt 0. A mixed round (one product failure,
-		// one infra) holds together and re-dispatches together — the v1 trade-off.
+		// retry. Completed instances keep their folded output and billing. A mixed
+		// round (one product failure, one infra) holds together and re-dispatches
+		// together — the v1 trade-off.
 		if infraKind != "" {
+			// A delay is not a product failure, so it must not spend the per-instance
+			// retry budget. Re-grant it HERE, explicitly: the resume path keeps the
+			// persisted count, because a crash must not re-grant it. Leaving the
+			// re-grant to the resume path would make every crash a free retry too.
+			for i := range instances {
+				if instances[i].State != domain.FlowNodeCompleted {
+					instances[i].Attempt = 0
+				}
+			}
+			if err := o.persistFanOutInstances(ctx, runID, node, instances); err != nil {
+				return err
+			}
 			node.ChildRunIDs = fanOutChildIDs(instances)
 			o.holdTask(ctx, runID, def, node, infraKind, total, nil)
 			return nil
