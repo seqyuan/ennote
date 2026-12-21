@@ -69,6 +69,9 @@ type fakeStore struct {
 	// addTokenUsageErr makes the ledger write fail. A swallowed error here used to
 	// leave total at 0, which made the budget comparison silently false.
 	addTokenUsageErr error
+	// foldedChildren mirrors the run_budgets idempotency key: a child billed once is
+	// never billed again, whatever replays the fold.
+	foldedChildren map[string]bool
 	// panicOnListNodes makes the checkpoint read panic, which is how a test drives
 	// the orchestrator's recover: a panicking goroutine must settle its flow, not
 	// die silently and leave the meta-Run reading `running` forever.
@@ -293,6 +296,35 @@ func (f *fakeStore) UpdateFlowState(ctx context.Context, runID string, state dom
 	f.run.TotalTokensUsed = totalTokens
 	f.run.TerminalReason = reason
 	return nil
+}
+
+func (f *fakeStore) FoldChildUsage(ctx context.Context, runID, childID string, tokens int64) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.ctxErr(ctx); err != nil {
+		return 0, err
+	}
+	if f.addTokenUsageErr != nil {
+		return 0, f.addTokenUsageErr
+	}
+	// Idempotent per child, like the run_budgets key in production: a replay bills
+	// nothing and reports the durable total.
+	if f.foldedChildren[childID] {
+		return f.run.TotalTokensUsed, nil
+	}
+	if f.foldedChildren == nil {
+		f.foldedChildren = map[string]bool{}
+	}
+	f.foldedChildren[childID] = true
+	f.run.TotalTokensUsed += tokens
+	total := f.run.TotalTokensUsed
+	// Same competing-writer model as AddTokenUsage: production reads the total with
+	// RETURNING, so an increment landing alongside this one is included, not lost.
+	if f.concurrentUsage > 0 {
+		f.run.TotalTokensUsed += f.concurrentUsage
+		f.concurrentUsage = 0
+	}
+	return total, nil
 }
 
 func (f *fakeStore) AcquireOrchestratorEpoch(ctx context.Context, runID string) (int64, error) {

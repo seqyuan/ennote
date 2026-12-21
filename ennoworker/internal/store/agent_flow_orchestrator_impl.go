@@ -78,6 +78,10 @@ func (s *OrchestratorStore) AddTokenUsage(ctx context.Context, runID string, tok
 	return s.Runs.AddTokenUsage(ctx, runID, tokens)
 }
 
+func (s *OrchestratorStore) FoldChildUsage(ctx context.Context, runID, childID string, tokens int64) (int64, error) {
+	return s.Runs.FoldChildUsage(ctx, runID, childID, tokens)
+}
+
 func (s *OrchestratorStore) AcquireOrchestratorEpoch(ctx context.Context, runID string) (int64, error) {
 	return s.Runs.AcquireOrchestratorEpoch(ctx, runID)
 }

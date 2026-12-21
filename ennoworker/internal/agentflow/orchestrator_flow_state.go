@@ -54,7 +54,9 @@ func (o *Orchestrator) updateFlowStateKeepingUsage(ctx context.Context, runID st
 }
 
 // foldChildUsage bills one child's actual spend into the flow ledger and returns
-// the new total.
+// the new total. The fold is idempotent per child, so a crash between billing and
+// the checkpoint commit — or a lost checkpoint CAS — cannot charge the same tokens
+// twice.
 //
 // Both errors are load-bearing, and both used to be discarded. A swallowed read
 // left usage at zero, so the flow under-billed; a swallowed increment left total
@@ -67,7 +69,7 @@ func (o *Orchestrator) foldChildUsage(ctx context.Context, runID, childID string
 	if err != nil {
 		return 0, fmt.Errorf("read child %s usage: %w", childID, err)
 	}
-	total, err := o.Store.AddTokenUsage(ctx, runID, usage.Tokens)
+	total, err := o.Store.FoldChildUsage(ctx, runID, childID, usage.Tokens)
 	if err != nil {
 		return 0, fmt.Errorf("bill child %s into flow %s: %w", childID, runID, err)
 	}

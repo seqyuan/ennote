@@ -99,7 +99,12 @@ type FlowStore interface {
 	// domain fact: it never reaches an API response.
 	AcquireOrchestratorEpoch(ctx context.Context, runID string) (int64, error)
 	OrchestratorEpoch(ctx context.Context, runID string) (int64, error)
+	// AddTokenUsage is the raw ledger increment. Billing a child must go through
+	// FoldChildUsage instead, which is idempotent per child; this stays for reading
+	// the total with a zero increment.
 	AddTokenUsage(ctx context.Context, runID string, tokens int64) (int64, error)
+	// FoldChildUsage bills one child's spend exactly once and returns the new total.
+	FoldChildUsage(ctx context.Context, runID, childID string, tokens int64) (int64, error)
 	SetCancelRequested(ctx context.Context, runID string) error
 	IsCancelRequested(ctx context.Context, runID string) (bool, error)
 	GetConvergenceRounds(ctx context.Context, runID string) (map[string]int, error)
@@ -940,7 +945,7 @@ func (o *Orchestrator) accountCancelUsage(ctx context.Context, runID string, out
 		if err != nil || usage.Tokens == 0 {
 			continue
 		}
-		updated, err := o.Store.AddTokenUsage(ctx, runID, usage.Tokens)
+		updated, err := o.Store.FoldChildUsage(ctx, runID, childID, usage.Tokens)
 		if err != nil {
 			continue
 		}

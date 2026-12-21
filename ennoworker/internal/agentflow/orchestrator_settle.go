@@ -684,10 +684,11 @@ func (o *Orchestrator) foldCompletedCancelTarget(ctx context.Context, runID stri
 	results := make([]*domain.SubmitResult, 0, len(target.childIDs))
 	for _, childID := range target.childIDs {
 		// The accounting the ordinary fold does first (foldHeroChild, runFanOutTask):
-		// a settled child's tokens reach the ledger exactly once, here.
+		// a settled child's tokens reach the ledger exactly once, here — the fold is
+		// idempotent per child, so a child the ordinary path already billed adds nothing.
 		usage, _ := o.Children.ChildUsage(ctx, childID)
 		if usage.Tokens > 0 {
-			_, _ = o.Store.AddTokenUsage(ctx, runID, usage.Tokens)
+			_, _ = o.Store.FoldChildUsage(ctx, runID, childID, usage.Tokens)
 		}
 		result, _ := o.Children.ChildTerminalResult(ctx, childID)
 		results = append(results, result)
