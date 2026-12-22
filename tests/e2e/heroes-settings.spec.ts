@@ -297,3 +297,23 @@ test("delegation kill switch flips immediately and banners the editor", async ({
   await expect(toggle).toBeChecked();
   await expect(page.locator(".global-hero-delegation-banner")).toHaveCount(0);
 });
+
+test("budget presets fill the six numbers and editing flips to custom", async ({ page }) => {
+  await mockHeroes(page);
+  await page.goto("/heroes");
+  await page.getByRole("option", { name: /Security Reviewer/ }).click();
+  const group = page.getByRole("group", { name: "Budget preset" });
+  await expect(group.getByRole("button", { name: "Standard" })).toHaveAttribute("aria-pressed", "true");
+
+  await group.getByRole("button", { name: "Large" }).click();
+  await expect(page.getByLabel("Max model calls")).toHaveValue("12");
+  await expect(page.getByLabel("Max tool calls")).toHaveValue("24");
+  await expect(page.getByLabel("Max total tokens")).toHaveValue("80000");
+  await expect(page.getByLabel("Max output tokens")).toHaveValue("16000");
+  await expect(page.getByLabel("Max cost (USD micros)")).toHaveValue("400000");
+  await expect(page.getByLabel("Max wall time (ms)")).toHaveValue("600000");
+  await expect(group.getByRole("button", { name: "Large" })).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByLabel("Max model calls").fill("13");
+  await expect(group.getByRole("button", { name: "Custom" })).toHaveAttribute("aria-pressed", "true");
+});

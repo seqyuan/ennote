@@ -19,6 +19,7 @@ import { heroFromTemplate, type HeroTemplate } from "@/components/settings/hero-
 import type { ModelProfile } from "@/components/settings/types";
 import { apiFetch, isSourceDigestConflict } from "@/lib/worker-api.client";
 import { HeroDelegationControl, type HeroDelegationState } from "./HeroDelegationControl";
+import { HeroBudgetField } from "./HeroBudgetField";
 import {
   HERO_CONTEXT_MODES,
   isValidHandle, slugifyHandle, nextDefaultMode, defaultHero, mergeSkillBindings,
@@ -494,6 +495,10 @@ export function HeroesSettings({ models, setError }: {
             {detail && !isDraft && <section><h3>{t("settings.heroes.delegation.title")}</h3><div className="global-hero-grid">
               <HeroDelegationControl key={detail.id} heroId={detail.id} onState={setDelegationState} onError={setError} />
             </div></section>}
+            <section><h3>{t("settings.heroes.budget.title")}</h3><div className="global-hero-grid">
+              <HeroBudgetField budget={activeDoc.delegation.budgetCeiling}
+                onChange={(budgetCeiling) => updateAndSave((document) => ({ ...document, delegation: { ...document.delegation, budgetCeiling } }))} />
+            </div></section>
             <section><h3>{t("settings.heroes.prompt")}</h3><label className="global-hero-prompt"><span className="global-hero-hint">{t("settings.heroes.promptHint")}</span><textarea aria-label={t("settings.heroes.promptAria")} value={activeDoc.prompt} onChange={(event) => updateLocal((document) => ({ ...document, prompt: event.target.value }))} onBlur={commitText} /></label></section>
           </div>
           {leaving && <HeroLeaveDialog onKeepEditing={() => setLeaving(false)} onDiscard={leave} />}

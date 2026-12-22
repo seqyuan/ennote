@@ -2109,6 +2109,12 @@ html.dark .file-code .shiki span { color: var(--shiki-dark); }
 .heroes-filter button { min-height: 30px; border: 0; border-right: 1px solid var(--border); background: var(--bg-panel); color: var(--text-muted); cursor: pointer; font-size: var(--text-xs); font-weight: 600; }
 .heroes-filter button:last-child { border-right: 0; }
 .heroes-filter button[aria-pressed="true"] { background: var(--bg-selected); color: var(--text); font-weight: 700; }
+.heroes-filter.is-quarters { grid-template-columns: repeat(4, 1fr); }
+.heroes-filter button:disabled { cursor: default; opacity: 0.75; }
+.global-hero-budget { display: grid; gap: 8px; }
+.global-hero-budget-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.global-hero-budget-field { display: flex; min-width: 0; flex-direction: column; gap: 4px; color: var(--text-muted); font-size: var(--text-xs); font-weight: 700; }
+.global-hero-budget-field input { width: 100%; min-width: 0; height: 33px; padding: 5px 7px; border: 1px solid var(--border); border-radius: var(--radius-xs); background: var(--bg-panel); color: var(--text); font: var(--text-xs) var(--font-mono); }
 .hero-archived { display: grid; gap: 6px; }
 .hero-archived-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-xs); background: var(--bg-panel); }
 .hero-archived-row > span { display: grid; min-width: 0; gap: 2px; }

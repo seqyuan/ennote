@@ -80,6 +80,33 @@ export function nextDefaultMode(allowed: HeroContextMode[]): HeroContextMode {
   return HERO_CONTEXT_MODES.find((mode) => allowed.includes(mode)) ?? allowed[0] ?? "room";
 }
 
+export type HeroBudgetCeiling = HeroDocument["delegation"]["budgetCeiling"];
+
+/**
+ * UI convenience presets for the six delegation budget numbers. The preset
+ * name is NEVER persisted: the Worker only knows the numbers, and the active
+ * preset is derived from them (budgetPresetOf). "standard" equals defaultHero,
+ * so a new Hero behaves exactly as before. These are authoring conveniences,
+ * not policy ceilings — the Worker enforces the numbers, not the label.
+ */
+export const HERO_BUDGET_PRESETS = {
+  small: { maxModelCalls: 2, maxToolCalls: 4, maxTotalTokens: 8000, maxOutputTokens: 2000, maxCostUsdMicros: 50000, maxWallTimeMs: 60000 },
+  standard: { maxModelCalls: 4, maxToolCalls: 8, maxTotalTokens: 20000, maxOutputTokens: 4000, maxCostUsdMicros: 100000, maxWallTimeMs: 120000 },
+  large: { maxModelCalls: 12, maxToolCalls: 24, maxTotalTokens: 80000, maxOutputTokens: 16000, maxCostUsdMicros: 400000, maxWallTimeMs: 600000 },
+} as const satisfies Record<string, HeroBudgetCeiling>;
+
+export type HeroBudgetPreset = keyof typeof HERO_BUDGET_PRESETS | "custom";
+
+export function budgetPresetOf(budget: HeroBudgetCeiling): HeroBudgetPreset {
+  for (const name of Object.keys(HERO_BUDGET_PRESETS) as (keyof typeof HERO_BUDGET_PRESETS)[]) {
+    const preset = HERO_BUDGET_PRESETS[name];
+    if ((Object.keys(preset) as (keyof HeroBudgetCeiling)[]).every((field) => budget[field] === preset[field])) {
+      return name;
+    }
+  }
+  return "custom";
+}
+
 export function defaultHero(handle: string, name: string, model: string): HeroDocument {
   return {
     schemaVersion: 1, handle, name, description: "", positioning: "", icon: "bot", color: "neutral",
@@ -89,7 +116,7 @@ export function defaultHero(handle: string, name: string, model: string): HeroDo
     delegation: {
       admission: "auto_within_budget", allowedCallerKinds: ["host"], allowedStrategies: ["single", "parallel"],
       maxInvocationsPerParentRun: 16, maxConcurrentInstances: 16,
-      budgetCeiling: { maxModelCalls: 4, maxToolCalls: 8, maxTotalTokens: 20000, maxOutputTokens: 4000, maxCostUsdMicros: 100000, maxWallTimeMs: 120000 },
+      budgetCeiling: { ...HERO_BUDGET_PRESETS.standard },
     },
     outputContract: "text-v1", maxLoopIterations: 8,
     prompt: "Perform the requested work independently. Distinguish evidence from assumptions and report a concise result.",
