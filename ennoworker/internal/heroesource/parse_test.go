@@ -31,7 +31,6 @@ allowedTools: [grep, read]
 context:
   defaultMode: room
   allowedModes: [fresh, room]
-  ownExecutionContinuity: none
 delegation:
   admission: approval_required
   allowedCallerKinds: [host]

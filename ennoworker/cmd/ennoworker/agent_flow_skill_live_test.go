@@ -62,7 +62,7 @@ Your submit_result summary MUST begin with the exact token LIVE_SKILL_MARKER fol
 		Authority:         domain.HeroAuthorityReadOnly,
 		PermissionCeiling: domain.PermissionDiscuss, AllowedTools: []string{"read", "ls", "grep", "find"},
 		Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextTask,
-			AllowedModes: []domain.HeroContextMode{domain.HeroContextTask}, OwnExecutionContinuity: domain.HeroContinuityNone},
+			AllowedModes: []domain.HeroContextMode{domain.HeroContextTask}},
 		Delegation: heroesource.DelegationPolicy{Admission: domain.DelegationAutoWithinBudget,
 			AllowedCallerKinds: []string{"host"}, AllowedStrategies: []string{"single", "parallel"},
 			MaxInvocationsPerParentRun: 16, MaxConcurrentInstances: 16,

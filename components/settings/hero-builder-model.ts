@@ -65,7 +65,6 @@ export function seedDraftFromProposal(document: PortableHeroDocument): HeroDocum
     context: {
       defaultMode: document.context.defaultMode,
       allowedModes: [...document.context.allowedModes],
-      ownExecutionContinuity: document.context.ownExecutionContinuity,
     },
     delegation: {
       admission: document.delegation.admission,

@@ -24,13 +24,13 @@
       "writes": []
     },
     "container": {
-      "bytes": 1066,
+      "bytes": 1033,
       "kind": "directory"
     },
     "files": [
       {
-        "bytes": 904,
-        "digest": "sha256:9df3b90f249bc7ce5d72a220564f3cd9431369e7233504495717ec36bbec2cee",
+        "bytes": 871,
+        "digest": "sha256:1ecc75c2b1810fcf2bc977264c6c6beaff0a5ca9e241552158d3ac877cdfb9a3",
         "path": "heroes/contract-hero/hero.md"
       },
       {
@@ -52,11 +52,11 @@
         "handle": "contract-hero",
         "name": "Contract Hero",
         "path": "heroes/contract-hero/hero.md",
-        "pathDigest": "sha256:9df3b90f249bc7ce5d72a220564f3cd9431369e7233504495717ec36bbec2cee",
+        "pathDigest": "sha256:1ecc75c2b1810fcf2bc977264c6c6beaff0a5ca9e241552158d3ac877cdfb9a3",
         "permissionCeiling": "discuss",
         "scope": "global",
         "skills": [],
-        "sourceDigest": "sha256:214cac24b35905748cfc0004e0fae3b0b7eb4cfb357a5953215e813d4c5603a6"
+        "sourceDigest": "sha256:1be7016d5df673db2f7e84392569eeb8c39d4c9e8f6b136a460ac6142de693f1"
       }
     ],
     "inspectVersion": 1,
@@ -68,7 +68,7 @@
       "name": "Contract Pack",
       "version": "1.0.0"
     },
-    "packDigest": "sha256:7250a722fee9e458c0ebaf8b655f6f6825c7fcd72925764cd3f13c0e676f82df",
+    "packDigest": "sha256:cfab20411967c8e4b22bb56ac6564e5652561bd9e7492135f2fa748a8ec9c3dc",
     "requires": [],
     "schemaVersion": 1,
     "signature": {

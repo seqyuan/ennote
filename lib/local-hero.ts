@@ -42,7 +42,7 @@ export function defaultLocalHero(handle: string, name: string, modelRef: string)
     authority: "read_only",
     permissionCeiling: "discuss",
     allowedTools: ["read", "ls", "grep", "find"],
-    context: { defaultMode: "task_only", allowedModes: ["task_only"], ownExecutionContinuity: "none" },
+    context: { defaultMode: "task_only", allowedModes: ["task_only"] },
     delegation: {
       admission: "auto_within_budget",
       allowedCallerKinds: ["host"],

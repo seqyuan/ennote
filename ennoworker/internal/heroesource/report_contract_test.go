@@ -16,10 +16,12 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// validHeroMarkdownDigest is the digest of validHeroMarkdown as it was before
-// HeroReportContract existed. Pinned so an optional field (or its normalisation)
-// can never silently rewrite the identity of a published revision.
-const validHeroMarkdownDigest = "sha256:5e0ab2a64957d76964581451bff5710b88ee98896b03335f5a79afd7b2485a2c"
+// validHeroMarkdownDigest is the digest of validHeroMarkdown with no
+// reportContract. Pinned so an optional field (or its normalisation) can never
+// silently rewrite the identity of a published revision. Re-baselined by the
+// pre-GA vocabulary contraction (2026-12-22 plan D2: ownExecutionContinuity and
+// the model-binding mode/overridableFields left the document).
+const validHeroMarkdownDigest = "sha256:8c61d9929044e87e6e065c270e7c7da6515705d0e1588ba55e64c705246b83e1"
 
 func heroMarkdownWithReportContract(section string) string {
 	return strings.Replace(validHeroMarkdown, "outputContract: text-v1",

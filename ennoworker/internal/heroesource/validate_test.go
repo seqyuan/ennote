@@ -123,11 +123,6 @@ func TestValidateForWriteRejectsEachContractRule(t *testing.T) {
 			field:  "model.thinkingEffort",
 		},
 		{
-			name:   "context.ownExecutionContinuity not none",
-			mutate: func(d *heroesource.Document) { d.Context.OwnExecutionContinuity = "same" },
-			field:  "context.ownExecutionContinuity",
-		},
-		{
 			name:   "prompt empty",
 			mutate: func(d *heroesource.Document) { d.Prompt = "" },
 			field:  "prompt",

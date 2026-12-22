@@ -500,9 +500,8 @@ func (s Store) ReadGraphDefinitionRevision(id, revisionID string) (*domain.FlowD
 }
 
 // ResolvedHero is the Hero a bare handle resolves to, plus its audit source
-// (design 六 P1). The source records which layer won the resolution; it is
-// "global" today because file-native V2 Heroes are global-only, and will become
-// "project" when a project-scoped override layer is added.
+// (design 六 P1). The source records which layer won the resolution: V2 resolves
+// "global"; graph publish resolves flow-local Heroes separately.
 type ResolvedHero struct {
 	Document *heroesource.Document
 	Revision Revision

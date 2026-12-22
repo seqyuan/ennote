@@ -48,7 +48,7 @@ func setupFlowFixture(t *testing.T) (*sql.DB, *store.AgentFlowRunRepo, string, s
 		// fixture Hero that only allows another mode would be frozen here and
 		// rejected by the production freeze (see freezeFlowForTest).
 		Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextTask,
-			AllowedModes: []domain.HeroContextMode{domain.HeroContextTask}, OwnExecutionContinuity: domain.HeroContinuityNone},
+			AllowedModes: []domain.HeroContextMode{domain.HeroContextTask}},
 		Delegation: heroesource.DelegationPolicy{Admission: domain.DelegationAutoWithinBudget,
 			AllowedCallerKinds: []string{"host"}, AllowedStrategies: []string{"single", "parallel"},
 			MaxInvocationsPerParentRun: 16, MaxConcurrentInstances: 16,

@@ -75,7 +75,7 @@ func TestDelegationAdmissionPolicyPromotesHeroApprovalAndHonorsKillSwitch(t *tes
 		Skills: []heroesource.SkillBinding{}, Authority: domain.HeroAuthorityReadOnly,
 		PermissionCeiling: domain.PermissionDiscuss, AllowedTools: []string{"read", "grep"},
 		Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextRoom,
-			AllowedModes: []domain.HeroContextMode{domain.HeroContextRoom}, OwnExecutionContinuity: domain.HeroContinuityNone},
+			AllowedModes: []domain.HeroContextMode{domain.HeroContextRoom}},
 		Delegation: heroesource.DelegationPolicy{Admission: domain.DelegationApprovalRequired,
 			AllowedCallerKinds: []string{"host"}, AllowedStrategies: []string{"single"},
 			MaxInvocationsPerParentRun: 1, MaxConcurrentInstances: 1,

@@ -30,7 +30,6 @@ allowedTools: [read, ls, grep, find]
 context:
   defaultMode: room
   allowedModes: [room, fresh]
-  ownExecutionContinuity: none
 delegation:
   admission: auto_within_budget
   allowedCallerKinds: [host]

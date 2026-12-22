@@ -24,7 +24,7 @@ func acceptanceKindsHeroDocument(modelRef string, kinds []string) *heroesource.D
 		PermissionCeiling: domain.PermissionDiscuss, AllowedTools: []string{"read"},
 		AcceptanceKinds: kinds,
 		Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextTask,
-			AllowedModes: []domain.HeroContextMode{domain.HeroContextTask}, OwnExecutionContinuity: domain.HeroContinuityNone},
+			AllowedModes: []domain.HeroContextMode{domain.HeroContextTask}},
 		Delegation: heroesource.DelegationPolicy{Admission: domain.DelegationAutoWithinBudget,
 			AllowedCallerKinds: []string{"host"}, AllowedStrategies: []string{"single"},
 			MaxInvocationsPerParentRun: 1, MaxConcurrentInstances: 1,

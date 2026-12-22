@@ -68,7 +68,7 @@ func TestBackgroundMutationHeroDeniedAtomically(t *testing.T) {
 		Skills: []heroesource.SkillBinding{}, Authority: domain.HeroAuthorityWriteWorkspace,
 		PermissionCeiling: domain.PermissionAsk, AllowedTools: []string{"write"},
 		Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextTask,
-			AllowedModes: []domain.HeroContextMode{domain.HeroContextTask}, OwnExecutionContinuity: domain.HeroContinuityNone},
+			AllowedModes: []domain.HeroContextMode{domain.HeroContextTask}},
 		Delegation: heroesource.DelegationPolicy{Admission: domain.DelegationAutoWithinBudget,
 			AllowedCallerKinds: []string{"host"}, AllowedStrategies: []string{"single"},
 			MaxInvocationsPerParentRun: 4, MaxConcurrentInstances: 4,

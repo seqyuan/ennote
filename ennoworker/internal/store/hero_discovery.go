@@ -59,9 +59,8 @@ func (d *HeroDiscovery) resolveDefinition(ctx context.Context, document *heroeso
 	definition := &domain.HeroDefinition{
 		SchemaVersion: document.SchemaVersion, HeroPrompt: document.Prompt,
 		ModelBinding: domain.HeroModelBinding{
-			Mode: domain.HeroModelFixed, ModelProfileID: model.ID,
+			ModelProfileID: model.ID,
 			ThinkingEffort: document.Model.ThinkingEffort, FallbackModelProfileIDs: fallbackIDs,
-			OverridableFields: []string{},
 		},
 		Skills: domain.HeroSkills{Entries: skills}, Authority: document.Authority,
 		PermissionCeiling: document.PermissionCeiling, AllowedTools: append([]string(nil), document.AllowedTools...),
@@ -70,7 +69,6 @@ func (d *HeroDiscovery) resolveDefinition(ctx context.Context, document *heroeso
 		AcceptanceKinds: append([]string(nil), document.AcceptanceKinds...),
 		ContextPolicy: domain.HeroContextPolicy{
 			DefaultMode: document.Context.DefaultMode, AllowedModes: append([]domain.HeroContextMode(nil), document.Context.AllowedModes...),
-			OwnExecutionContinuity: document.Context.OwnExecutionContinuity,
 		},
 		DelegationPolicy: domain.HeroDelegationPolicy{
 			Admission:                  document.Delegation.Admission,

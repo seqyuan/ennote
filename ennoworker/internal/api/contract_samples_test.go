@@ -529,7 +529,7 @@ func TestContractSamples(t *testing.T) {
 		"permissionCeiling": "ask",
 		"allowedTools":      []string{},
 		"context": map[string]any{
-			"defaultMode": "room", "allowedModes": []string{"room", "task_only"}, "ownExecutionContinuity": "none",
+			"defaultMode": "room", "allowedModes": []string{"room", "task_only"},
 		},
 		"delegation": map[string]any{
 			"admission": "auto_within_budget", "allowedCallerKinds": []string{"host"},
@@ -849,7 +849,7 @@ func TestContractSamples(t *testing.T) {
 				"permissionCeiling": "ask",
 				"allowedTools":      []string{},
 				"context": map[string]any{
-					"defaultMode": "task_only", "allowedModes": []string{"task_only"}, "ownExecutionContinuity": "none",
+					"defaultMode": "task_only", "allowedModes": []string{"task_only"},
 				},
 				"delegation": map[string]any{
 					"admission": "auto_within_budget", "allowedCallerKinds": []string{"host"},
@@ -1989,7 +1989,7 @@ func TestContractSamples(t *testing.T) {
 		Authority: domain.HeroAuthorityReadOnly, PermissionCeiling: domain.PermissionDiscuss,
 		AllowedTools: []string{"read", "grep"},
 		Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextTask,
-			AllowedModes: []domain.HeroContextMode{domain.HeroContextTask}, OwnExecutionContinuity: domain.HeroContinuityNone},
+			AllowedModes: []domain.HeroContextMode{domain.HeroContextTask}},
 		Delegation: heroesource.DelegationPolicy{Admission: domain.DelegationAutoWithinBudget,
 			AllowedCallerKinds: []string{"host"}, AllowedStrategies: []string{"single"},
 			MaxInvocationsPerParentRun: 4, MaxConcurrentInstances: 1,
@@ -2080,7 +2080,7 @@ func TestContractSamples(t *testing.T) {
 				Model:  heroesource.ModelBinding{Ref: "anthropic/claude-sonnet-4", ThinkingEffort: domain.ThinkingDefault, Fallbacks: []string{}},
 				Skills: []heroesource.SkillBinding{}, Authority: domain.HeroAuthorityReadOnly, PermissionCeiling: domain.PermissionDiscuss,
 				AllowedTools:   []string{"read", "grep"},
-				Context:        heroesource.ContextPolicy{DefaultMode: domain.HeroContextRoom, AllowedModes: []domain.HeroContextMode{domain.HeroContextRoom, domain.HeroContextTask}, OwnExecutionContinuity: domain.HeroContinuityNone},
+				Context:        heroesource.ContextPolicy{DefaultMode: domain.HeroContextRoom, AllowedModes: []domain.HeroContextMode{domain.HeroContextRoom, domain.HeroContextTask}},
 				Delegation:     heroesource.DelegationPolicy{Admission: domain.DelegationAutoWithinBudget, AllowedCallerKinds: []string{"host"}, AllowedStrategies: []string{"single"}, MaxInvocationsPerParentRun: 4, MaxConcurrentInstances: 2, BudgetCeiling: heroesource.DelegationBudgetCeiling{MaxModelCalls: 4, MaxToolCalls: 8, MaxTotalTokens: 20000, MaxOutputTokens: 4000, MaxCostUSDMicros: 100000, MaxWallTimeMS: 120000}},
 				OutputContract: "text-v1", MaxLoopIterations: 8, Prompt: "Review evidence independently.",
 			}

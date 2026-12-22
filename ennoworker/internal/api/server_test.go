@@ -500,12 +500,12 @@ func TestProviderDoctorAPIIsUnavailableWithoutService(t *testing.T) {
 func apiHeroDefinition(modelID string) domain.HeroDefinition {
 	return domain.HeroDefinition{
 		SchemaVersion: 1, HeroPrompt: "Review evidence independently.",
-		ModelBinding: domain.HeroModelBinding{Mode: domain.HeroModelFixed, ModelProfileID: modelID,
-			ThinkingEffort: domain.ThinkingDefault, FallbackModelProfileIDs: []string{}, OverridableFields: []string{}},
+		ModelBinding: domain.HeroModelBinding{ModelProfileID: modelID,
+			ThinkingEffort: domain.ThinkingDefault, FallbackModelProfileIDs: []string{}},
 		Skills: domain.HeroSkills{Entries: []domain.HeroSkillEntry{}}, Authority: domain.HeroAuthorityReadOnly,
 		PermissionCeiling: domain.PermissionDiscuss, AllowedTools: []string{"read"},
 		ContextPolicy: domain.HeroContextPolicy{DefaultMode: domain.HeroContextRoom,
-			AllowedModes: []domain.HeroContextMode{domain.HeroContextRoom}, OwnExecutionContinuity: domain.HeroContinuityNone},
+			AllowedModes: []domain.HeroContextMode{domain.HeroContextRoom}},
 		DelegationPolicy: domain.HeroDelegationPolicy{Admission: domain.DelegationApprovalRequired,
 			AllowedCallerKinds: []string{"host"}, AllowedStrategies: []string{"single"},
 			MaxInvocationsPerParentRun: 1, MaxConcurrentInstances: 1,
@@ -1286,7 +1286,6 @@ allowedTools: [read, grep]
 context:
   defaultMode: room
   allowedModes: [room, fresh]
-  ownExecutionContinuity: none
 delegation:
   admission: approval_required
   allowedCallerKinds: [host]

@@ -13,7 +13,7 @@ function draftDocument(overrides: Record<string, unknown> = {}) {
     positioning: "", icon: "bot", color: "neutral",
     model: { ref: "provider/role-model", thinkingEffort: "default", fallbacks: [] },
     skills: [], authority: "read_only", permissionCeiling: "discuss", allowedTools: ["read", "grep"],
-    context: { defaultMode: "room", allowedModes: ["room", "task_only"], ownExecutionContinuity: "none" },
+    context: { defaultMode: "room", allowedModes: ["room", "task_only"] },
     delegation: { admission: "auto_within_budget", allowedCallerKinds: ["host"], allowedStrategies: ["single"], maxInvocationsPerParentRun: 4, maxConcurrentInstances: 2, budgetCeiling: { maxModelCalls: 4, maxToolCalls: 8, maxTotalTokens: 20000, maxOutputTokens: 4000, maxCostUsdMicros: 100000, maxWallTimeMs: 120000 } },
     outputContract: "text-v1", maxLoopIterations: 8, prompt: "Review evidence independently.",
     ...overrides,

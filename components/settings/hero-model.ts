@@ -31,7 +31,7 @@ export interface HeroDocument {
   authority: "read_only" | "write_workspace";
   permissionCeiling: "discuss" | "auto" | "ask";
   allowedTools: string[];
-  context: { defaultMode: HeroContextMode; allowedModes: HeroContextMode[]; ownExecutionContinuity: "none" };
+  context: { defaultMode: HeroContextMode; allowedModes: HeroContextMode[] };
   delegation: {
     admission: "auto_within_budget" | "approval_required" | "deny";
     allowedCallerKinds: string[];
@@ -85,7 +85,7 @@ export function defaultHero(handle: string, name: string, model: string): HeroDo
     schemaVersion: 1, handle, name, description: "", positioning: "", icon: "bot", color: "neutral",
     model: { ref: model, thinkingEffort: "default", fallbacks: [] }, skills: [],
     authority: "read_only", permissionCeiling: "discuss", allowedTools: ["read", "ls", "grep", "find"],
-    context: { defaultMode: "room", allowedModes: ["room", "fresh", "task_only"], ownExecutionContinuity: "none" },
+    context: { defaultMode: "room", allowedModes: ["room", "fresh", "task_only"] },
     delegation: {
       admission: "auto_within_budget", allowedCallerKinds: ["host"], allowedStrategies: ["single", "parallel"],
       maxInvocationsPerParentRun: 16, maxConcurrentInstances: 16,

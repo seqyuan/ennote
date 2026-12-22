@@ -8,7 +8,7 @@ const baseDocument = {
   schemaVersion: 1, handle: "reviewer", name: "Reviewer", description: "Original description", positioning: "", icon: "bot", color: "neutral",
   // The ref the editor resolves against the mocked catalog: providerId/modelName.
   model: { ref: "provider/sonnet", thinkingEffort: "default", fallbacks: [] }, skills: [], authority: "read_only", permissionCeiling: "discuss", allowedTools: ["read"],
-  context: { defaultMode: "room", allowedModes: ["room", "fresh"], ownExecutionContinuity: "none" },
+  context: { defaultMode: "room", allowedModes: ["room", "fresh"] },
   delegation: { admission: "approval_required", allowedCallerKinds: ["host"], allowedStrategies: ["single"], maxInvocationsPerParentRun: 1, maxConcurrentInstances: 1, budgetCeiling: { maxModelCalls: 4, maxToolCalls: 8, maxTotalTokens: 20000, maxOutputTokens: 4000, maxCostUsdMicros: 100000, maxWallTimeMs: 120000 } },
   outputContract: "text-v1", maxLoopIterations: 8, prompt: "Review independently.",
 };

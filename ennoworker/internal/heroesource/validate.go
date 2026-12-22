@@ -96,10 +96,6 @@ func ValidateForWrite(document *Document) error {
 		return fmt.Errorf("model.thinkingEffort must be one of default, low, medium, high")
 	}
 
-	if document.Context.OwnExecutionContinuity != domain.HeroContinuityNone {
-		return fmt.Errorf("context.ownExecutionContinuity must be \"none\"")
-	}
-
 	// acceptanceKinds names the acceptance leaves a Graph task may declare when
 	// it runs this Hero. The vocabulary is agentflow.KnownChecks - the kernel's
 	// own single source of truth - so a Hero cannot name a leaf the kernel will

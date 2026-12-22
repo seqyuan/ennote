@@ -11,7 +11,7 @@ function documentFixture() {
     // providerId/modelName of the mocked model profile, so the editor can save.
     model: { ref: "provider/role-model", thinkingEffort: "medium", fallbacks: [] }, skills: [{ id: "global/web-search", mode: "available" }],
     authority: "read_only", permissionCeiling: "discuss", allowedTools: ["read", "grep"],
-    context: { defaultMode: "room", allowedModes: ["room", "fresh"], ownExecutionContinuity: "none" },
+    context: { defaultMode: "room", allowedModes: ["room", "fresh"] },
     delegation: { admission: "approval_required", allowedCallerKinds: ["host"], allowedStrategies: ["single"], maxInvocationsPerParentRun: 1, maxConcurrentInstances: 1, budgetCeiling: { maxModelCalls: 4, maxToolCalls: 8, maxTotalTokens: 20000, maxOutputTokens: 4000, maxCostUsdMicros: 100000, maxWallTimeMs: 120000 } },
     outputContract: "text-v1", maxLoopIterations: 8, prompt: "Review evidence independently.",
   };
@@ -94,7 +94,7 @@ test("opening a Hero with a legacy default mode normalises it to the canonical f
   const legacy = documentFixture();
   // The old free dropdown could persist any allowed mode as the default; the
   // derived-default UI must not badge Room while the file still says task_only.
-  legacy.context = { defaultMode: "task_only", allowedModes: ["room", "fresh", "task_only"], ownExecutionContinuity: "none" };
+  legacy.context = { defaultMode: "task_only", allowedModes: ["room", "fresh", "task_only"] };
   await mockHeroes(page, (body) => { patches.push(body); }, undefined, legacy);
   await page.goto("/heroes");
   await expect(page.getByRole("option", { name: /Security Reviewer/ })).toBeVisible();

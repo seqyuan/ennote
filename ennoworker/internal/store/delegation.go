@@ -109,9 +109,8 @@ type DelegationHeroSnapshot struct {
 }
 
 // ResolveHeroForDelegation resolves a handle inside the Session's project
-// boundary (V2 file-native). Project-scoped Heroes override global/builtin
-// Heroes with the same handle; Heroes from other projects are never candidates.
-// The file-native resolver requires a wired HeroSources store; without one no
+// boundary (V2 file-native). File Heroes are global; there is no project
+// override layer. The file-native resolver requires a wired HeroSources store; without one no
 // hero is resolvable (the legacy global hero SQL was removed).
 func (r *DelegationRepo) ResolveHeroForDelegation(ctx context.Context, sessionID, handle string) (*DelegationHeroSnapshot, error) {
 	if r.HeroSources == nil {

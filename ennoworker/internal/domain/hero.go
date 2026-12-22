@@ -8,54 +8,37 @@ import (
 	"time"
 )
 
-type AgentProfileObjectKind string
-
-const (
-	AgentProfileHost AgentProfileObjectKind = "host_profile"
-	AgentProfileHero AgentProfileObjectKind = "hero"
-)
-
-const (
-	HeroSourceManaged     = "managed"
-	HeroSourceProjectFile = "project_file"
-)
-
 type HeroScope string
 
 const (
-	HeroScopeBuiltin HeroScope = "builtin"
-	HeroScopeGlobal  HeroScope = "global"
-	HeroScopeProject HeroScope = "project"
+	HeroScopeGlobal HeroScope = "global"
 	// HeroScopeFlow is a Hero owned by exactly one Agent Flow profile. It is
-	// only resolvable from task references inside that flow (flow -> project ->
-	// global/builtin precedence) and never from delegate_tasks.
+	// only resolvable from task references inside that flow and never from
+	// delegate_tasks.
 	HeroScopeFlow HeroScope = "flow"
 )
 
 type HeroIdentity struct {
-	ID                        string          `json:"id"`
-	Handle                    string          `json:"handle"`
-	Name                      string          `json:"name"`
-	Description               string          `json:"description"`
-	Positioning               string          `json:"positioning"`
-	Icon                      string          `json:"icon"`
-	Color                     string          `json:"color"`
-	Scope                     HeroScope       `json:"scope"`
-	ProjectID                 *string         `json:"projectId,omitempty"`
-	FlowID                    *string         `json:"flowId,omitempty"`
-	Status                    string          `json:"status"`
-	SourceKind                string          `json:"sourceKind"`
-	SourceLocator             string          `json:"sourceLocator,omitempty"`
-	SourceDigest              string          `json:"sourceDigest,omitempty"`
-	Draft                     json.RawMessage `json:"draft"`
-	DraftRevision             int             `json:"draftRevision"`
-	CurrentVersionID          *string         `json:"currentVersionId,omitempty"`
-	CurrentVersion            int             `json:"currentVersion,omitempty"`
-	DelegationEnabled         bool            `json:"delegationEnabled"`
-	DelegationRevocationEpoch int             `json:"delegationRevocationEpoch"`
-	DelegationDisabledAt      *time.Time      `json:"delegationDisabledAt,omitempty"`
-	CreatedAt                 time.Time       `json:"createdAt"`
-	UpdatedAt                 time.Time       `json:"updatedAt"`
+	ID               string          `json:"id"`
+	Handle           string          `json:"handle"`
+	Name             string          `json:"name"`
+	Description      string          `json:"description"`
+	Positioning      string          `json:"positioning"`
+	Icon             string          `json:"icon"`
+	Color            string          `json:"color"`
+	Scope            HeroScope       `json:"scope"`
+	ProjectID        *string         `json:"projectId,omitempty"`
+	FlowID           *string         `json:"flowId,omitempty"`
+	Status           string          `json:"status"`
+	SourceKind       string          `json:"sourceKind"`
+	SourceLocator    string          `json:"sourceLocator,omitempty"`
+	SourceDigest     string          `json:"sourceDigest,omitempty"`
+	Draft            json.RawMessage `json:"draft"`
+	DraftRevision    int             `json:"draftRevision"`
+	CurrentVersionID *string         `json:"currentVersionId,omitempty"`
+	CurrentVersion   int             `json:"currentVersion,omitempty"`
+	CreatedAt        time.Time       `json:"createdAt"`
+	UpdatedAt        time.Time       `json:"updatedAt"`
 }
 
 type HeroSummary struct {
@@ -87,20 +70,10 @@ type HeroVersion struct {
 	CreatedAt    time.Time      `json:"createdAt"`
 }
 
-type HeroModelBindingMode string
-
-const (
-	HeroModelFixed       HeroModelBindingMode = "fixed"
-	HeroModelOverridable HeroModelBindingMode = "overridable"
-	HeroModelInherit     HeroModelBindingMode = "inherit"
-)
-
 type HeroModelBinding struct {
-	Mode                    HeroModelBindingMode `json:"mode"`
-	ModelProfileID          string               `json:"modelProfileId,omitempty"`
-	ThinkingEffort          ThinkingEffort       `json:"thinkingEffort"`
-	FallbackModelProfileIDs []string             `json:"fallbackModelProfileIds"`
-	OverridableFields       []string             `json:"overridableFields"`
+	ModelProfileID          string         `json:"modelProfileId,omitempty"`
+	ThinkingEffort          ThinkingEffort `json:"thinkingEffort"`
+	FallbackModelProfileIDs []string       `json:"fallbackModelProfileIds"`
 }
 
 type HeroSkillMode string
@@ -135,16 +108,9 @@ const (
 	HeroContextTask  HeroContextMode = "task_only"
 )
 
-type HeroPrivateContinuity string
-
-const (
-	HeroContinuityNone HeroPrivateContinuity = "none"
-)
-
 type HeroContextPolicy struct {
-	DefaultMode            HeroContextMode       `json:"defaultMode"`
-	AllowedModes           []HeroContextMode     `json:"allowedModes"`
-	OwnExecutionContinuity HeroPrivateContinuity `json:"ownExecutionContinuity"`
+	DefaultMode  HeroContextMode   `json:"defaultMode"`
+	AllowedModes []HeroContextMode `json:"allowedModes"`
 }
 
 type DelegationAdmission string

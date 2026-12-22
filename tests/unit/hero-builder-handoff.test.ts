@@ -11,7 +11,7 @@ function proposalDocument(): PortableHeroDocument {
     model: { ref: "provider/model", thinkingEffort: "default", fallbacks: [] },
     skills: [{ id: "global/web-search", mode: "available" }],
     authority: "read_only", permissionCeiling: "discuss", allowedTools: ["read", "grep"],
-    context: { defaultMode: "room", allowedModes: ["room", "task_only"], ownExecutionContinuity: "none" },
+    context: { defaultMode: "room", allowedModes: ["room", "task_only"] },
     delegation: {
       admission: "auto_within_budget", allowedCallerKinds: ["host"], allowedStrategies: ["single"],
       maxInvocationsPerParentRun: 4, maxConcurrentInstances: 2,

@@ -3904,8 +3904,6 @@ export interface components {
                 /** @enum {string} */
                 defaultMode: "room" | "reply" | "fresh" | "task_only";
                 allowedModes: ("room" | "reply" | "fresh" | "task_only")[];
-                /** @enum {string} */
-                ownExecutionContinuity: "none";
             };
             delegation: {
                 /** @enum {string} */
@@ -4261,12 +4259,9 @@ export interface components {
         /** @enum {string} */
         HeroScope: "builtin" | "global" | "project" | "flow";
         HeroModelBinding: {
-            /** @enum {string} */
-            mode: "fixed" | "overridable" | "inherit";
             modelProfileId?: string;
             thinkingEffort: components["schemas"]["ThinkingEffort"];
             fallbackModelProfileIds: string[];
-            overridableFields: string[];
         };
         HeroSkillEntry: {
             skillId: string;
@@ -4315,8 +4310,6 @@ export interface components {
             /** @enum {string} */
             defaultMode: "room" | "reply" | "fresh" | "task_only";
             allowedModes: ("room" | "reply" | "fresh" | "task_only")[];
-            /** @enum {string} */
-            ownExecutionContinuity: "none";
         };
         /**
          * @description The enforceable shape of a Hero's terminal report. Omitted means the Hero

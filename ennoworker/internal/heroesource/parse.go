@@ -39,9 +39,8 @@ type SkillBinding struct {
 }
 
 type ContextPolicy struct {
-	DefaultMode            domain.HeroContextMode       `json:"defaultMode" yaml:"defaultMode"`
-	AllowedModes           []domain.HeroContextMode     `json:"allowedModes" yaml:"allowedModes"`
-	OwnExecutionContinuity domain.HeroPrivateContinuity `json:"ownExecutionContinuity" yaml:"ownExecutionContinuity"`
+	DefaultMode  domain.HeroContextMode   `json:"defaultMode" yaml:"defaultMode"`
+	AllowedModes []domain.HeroContextMode `json:"allowedModes" yaml:"allowedModes"`
 }
 
 type DelegationBudgetCeiling struct {

@@ -72,7 +72,7 @@ func (f *graphRunFixture) localHero(t *testing.T, handle string, authority domai
 		Skills: []heroesource.SkillBinding{}, Authority: authority,
 		PermissionCeiling: domain.PermissionDiscuss, AllowedTools: tools,
 		Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextTask,
-			AllowedModes: []domain.HeroContextMode{domain.HeroContextTask}, OwnExecutionContinuity: domain.HeroContinuityNone},
+			AllowedModes: []domain.HeroContextMode{domain.HeroContextTask}},
 		Delegation: heroesource.DelegationPolicy{Admission: domain.DelegationAutoWithinBudget,
 			AllowedCallerKinds: []string{"host"}, AllowedStrategies: []string{"single"},
 			MaxInvocationsPerParentRun: 8, MaxConcurrentInstances: 8,

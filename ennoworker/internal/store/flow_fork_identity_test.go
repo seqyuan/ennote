@@ -14,7 +14,7 @@ import (
 // the checkpoint persisted from it. The two must compare equal: that round trip is
 // what lets a fork carry a checkpoint at all.
 func identityFixture() (store.FlowNodeFreeze, *domain.RunAgentFlowNode) {
-	heroJSON := json.RawMessage(`{"modelBinding":{"mode":"fixed","modelProfileId":"model-a"},"allowedTools":["read","write"]}`)
+	heroJSON := json.RawMessage(`{"modelBinding":{"modelProfileId":"model-a"},"allowedTools":["read","write"]}`)
 	budgetJSON := json.RawMessage(`{"maxTotalTokens":50000,"maxModelCalls":4}`)
 	acceptance := []domain.FlowAcceptance{{File: "out.csv", Check: "non-empty"}}
 	acceptanceJSON, err := json.Marshal(acceptance)
@@ -50,7 +50,7 @@ func TestIdentityIgnoresJSONKeyOrder(t *testing.T) {
 	freeze, node := identityFixture()
 	require.True(t, sameIdentity(freeze, node), "the freeze/checkpoint round trip must be equal")
 
-	node.HeroDefinitionJSON = json.RawMessage(`{"allowedTools":["read","write"],"modelBinding":{"modelProfileId":"model-a","mode":"fixed"}}`)
+	node.HeroDefinitionJSON = json.RawMessage(`{"allowedTools":["read","write"],"modelBinding":{"modelProfileId":"model-a"}}`)
 	node.BudgetJSON = json.RawMessage(`{"maxModelCalls":4,"maxTotalTokens":50000}`)
 	assert.True(t, sameIdentity(freeze, node), "key order is not part of what the task ran under")
 }
@@ -59,7 +59,7 @@ func TestIdentityIgnoresJSONKeyOrder(t *testing.T) {
 // This is the whole reason a model switch cannot carry the affected task's work.
 func TestIdentityDetectsAModelChange(t *testing.T) {
 	freeze, node := identityFixture()
-	node.HeroDefinitionJSON = json.RawMessage(`{"modelBinding":{"mode":"fixed","modelProfileId":"model-cheaper"},"allowedTools":["read","write"]}`)
+	node.HeroDefinitionJSON = json.RawMessage(`{"modelBinding":{"modelProfileId":"model-cheaper"},"allowedTools":["read","write"]}`)
 	assert.False(t, sameIdentity(freeze, node), "a different model is a different execution identity")
 }
 

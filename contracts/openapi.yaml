@@ -5814,14 +5814,13 @@ components:
         context:
           type: object
           additionalProperties: false
-          required: [defaultMode, allowedModes, ownExecutionContinuity]
+          required: [defaultMode, allowedModes]
           properties:
             # task_only is required for a Hero to run as a delegated child, and
             # reply enables reply_to addressing; both are part of the frozen
             # HeroContextPolicy vocabulary and must be authorable here.
             defaultMode: { type: string, enum: [room, reply, fresh, task_only] }
             allowedModes: { type: array, uniqueItems: true, items: { type: string, enum: [room, reply, fresh, task_only] } }
-            ownExecutionContinuity: { type: string, enum: [none] }
         delegation:
           type: object
           additionalProperties: false
@@ -6279,13 +6278,11 @@ components:
     HeroModelBinding:
       type: object
       additionalProperties: false
-      required: [mode, thinkingEffort, fallbackModelProfileIds, overridableFields]
+      required: [thinkingEffort, fallbackModelProfileIds]
       properties:
-        mode: { type: string, enum: [fixed, overridable, inherit] }
         modelProfileId: { type: string }
         thinkingEffort: { $ref: "#/components/schemas/ThinkingEffort" }
         fallbackModelProfileIds: { type: array, uniqueItems: true, items: { type: string } }
-        overridableFields: { type: array, uniqueItems: true, items: { type: string } }
     HeroSkillEntry:
       type: object
       additionalProperties: false
@@ -6345,7 +6342,7 @@ components:
     HeroContextPolicy:
       type: object
       additionalProperties: false
-      required: [defaultMode, allowedModes, ownExecutionContinuity]
+      required: [defaultMode, allowedModes]
       properties:
         defaultMode: { type: string, enum: [room, reply, fresh, task_only] }
         allowedModes:
@@ -6353,7 +6350,6 @@ components:
           minItems: 1
           uniqueItems: true
           items: { type: string, enum: [room, reply, fresh, task_only] }
-        ownExecutionContinuity: { type: string, enum: [none] }
     HeroReportContract:
       type: object
       additionalProperties: false

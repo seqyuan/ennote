@@ -1,6 +1,6 @@
 {
   "data": {
-    "digest": "sha256:7a5d7733c8491cb50a646dee262a6cf0af495c2b8f3b923cd8ffb5d352eb0b20",
+    "digest": "sha256:5a3fcdbf5c603b75d8b9819cb08c99eca581d82f7425510510b0e4dc82fac77b",
     "document": {
       "allowedTools": [],
       "authority": "read_only",
@@ -9,8 +9,7 @@
         "allowedModes": [
           "task_only"
         ],
-        "defaultMode": "task_only",
-        "ownExecutionContinuity": "none"
+        "defaultMode": "task_only"
       },
       "delegation": {
         "admission": "auto_within_budget",

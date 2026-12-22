@@ -25,7 +25,7 @@ func TestHeroAdmissionDenyPassesThrough(t *testing.T) {
 		Skills: []heroesource.SkillBinding{}, Authority: domain.HeroAuthorityReadOnly,
 		PermissionCeiling: domain.PermissionDiscuss, AllowedTools: []string{"read"},
 		Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextFresh,
-			AllowedModes: []domain.HeroContextMode{domain.HeroContextFresh}, OwnExecutionContinuity: domain.HeroContinuityNone},
+			AllowedModes: []domain.HeroContextMode{domain.HeroContextFresh}},
 		// The literal wire value from the document/editor, so this test fails if
 		// a mapping or alias is ever reintroduced.
 		Delegation: heroesource.DelegationPolicy{Admission: domain.DelegationAdmission("deny"),

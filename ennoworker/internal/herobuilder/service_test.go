@@ -26,7 +26,7 @@ func validDocument(handle string) *heroesource.Document {
 		PermissionCeiling: domain.PermissionDiscuss,
 		AllowedTools:      []string{"read"},
 		Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextRoom,
-			AllowedModes: []domain.HeroContextMode{domain.HeroContextRoom}, OwnExecutionContinuity: domain.HeroContinuityNone},
+			AllowedModes: []domain.HeroContextMode{domain.HeroContextRoom}},
 		Delegation: heroesource.DelegationPolicy{Admission: domain.DelegationAutoWithinBudget,
 			AllowedCallerKinds: []string{"host"}, AllowedStrategies: []string{"single"},
 			MaxInvocationsPerParentRun: 1, MaxConcurrentInstances: 1,

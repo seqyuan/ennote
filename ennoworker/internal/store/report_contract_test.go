@@ -31,8 +31,7 @@ func reportContractDocument(defaultRef string) *heroesource.Document {
 		Skills: []heroesource.SkillBinding{}, Authority: domain.HeroAuthorityReadOnly,
 		PermissionCeiling: domain.PermissionDiscuss, AllowedTools: []string{"read"},
 		Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextTask,
-			AllowedModes:           []domain.HeroContextMode{domain.HeroContextTask},
-			OwnExecutionContinuity: domain.HeroContinuityNone},
+			AllowedModes: []domain.HeroContextMode{domain.HeroContextTask}},
 		Delegation: heroesource.DelegationPolicy{Admission: domain.DelegationAutoWithinBudget,
 			AllowedCallerKinds: []string{"host"}, AllowedStrategies: []string{"single"},
 			MaxInvocationsPerParentRun: 1, MaxConcurrentInstances: 1,
@@ -77,8 +76,7 @@ func TestFrozenRunHeroSnapshotCarriesReportContract(t *testing.T) {
 	db, _, session := newSessionDB(t)
 	document := reportContractDocument(stack.DefaultRef)
 	document.Context = heroesource.ContextPolicy{DefaultMode: domain.HeroContextRoom,
-		AllowedModes:           []domain.HeroContextMode{domain.HeroContextRoom, domain.HeroContextReply, domain.HeroContextFresh, domain.HeroContextTask},
-		OwnExecutionContinuity: domain.HeroContinuityNone}
+		AllowedModes: []domain.HeroContextMode{domain.HeroContextRoom, domain.HeroContextReply, domain.HeroContextFresh, domain.HeroContextTask}}
 	_, _, err := stack.Sources.CreateHero(document)
 	require.NoError(t, err)
 	revision, err := stack.Sources.PublishHeroRevision(document.Handle)
@@ -97,7 +95,7 @@ func TestFrozenRunHeroSnapshotCarriesReportContract(t *testing.T) {
 		Description: document.Description, Positioning: document.Positioning,
 		Icon: document.Icon, Color: document.Color, Status: "active",
 		SourceKind: "file", SourceLocator: document.Handle, SourceDigest: revision.Digest,
-		CurrentVersionID: &revisionID, CurrentVersion: revision.Version, DelegationEnabled: true,
+		CurrentVersionID: &revisionID, CurrentVersion: revision.Version,
 	}
 	version := domain.HeroVersion{ID: revisionID, HeroID: document.Handle, Version: revision.Version,
 		Definition: *definition, ConfigDigest: revision.Digest, Status: "published"}

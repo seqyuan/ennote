@@ -89,7 +89,6 @@ authority: read_only
 context:
   defaultMode: task_only
   allowedModes: [task_only]
-  ownExecutionContinuity: none
 delegation:
   admission: auto_within_budget
   allowedCallerKinds: [host]

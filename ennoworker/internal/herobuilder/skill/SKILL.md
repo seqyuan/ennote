@@ -27,7 +27,7 @@ Return **one JSON object and no markdown fences**:
     "authority": "read_only",
     "permissionCeiling": "discuss",
     "allowedTools": ["read", "ls", "grep", "find", "git_readonly"],
-    "context": { "defaultMode": "room", "allowedModes": ["room", "fresh", "task_only"], "ownExecutionContinuity": "none" },
+    "context": { "defaultMode": "room", "allowedModes": ["room", "fresh", "task_only"] },
     "delegation": {
       "admission": "auto_within_budget",
       "allowedCallerKinds": ["host"],

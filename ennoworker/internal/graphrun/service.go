@@ -302,7 +302,7 @@ func inlineHero(modelID string, thinking domain.ThinkingEffort, prompt string, t
 	}
 	return domain.HeroDefinition{
 		SchemaVersion: 1, HeroPrompt: prompt,
-		ModelBinding: domain.HeroModelBinding{Mode: domain.HeroModelFixed, ModelProfileID: modelID, ThinkingEffort: thinking, FallbackModelProfileIDs: []string{}, OverridableFields: []string{}},
+		ModelBinding: domain.HeroModelBinding{ModelProfileID: modelID, ThinkingEffort: thinking, FallbackModelProfileIDs: []string{}},
 		Skills:       domain.HeroSkills{Entries: []domain.HeroSkillEntry{}}, Authority: domain.HeroAuthorityWriteWorkspace,
 		PermissionCeiling: domain.PermissionAsk, AllowedTools: unique(tools),
 		ContextPolicy:    domain.HeroContextPolicy{DefaultMode: domain.HeroContextTask, AllowedModes: []domain.HeroContextMode{domain.HeroContextTask}},

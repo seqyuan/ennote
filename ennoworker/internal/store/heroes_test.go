@@ -21,8 +21,8 @@ func validHeroDefinition(modelID string) domain.HeroDefinition {
 		SchemaVersion: 1,
 		HeroPrompt:    "Review the supplied evidence independently.",
 		ModelBinding: domain.HeroModelBinding{
-			Mode: domain.HeroModelFixed, ModelProfileID: modelID, ThinkingEffort: domain.ThinkingMedium,
-			FallbackModelProfileIDs: []string{}, OverridableFields: []string{},
+			ModelProfileID: modelID, ThinkingEffort: domain.ThinkingMedium,
+			FallbackModelProfileIDs: []string{},
 		},
 		Skills:            domain.HeroSkills{Entries: []domain.HeroSkillEntry{}},
 		Authority:         domain.HeroAuthorityReadOnly,
@@ -30,7 +30,6 @@ func validHeroDefinition(modelID string) domain.HeroDefinition {
 		AllowedTools:      []string{"read", "grep"},
 		ContextPolicy: domain.HeroContextPolicy{
 			DefaultMode: domain.HeroContextRoom, AllowedModes: []domain.HeroContextMode{domain.HeroContextRoom, domain.HeroContextReply, domain.HeroContextFresh},
-			OwnExecutionContinuity: domain.HeroContinuityNone,
 		},
 		DelegationPolicy: domain.HeroDelegationPolicy{
 			Admission: domain.DelegationApprovalRequired, AllowedCallerKinds: []string{"host"},
@@ -57,7 +56,7 @@ func TestDelegationHeroResolutionIsFileNativeAndDeterministic(t *testing.T) {
 		Skills: []heroesource.SkillBinding{}, Authority: domain.HeroAuthorityReadOnly,
 		PermissionCeiling: domain.PermissionDiscuss, AllowedTools: []string{"read", "grep"},
 		Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextRoom,
-			AllowedModes: []domain.HeroContextMode{domain.HeroContextRoom}, OwnExecutionContinuity: domain.HeroContinuityNone},
+			AllowedModes: []domain.HeroContextMode{domain.HeroContextRoom}},
 		Delegation: heroesource.DelegationPolicy{Admission: domain.DelegationAutoWithinBudget,
 			AllowedCallerKinds: []string{"host"}, AllowedStrategies: []string{"single", "parallel"},
 			MaxInvocationsPerParentRun: 16, MaxConcurrentInstances: 16,
@@ -99,7 +98,7 @@ func TestDelegationCreationEnforcesAdmissionKillSwitchAndBudget(t *testing.T) {
 		Skills: []heroesource.SkillBinding{}, Authority: domain.HeroAuthorityReadOnly,
 		PermissionCeiling: domain.PermissionDiscuss, AllowedTools: []string{"read", "grep"},
 		Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextRoom,
-			AllowedModes: []domain.HeroContextMode{domain.HeroContextRoom}, OwnExecutionContinuity: domain.HeroContinuityNone},
+			AllowedModes: []domain.HeroContextMode{domain.HeroContextRoom}},
 		Delegation: heroesource.DelegationPolicy{Admission: domain.DelegationApprovalRequired,
 			AllowedCallerKinds: []string{"host"}, AllowedStrategies: []string{"single"},
 			MaxInvocationsPerParentRun: 1, MaxConcurrentInstances: 1,

@@ -24,7 +24,7 @@ func freezeReportContract(t *testing.T, fake *fakeStore, handle string, contract
 	t.Helper()
 	definition := domain.HeroDefinition{
 		SchemaVersion: 1, HeroPrompt: "produce", ReportContract: contract,
-		ModelBinding: domain.HeroModelBinding{Mode: domain.HeroModelFixed, ModelProfileID: "model-1"},
+		ModelBinding: domain.HeroModelBinding{ModelProfileID: "model-1"},
 		ContextPolicy: domain.HeroContextPolicy{DefaultMode: domain.HeroContextTask,
 			AllowedModes: []domain.HeroContextMode{domain.HeroContextTask}},
 	}

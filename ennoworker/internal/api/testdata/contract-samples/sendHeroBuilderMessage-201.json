@@ -35,8 +35,7 @@
             "room",
             "task_only"
           ],
-          "defaultMode": "room",
-          "ownExecutionContinuity": "none"
+          "defaultMode": "room"
         },
         "delegation": {
           "admission": "auto_within_budget",

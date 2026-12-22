@@ -137,7 +137,7 @@ export const applyGraphBuilderProposal200: WorkerOperationResponse<"applyGraphBu
     },
     "digest": "sha256:f425e4bb9d0d29815c3c573efc06b71e708ccb70fc5b54f78a7f4b79b959cd8d",
     "heroDigests": {
-      "qc-check": "sha256:7a5d7733c8491cb50a646dee262a6cf0af495c2b8f3b923cd8ffb5d352eb0b20"
+      "qc-check": "sha256:5a3fcdbf5c603b75d8b9819cb08c99eca581d82f7425510510b0e4dc82fac77b"
     },
     "id": "qc",
     "latestVersion": 1,
@@ -339,7 +339,7 @@ export const createContextCompaction202: WorkerOperationResponse<"createContextC
 /** createGlobalHero answering 201. */
 export const createGlobalHero201: WorkerOperationResponse<"createGlobalHero", 201> = {
   "data": {
-    "digest": "sha256:fabb5d92472b01edac64a13050328e1c9f63b755e9c6d535cd5a20ca62fab5d4",
+    "digest": "sha256:c88a586fe5c11f2b26091039722dcf1ae8651d69b1f6b7bdf0bf016a8691ecf7",
     "document": {
       "allowedTools": [],
       "authority": "read_only",
@@ -349,8 +349,7 @@ export const createGlobalHero201: WorkerOperationResponse<"createGlobalHero", 20
           "room",
           "task_only"
         ],
-        "defaultMode": "room",
-        "ownExecutionContinuity": "none"
+        "defaultMode": "room"
       },
       "delegation": {
         "admission": "auto_within_budget",
@@ -929,7 +928,7 @@ export const getDelegationHandle200: WorkerOperationResponse<"getDelegationHandl
 /** getGlobalHero answering 200. */
 export const getGlobalHero200: WorkerOperationResponse<"getGlobalHero", 200> = {
   "data": {
-    "digest": "sha256:fabb5d92472b01edac64a13050328e1c9f63b755e9c6d535cd5a20ca62fab5d4",
+    "digest": "sha256:c88a586fe5c11f2b26091039722dcf1ae8651d69b1f6b7bdf0bf016a8691ecf7",
     "document": {
       "allowedTools": [],
       "authority": "read_only",
@@ -939,8 +938,7 @@ export const getGlobalHero200: WorkerOperationResponse<"getGlobalHero", 200> = {
           "room",
           "task_only"
         ],
-        "defaultMode": "room",
-        "ownExecutionContinuity": "none"
+        "defaultMode": "room"
       },
       "delegation": {
         "admission": "auto_within_budget",
@@ -1004,7 +1002,7 @@ export const getGraph200: WorkerOperationResponse<"getGraph", 200> = {
     },
     "digest": "sha256:3f24a2d34d9850ba6d5db86eb9f00b8f9a5d7c18ecebd640636b00fa7cc8e145",
     "heroDigests": {
-      "qc-check": "sha256:7a5d7733c8491cb50a646dee262a6cf0af495c2b8f3b923cd8ffb5d352eb0b20"
+      "qc-check": "sha256:5a3fcdbf5c603b75d8b9819cb08c99eca581d82f7425510510b0e4dc82fac77b"
     },
     "id": "qc",
     "latestVersion": 1,
@@ -1024,7 +1022,7 @@ export const getGraphBuilderThread200: WorkerOperationResponse<"getGraphBuilderT
 /** getGraphLocalHero answering 200. */
 export const getGraphLocalHero200: WorkerOperationResponse<"getGraphLocalHero", 200> = {
   "data": {
-    "digest": "sha256:6924d24224de5bda36dcdab73bb06bed98b2e5d5180ba0fd3ad981a0ea1edbe1",
+    "digest": "sha256:0c0073d08c85b758b2c30e25389f5b46d927aac5d2737b8c50f83ce8df6b2f82",
     "document": {
       "allowedTools": [],
       "authority": "read_only",
@@ -1033,8 +1031,7 @@ export const getGraphLocalHero200: WorkerOperationResponse<"getGraphLocalHero", 
         "allowedModes": [
           "task_only"
         ],
-        "defaultMode": "task_only",
-        "ownExecutionContinuity": "none"
+        "defaultMode": "task_only"
       },
       "delegation": {
         "admission": "auto_within_budget",
@@ -1149,8 +1146,7 @@ export const getResolvedGlobalHero200: WorkerOperationResponse<"getResolvedGloba
           "room",
           "task_only"
         ],
-        "defaultMode": "room",
-        "ownExecutionContinuity": "none"
+        "defaultMode": "room"
       },
       "delegation": {
         "admission": "auto_within_budget",
@@ -1190,7 +1186,7 @@ export const getResolvedGlobalHero200: WorkerOperationResponse<"getResolvedGloba
     },
     "heroId": "reviewer",
     "revision": {
-      "digest": "sha256:fabb5d92472b01edac64a13050328e1c9f63b755e9c6d535cd5a20ca62fab5d4",
+      "digest": "sha256:c88a586fe5c11f2b26091039722dcf1ae8651d69b1f6b7bdf0bf016a8691ecf7",
       "publishedAt": "2026-01-01T00:00:09Z",
       "resourceId": "reviewer",
       "schemaVersion": 1,
@@ -1747,13 +1743,13 @@ export const inspectPack200: WorkerOperationResponse<"inspectPack", 200> = {
       "writes": []
     },
     "container": {
-      "bytes": 1066,
+      "bytes": 1033,
       "kind": "directory"
     },
     "files": [
       {
-        "bytes": 904,
-        "digest": "sha256:9df3b90f249bc7ce5d72a220564f3cd9431369e7233504495717ec36bbec2cee",
+        "bytes": 871,
+        "digest": "sha256:1ecc75c2b1810fcf2bc977264c6c6beaff0a5ca9e241552158d3ac877cdfb9a3",
         "path": "heroes/contract-hero/hero.md"
       },
       {
@@ -1775,11 +1771,11 @@ export const inspectPack200: WorkerOperationResponse<"inspectPack", 200> = {
         "handle": "contract-hero",
         "name": "Contract Hero",
         "path": "heroes/contract-hero/hero.md",
-        "pathDigest": "sha256:9df3b90f249bc7ce5d72a220564f3cd9431369e7233504495717ec36bbec2cee",
+        "pathDigest": "sha256:1ecc75c2b1810fcf2bc977264c6c6beaff0a5ca9e241552158d3ac877cdfb9a3",
         "permissionCeiling": "discuss",
         "scope": "global",
         "skills": [],
-        "sourceDigest": "sha256:214cac24b35905748cfc0004e0fae3b0b7eb4cfb357a5953215e813d4c5603a6"
+        "sourceDigest": "sha256:1be7016d5df673db2f7e84392569eeb8c39d4c9e8f6b136a460ac6142de693f1"
       }
     ],
     "inspectVersion": 1,
@@ -1791,7 +1787,7 @@ export const inspectPack200: WorkerOperationResponse<"inspectPack", 200> = {
       "name": "Contract Pack",
       "version": "1.0.0"
     },
-    "packDigest": "sha256:7250a722fee9e458c0ebaf8b655f6f6825c7fcd72925764cd3f13c0e676f82df",
+    "packDigest": "sha256:cfab20411967c8e4b22bb56ac6564e5652561bd9e7492135f2fa748a8ec9c3dc",
     "requires": [],
     "schemaVersion": 1,
     "signature": {
@@ -1846,7 +1842,7 @@ export const installPack200: WorkerOperationResponse<"installPack", 200> = {
       "name": "Contract Pack",
       "version": "1.0.0"
     },
-    "packDigest": "sha256:7250a722fee9e458c0ebaf8b655f6f6825c7fcd72925764cd3f13c0e676f82df",
+    "packDigest": "sha256:cfab20411967c8e4b22bb56ac6564e5652561bd9e7492135f2fa748a8ec9c3dc",
     "planVersion": 1,
     "warnings": [
       {
@@ -1880,7 +1876,7 @@ export const listContextCompactions200: WorkerOperationResponse<"listContextComp
 export const listGlobalHeroRevisions200: WorkerOperationResponse<"listGlobalHeroRevisions", 200> = {
   "data": [
     {
-      "digest": "sha256:fabb5d92472b01edac64a13050328e1c9f63b755e9c6d535cd5a20ca62fab5d4",
+      "digest": "sha256:c88a586fe5c11f2b26091039722dcf1ae8651d69b1f6b7bdf0bf016a8691ecf7",
       "publishedAt": "2026-01-01T00:00:09Z",
       "resourceId": "reviewer",
       "schemaVersion": 1,
@@ -1893,7 +1889,7 @@ export const listGlobalHeroRevisions200: WorkerOperationResponse<"listGlobalHero
 export const listGlobalHeroes200: WorkerOperationResponse<"listGlobalHeroes", 200> = {
   "data": [
     {
-      "digest": "sha256:fabb5d92472b01edac64a13050328e1c9f63b755e9c6d535cd5a20ca62fab5d4",
+      "digest": "sha256:c88a586fe5c11f2b26091039722dcf1ae8651d69b1f6b7bdf0bf016a8691ecf7",
       "id": "reviewer",
       "name": "Reviewer",
       "path": "<temp-path>"
@@ -1977,7 +1973,7 @@ export const listGraphVersions200: WorkerOperationResponse<"listGraphVersions", 
     {
       "digest": "sha256:3f24a2d34d9850ba6d5db86eb9f00b8f9a5d7c18ecebd640636b00fa7cc8e145",
       "heroDigests": {
-        "qc-check": "sha256:6924d24224de5bda36dcdab73bb06bed98b2e5d5180ba0fd3ad981a0ea1edbe1"
+        "qc-check": "sha256:0c0073d08c85b758b2c30e25389f5b46d927aac5d2737b8c50f83ce8df6b2f82"
       },
       "publishedAt": "2026-01-01T00:00:10Z",
       "resourceId": "qc",
@@ -2924,7 +2920,7 @@ export const publishGlobalHero201: WorkerOperationResponse<"publishGlobalHero", 
   "data": {
     "heroId": "reviewer",
     "revision": {
-      "digest": "sha256:fabb5d92472b01edac64a13050328e1c9f63b755e9c6d535cd5a20ca62fab5d4",
+      "digest": "sha256:c88a586fe5c11f2b26091039722dcf1ae8651d69b1f6b7bdf0bf016a8691ecf7",
       "publishedAt": "2026-01-01T00:00:09Z",
       "resourceId": "reviewer",
       "schemaVersion": 1,
@@ -2939,7 +2935,7 @@ export const publishGraph201: WorkerOperationResponse<"publishGraph", 201> = {
   "data": {
     "digest": "sha256:3f24a2d34d9850ba6d5db86eb9f00b8f9a5d7c18ecebd640636b00fa7cc8e145",
     "heroDigests": {
-      "qc-check": "sha256:6924d24224de5bda36dcdab73bb06bed98b2e5d5180ba0fd3ad981a0ea1edbe1"
+      "qc-check": "sha256:0c0073d08c85b758b2c30e25389f5b46d927aac5d2737b8c50f83ce8df6b2f82"
     },
     "publishedAt": "2026-01-01T00:00:10Z",
     "resourceId": "qc",
@@ -3243,8 +3239,7 @@ export const sendHeroBuilderMessage201: WorkerOperationResponse<"sendHeroBuilder
             "room",
             "task_only"
           ],
-          "defaultMode": "room",
-          "ownExecutionContinuity": "none"
+          "defaultMode": "room"
         },
         "delegation": {
           "admission": "auto_within_budget",
@@ -3430,7 +3425,7 @@ export const unpinArtifact200: WorkerOperationResponse<"unpinArtifact", 200> = {
 /** updateGlobalHero answering 200. */
 export const updateGlobalHero200: WorkerOperationResponse<"updateGlobalHero", 200> = {
   "data": {
-    "digest": "sha256:fabb5d92472b01edac64a13050328e1c9f63b755e9c6d535cd5a20ca62fab5d4",
+    "digest": "sha256:c88a586fe5c11f2b26091039722dcf1ae8651d69b1f6b7bdf0bf016a8691ecf7",
     "document": {
       "allowedTools": [],
       "authority": "read_only",
@@ -3440,8 +3435,7 @@ export const updateGlobalHero200: WorkerOperationResponse<"updateGlobalHero", 20
           "room",
           "task_only"
         ],
-        "defaultMode": "room",
-        "ownExecutionContinuity": "none"
+        "defaultMode": "room"
       },
       "delegation": {
         "admission": "auto_within_budget",
@@ -3505,7 +3499,7 @@ export const updateGraph200: WorkerOperationResponse<"updateGraph", 200> = {
     },
     "digest": "sha256:3f24a2d34d9850ba6d5db86eb9f00b8f9a5d7c18ecebd640636b00fa7cc8e145",
     "heroDigests": {
-      "qc-check": "sha256:6924d24224de5bda36dcdab73bb06bed98b2e5d5180ba0fd3ad981a0ea1edbe1"
+      "qc-check": "sha256:0c0073d08c85b758b2c30e25389f5b46d927aac5d2737b8c50f83ce8df6b2f82"
     },
     "id": "qc",
     "latestVersion": 0,
@@ -3517,7 +3511,7 @@ export const updateGraph200: WorkerOperationResponse<"updateGraph", 200> = {
 /** updateGraphLocalHero answering 200. */
 export const updateGraphLocalHero200: WorkerOperationResponse<"updateGraphLocalHero", 200> = {
   "data": {
-    "digest": "sha256:7a5d7733c8491cb50a646dee262a6cf0af495c2b8f3b923cd8ffb5d352eb0b20",
+    "digest": "sha256:5a3fcdbf5c603b75d8b9819cb08c99eca581d82f7425510510b0e4dc82fac77b",
     "document": {
       "allowedTools": [],
       "authority": "read_only",
@@ -3526,8 +3520,7 @@ export const updateGraphLocalHero200: WorkerOperationResponse<"updateGraphLocalH
         "allowedModes": [
           "task_only"
         ],
-        "defaultMode": "task_only",
-        "ownExecutionContinuity": "none"
+        "defaultMode": "task_only"
       },
       "delegation": {
         "admission": "auto_within_budget",

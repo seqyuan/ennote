@@ -131,9 +131,9 @@ func TestLiveModelFallbackFreezesCandidateSet(t *testing.T) {
 // fallbackHeroDefinitionJSON builds a read-only Hero definition bound to
 // primaryModelID with fallbackModelID as a fallback candidate.
 func fallbackHeroDefinitionJSON(primaryModelID, fallbackModelID string) string {
-	return `{"schemaVersion":1,"heroPrompt":"You are a read-only workspace inspector. Use read, ls, grep, and find to answer the task. Be concise. End by calling submit_result with a structured result.","modelBinding":{"mode":"fixed","modelProfileId":` +
+	return `{"schemaVersion":1,"heroPrompt":"You are a read-only workspace inspector. Use read, ls, grep, and find to answer the task. Be concise. End by calling submit_result with a structured result.","modelBinding":{"modelProfileId":` +
 		jsonQuote(primaryModelID) + `,"thinkingEffort":"default","fallbackModelProfileIds":[` +
-		jsonQuote(fallbackModelID) + `],"overridableFields":[]},"skills":{"entries":[]},"authority":"read_only","permissionCeiling":"discuss","allowedTools":["read","ls","grep","find"],"contextPolicy":{"defaultMode":"task_only","allowedModes":["task_only"],"ownExecutionContinuity":"none"},"delegationPolicy":{"admission":"auto_within_budget","allowedCallerKinds":["host"],"allowedStrategies":["single","parallel"],"maxInvocationsPerParentRun":16,"maxConcurrentInstances":16,"budgetCeiling":{"maxModelCalls":6,"maxToolCalls":8,"maxTotalTokens":20000,"maxOutputTokens":4000,"maxCostUsdMicros":0,"maxWallTimeMs":120000}},"outputContract":"text-v1","maxLoopIterations":8}`
+		jsonQuote(fallbackModelID) + `]},"skills":{"entries":[]},"authority":"read_only","permissionCeiling":"discuss","allowedTools":["read","ls","grep","find"],"contextPolicy":{"defaultMode":"task_only","allowedModes":["task_only"]},"delegationPolicy":{"admission":"auto_within_budget","allowedCallerKinds":["host"],"allowedStrategies":["single","parallel"],"maxInvocationsPerParentRun":16,"maxConcurrentInstances":16,"budgetCeiling":{"maxModelCalls":6,"maxToolCalls":8,"maxTotalTokens":20000,"maxOutputTokens":4000,"maxCostUsdMicros":0,"maxWallTimeMs":120000}},"outputContract":"text-v1","maxLoopIterations":8}`
 }
 
 func jsonQuote(s string) string {

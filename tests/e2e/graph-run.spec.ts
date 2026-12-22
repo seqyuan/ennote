@@ -230,7 +230,7 @@ test("a Graph Run of a local-Hero Task reaches a terminal verdict on the live Wo
         icon: "bot", color: "neutral",
         model: { ref: `${providerKey}/e2e-echo`, thinkingEffort: "default", fallbacks: [] },
         skills: [], authority: "read_only", permissionCeiling: "auto", allowedTools: ["read"],
-        context: { defaultMode: "task_only", allowedModes: ["task_only"], ownExecutionContinuity: "none" },
+        context: { defaultMode: "task_only", allowedModes: ["task_only"] },
         delegation: {
           admission: "auto_within_budget", allowedCallerKinds: ["host"], allowedStrategies: ["single"],
           maxInvocationsPerParentRun: 4, maxConcurrentInstances: 4,
@@ -364,7 +364,7 @@ test("a fork replays from a task without re-running its completed ancestor", asy
       icon: "bot", color: "neutral",
       model: { ref: `${providerKey}/e2e-echo`, thinkingEffort: "default", fallbacks: [] },
       skills: [], authority: "read_only", permissionCeiling: "auto", allowedTools: ["read"],
-      context: { defaultMode: "task_only", allowedModes: ["task_only"], ownExecutionContinuity: "none" },
+      context: { defaultMode: "task_only", allowedModes: ["task_only"] },
       delegation: {
         admission: "auto_within_budget", allowedCallerKinds: ["host"], allowedStrategies: ["single"],
         maxInvocationsPerParentRun: 4, maxConcurrentInstances: 4,

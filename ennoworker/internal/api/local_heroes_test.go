@@ -21,7 +21,7 @@ func localHeroPayload(handle string) map[string]any {
 		"permissionCeiling": "discuss",
 		"allowedTools":      []string{"read"},
 		"context": map[string]any{
-			"defaultMode": "task_only", "allowedModes": []string{"task_only"}, "ownExecutionContinuity": "none",
+			"defaultMode": "task_only", "allowedModes": []string{"task_only"},
 		},
 		"delegation": map[string]any{
 			"admission": "auto_within_budget", "allowedCallerKinds": []string{"host"},
