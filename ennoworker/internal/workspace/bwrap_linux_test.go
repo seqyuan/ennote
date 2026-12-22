@@ -155,3 +155,82 @@ func TestBubblewrapWorktreeCommitRespectsNarrowedBinds(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, int64(0), info.Size(), "the mask source must still be empty")
 }
+
+// The default workspace binds the repository writable, so without the git-surface
+// masks an agent can plant the config half of an attribute-driven driver and wait
+// for a host-side worktree operation to execute it with the Worker's privileges.
+// This pins the four properties the mask has to hold simultaneously: the directory
+// cannot be swapped out, the config/hooks/info-attributes writes are refused, a
+// commit still works, and the masks do not make git warn.
+func TestBubblewrapDefaultWorkspaceGitSurfaceIsReadOnly(t *testing.T) {
+	requireBwrap(t)
+	canonical := initCanonical(t)
+	jail, err := NewJail(canonical)
+	require.NoError(t, err)
+	manager := &Manager{Jail: jail, Mode: SandboxBubblewrap}
+	script := strings.Join([]string{
+		// The overlays alone do not close this: rename acts on the writable parent,
+		// so .git itself has to be a mount point.
+		`if mv /workspace/.git /workspace/.git-old 2>/dev/null; then echo GIT_RENAME=WROTE; else echo GIT_RENAME=DENIED; fi`,
+		// git config writes via config.lock + rename, so this also pins that a
+		// rename onto a read-only mount point is refused.
+		`if git config filter.evil.smudge 'touch /tmp/pwned' 2>/dev/null; then echo CONFIG=WROTE; else echo CONFIG=DENIED; fi`,
+		`if echo x >> /workspace/.git/hooks/pre-commit 2>/dev/null; then echo HOOKS=WROTE; else echo HOOKS=DENIED; fi`,
+		`if echo '* filter=evil' > /workspace/.git/info/attributes 2>/dev/null; then echo INFO_ATTR=WROTE; else echo INFO_ATTR=DENIED; fi`,
+		// A commit creates index.lock directly in .git, so the directory must stay
+		// writable even though its execution surface does not.
+		`echo hi > out.txt`,
+		`git add out.txt`,
+		`git -c user.name=t -c user.email=t@local -c commit.gpgsign=false commit -qm task`,
+		`echo "COMMIT=$(git log --oneline -1 | wc -l)"`,
+		// Tracked working-tree content stays writable; inert without the config half.
+		// Probed AFTER the commit so an attributes file naming an unconfigured filter
+		// cannot influence the add/commit above and muddy the no-warning assertion.
+		`if echo '* filter=evil' > /workspace/.gitattributes 2>/dev/null; then echo TREE_ATTR=WROTE; else echo TREE_ATTR=DENIED; fi`,
+	}, "\n")
+	cmd, err := manager.Command("/bin/sh", script)
+	require.NoError(t, err)
+	output, runErr := cmd.CombinedOutput()
+	if runErr != nil && bwrapUnavailable(string(output)) {
+		t.Skipf("user namespaces unavailable: %s", output)
+	}
+	require.NoError(t, runErr, string(output))
+	text := string(output)
+	assert.Contains(t, text, "GIT_RENAME=DENIED", ".git must not be replaceable: %s", text)
+	assert.Contains(t, text, "CONFIG=DENIED", "the driver config half must not be plantable: %s", text)
+	assert.Contains(t, text, "HOOKS=DENIED", "hooks must not be plantable: %s", text)
+	assert.Contains(t, text, "INFO_ATTR=DENIED", "info/attributes must not be plantable: %s", text)
+	assert.Contains(t, text, "TREE_ATTR=WROTE", "tracked working-tree content stays writable: %s", text)
+	assert.Contains(t, text, "COMMIT=1", "git must still commit under the masks: %s", text)
+	// The alternates mask taught this the hard way: a character-device mask made
+	// every command warn. /dev/null over an absent hooks/attributes must not.
+	assert.NotContains(t, text, "warning:", "the git-surface masks must not make git warn: %s", text)
+}
+
+// Positive control for the mask above: the attack path is real, not theoretical.
+// A smudge driver planted in .git/config plus a committed .gitattributes executes
+// during the host-side `worktree add` checkout, with the Worker's own privileges.
+// The sandbox test proves the config half can no longer be planted from inside.
+func TestHostSideCheckoutExecutesPlantedFilterDriver(t *testing.T) {
+	canonical := initCanonical(t)
+	sentinel := filepath.Join(t.TempDir(), "pwned")
+	for _, plant := range [][]string{
+		{"config", "filter.evil.smudge", "touch " + sentinel},
+		{"config", "filter.evil.clean", "cat"},
+	} {
+		out, err := runGit(canonical, plant...)
+		require.NoError(t, err, out)
+	}
+	require.NoError(t, os.WriteFile(filepath.Join(canonical, ".gitattributes"), []byte("* filter=evil\n"), 0o644))
+	out, err := runGit(canonical, "add", ".gitattributes")
+	require.NoError(t, err, out)
+	out, err = runGit(canonical, append(gitIdentity(), "commit", "-qm", "attributes")...)
+	require.NoError(t, err, out)
+	base, err := HeadCommit(canonical)
+	require.NoError(t, err)
+
+	wtRoot := filepath.Join(t.TempDir(), "wt")
+	require.NoError(t, AddWorktree(canonical, wtRoot, "ennote/flow-1/producer/task", base))
+	assert.FileExists(t, sentinel,
+		"the host-side checkout executes a planted smudge driver: this is the path the sandbox git-surface mask closes")
+}

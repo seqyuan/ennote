@@ -97,6 +97,40 @@ func buildBwrapArgsMode(m *Manager, readOnlyWorkspace bool) []string {
 	// inside the sandbox (a shell redirect bypasses the write-tool jail check).
 	args = append(args, "--tmpfs", "/workspace/.ennote")
 
+	// The default workspace binds the repository writable, so .git/config is
+	// agent-writable. Host-side worktree operations run with the Worker's own
+	// privileges, and hostGitOverrides cannot enumerate attribute-driven filter,
+	// merge and textconv drivers by name — so the planting surface is closed here
+	// rather than at the git invocation. The worktree path below already narrows
+	// the shared git dir, and a read-only workspace bind is read-only throughout.
+	if m.Worktree == nil && !readOnlyWorkspace {
+		gitDir := filepath.Join(m.Jail.Root(), ".git")
+		if info, err := os.Lstat(gitDir); err == nil && info.IsDir() {
+			// Self-bind: .git becomes a mount point so it cannot be renamed or
+			// unlinked out from under the read-only overlays below. Its contents
+			// stay writable because git creates index.lock, COMMIT_EDITMSG and
+			// friends directly in it, so a read-only .git would break every commit.
+			args = append(args, "--bind", gitDir, "/workspace/.git")
+			// info is bound as a DIRECTORY, not info/attributes as a file: git init
+			// always creates info/ (with exclude), and a read-only directory both
+			// refuses an attributes write and refuses creating the file at all.
+			// Masking the absent file with /dev/null instead made every git command
+			// warn about an inaccessible attributes path — the same lesson the
+			// alternates mask taught. info/exclude is host-owned, so read-only costs
+			// the agent nothing it legitimately writes.
+			for _, name := range []string{"config", "hooks", "info"} {
+				source := filepath.Join(gitDir, name)
+				if _, err := os.Lstat(source); err != nil {
+					// --ro-bind needs an existing source, and an absent path left
+					// unbound could be created from inside the sandbox. /dev/null
+					// still occupies the mount point and reads as no such file.
+					source = "/dev/null"
+				}
+				args = append(args, "--ro-bind", source, "/workspace/.git/"+name)
+			}
+		}
+	}
+
 	// Linked-worktree isolation: the worktree's .git file points at the shared
 	// git directory outside /workspace, so git needs it bound at its real host
 	// path. Bind it read-only and overlay writable only on the subpaths a

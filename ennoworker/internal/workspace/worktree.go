@@ -64,10 +64,11 @@ const hostGitTimeout = 2 * time.Minute
 // program: an unsigned worker merge is honest, a fake gpg.program would forge a
 // signature.
 //
-// Not covered: attribute-driven filter and merge drivers, which need a planted
-// .gitattributes as well as a config entry and cannot be enumerated by name.
-// Closing those belongs at the sandbox boundary — bind .git/config and .git/hooks
-// read-only in the default workspace, as the worktree mount already does.
+// Not covered here: attribute-driven filter, merge and textconv drivers, which
+// need a planted attributes file as well as a config entry and cannot be
+// enumerated by name. They are closed at the sandbox boundary instead: the
+// default workspace binds .git/config, .git/hooks and .git/info read-only
+// (buildBwrapArgsMode), as the worktree mount already does.
 var hostGitOverrides = []string{
 	"core.hooksPath=/dev/null",
 	"core.fsmonitor=false",

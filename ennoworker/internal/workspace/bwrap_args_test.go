@@ -227,6 +227,124 @@ func bindModeTmpfs(args []string, dest string) string {
 	return ""
 }
 
+// bindSource returns the host source of the last bind for dest, or "" when the
+// path is not bound. bindMode alone cannot show that an absent path was masked
+// with /dev/null rather than left unbound (and therefore creatable).
+func bindSource(args []string, dest string) string {
+	source := ""
+	for i := 0; i+2 < len(args); i++ {
+		if (args[i] == "--bind" || args[i] == "--ro-bind") && args[i+2] == dest {
+			source = args[i+1]
+		}
+	}
+	return source
+}
+
+// gitExecutionSurfaceNames are the planting points for attribute-driven drivers:
+// a driver needs a config entry AND an attributes file. info is bound as a whole
+// directory rather than info/attributes as a file, so the agent can neither write
+// nor create the attributes file. The working-tree .gitattributes stays writable —
+// it is tracked content, and without the config half it is inert.
+var gitExecutionSurfaceNames = []string{"config", "hooks", "info"}
+
+func TestBubblewrapDefaultWorkspaceMasksGitExecutionSurface(t *testing.T) {
+	root := t.TempDir()
+	gitDir := filepath.Join(root, ".git")
+	require.NoError(t, os.MkdirAll(filepath.Join(gitDir, "hooks"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Join(gitDir, "info"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(gitDir, "config"), []byte(""), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(gitDir, "info", "exclude"), []byte(""), 0o644))
+	manager, err := NewManager(root, t.TempDir(), "", SandboxBubblewrap)
+	require.NoError(t, err)
+
+	args := buildBwrapArgs(manager)
+	// The self-bind is what stops `mv .git .git-old` from replacing the whole
+	// directory out from under the read-only overlays: rename acts on the
+	// writable parent, so the overlays alone do not close it.
+	assert.Equal(t, "--bind", bindMode(args, "/workspace/.git"), ".git must be a mount point yet stay writable")
+	assert.Equal(t, gitDir, bindSource(args, "/workspace/.git"))
+	for _, name := range gitExecutionSurfaceNames {
+		dest := "/workspace/.git/" + name
+		assert.Equal(t, "--ro-bind", bindMode(args, dest), "%s must be read-only", name)
+		assert.Equal(t, filepath.Join(gitDir, name), bindSource(args, dest))
+	}
+	// A commit creates index.lock and COMMIT_EDITMSG directly in .git, so the
+	// directory itself must not be narrowed to read-only.
+	assert.Equal(t, "--bind", bindMode(args, "/workspace"))
+}
+
+func TestBubblewrapMasksAbsentGitExecutionPaths(t *testing.T) {
+	root := t.TempDir()
+	// A repository with no hooks dir and no info/attributes: leaving them unbound
+	// would let the agent create them, which is the hole the mask exists to close.
+	require.NoError(t, os.MkdirAll(filepath.Join(root, ".git"), 0o755))
+	manager, err := NewManager(root, t.TempDir(), "", SandboxBubblewrap)
+	require.NoError(t, err)
+
+	args := buildBwrapArgs(manager)
+	for _, name := range gitExecutionSurfaceNames {
+		dest := "/workspace/.git/" + name
+		assert.Equal(t, "--ro-bind", bindMode(args, dest), "%s must still be masked", name)
+		assert.Equal(t, "/dev/null", bindSource(args, dest), "an absent %s must be masked, not left creatable", name)
+	}
+}
+
+func TestBubblewrapSkipsGitSurfaceWhenNotADirectory(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		setup func(t *testing.T, root string)
+	}{
+		{"non-git workspace", func(t *testing.T, root string) {}},
+		{".git is a file (linked worktree or submodule)", func(t *testing.T, root string) {
+			require.NoError(t, os.WriteFile(filepath.Join(root, ".git"), []byte("gitdir: /elsewhere\n"), 0o644))
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			tc.setup(t, root)
+			manager, err := NewManager(root, t.TempDir(), "", SandboxBubblewrap)
+			require.NoError(t, err)
+			args := buildBwrapArgs(manager)
+			assert.Equal(t, "", bindMode(args, "/workspace/.git"))
+			for _, name := range gitExecutionSurfaceNames {
+				assert.Equal(t, "", bindMode(args, "/workspace/.git/"+name))
+			}
+		})
+	}
+}
+
+// A read-only workspace is already read-only throughout, so the writable self-bind
+// must NOT be added: it would hand inspection tools a writable .git.
+func TestBubblewrapReadOnlyWorkspaceAddsNoWritableGitBind(t *testing.T) {
+	root := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(root, ".git", "hooks"), 0o755))
+	manager, err := NewManager(root, t.TempDir(), "", SandboxBubblewrap)
+	require.NoError(t, err)
+
+	args := buildBwrapArgsMode(manager, true)
+	assert.Equal(t, "--ro-bind", bindMode(args, "/workspace"))
+	assert.Equal(t, "", bindMode(args, "/workspace/.git"))
+	for _, name := range gitExecutionSurfaceNames {
+		assert.Equal(t, "", bindMode(args, "/workspace/.git/"+name))
+	}
+}
+
+// The worktree path narrows the shared git dir itself, so the default-workspace
+// overlays must not also fire there.
+func TestBubblewrapWorktreePathSkipsDefaultGitSurface(t *testing.T) {
+	wtRoot := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(wtRoot, ".git"), 0o755))
+	jail, err := NewJail(wtRoot)
+	require.NoError(t, err)
+	g := filepath.Join(t.TempDir(), ".git")
+	require.NoError(t, os.MkdirAll(filepath.Join(g, "objects"), 0o755))
+	manager := &Manager{Jail: jail, Mode: SandboxBubblewrap, Worktree: &WorktreeMount{CommonDir: g}}
+
+	args := buildBwrapArgs(manager)
+	assert.Equal(t, "", bindMode(args, "/workspace/.git"))
+	assert.Equal(t, "--ro-bind", bindMode(args, g), "the worktree narrowing still applies")
+}
+
 // The reflog dir is normally present (the branch that owns it exists), but a
 // repository whose reflog was created without the branch's fan-out directory
 // still needs a writable ancestor: narrowing must not turn a committable
