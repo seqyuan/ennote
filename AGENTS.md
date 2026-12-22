@@ -108,8 +108,14 @@ Current design decisions must not conflict with this direction:
 
 - Never commit credentials, Provider keys, passwords, activation/reset codes,
   Connect Token plaintext, signing material, or decrypted user content.
-- `/docs/` and `/doc/` are local-only design/history directories in this
-  workspace. Do not force-add or push them.
+- Design plans under `docs/plans/` ARE committed: they are the design record a
+  change is reviewed against, and their status words must match the code (a plan
+  that says "pending" for shipped work is a defect, not history). Everything else
+  under `/docs/` and all of `/doc/` stays local-only — the roadmap, review
+  snapshots and working notes. Do not force-add or push those.
+- A committed plan records what was decided AND where implementation deviated from
+  it, with the reason. Do not quietly rewrite a plan to match the code: the
+  deviation is the useful part.
 - Keep roadmap priorities in the local roadmap and architecture invariants here.
   Do not treat temporary agent memory as a source of truth.
 

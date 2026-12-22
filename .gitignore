@@ -21,7 +21,8 @@ test-results/
 playwright-report/
 .auth/
 /out/
-/docs/
+/docs/*
+!/docs/plans/
 /doc/
 /worker/
 /.pi-subagents/
