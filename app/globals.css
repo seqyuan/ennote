@@ -2136,6 +2136,21 @@ html.dark .file-code .shiki span { color: var(--shiki-dark); }
 /* Advisory findings: publishable, but worth reading. Warning colour and normal
    weight so they never read as the blocking diagnostics above them. */
 .graph-publish-warnings { margin: 3px 0 0; padding-left: 16px; line-height: 1.4; color: var(--warning); font-weight: 400; }
+/* Fork preview: the report is the decision surface, so it reads before the confirm
+   button, and the re-run reasons are legible rather than hidden in a tooltip. */
+.graph-fork { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); font-size: var(--text-xs); }
+.graph-fork-title { font-weight: 700; }
+.graph-fork-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: end; margin-top: 4px; }
+.graph-fork-controls label { display: flex; flex-direction: column; gap: 2px; color: var(--text-muted); }
+.graph-fork-controls select { max-width: 160px; }
+.graph-fork-error { margin-top: 4px; color: var(--danger); }
+.graph-fork-report { margin-top: 6px; }
+.graph-fork-carried { display: flex; flex-wrap: wrap; gap: 6px; color: var(--success); }
+.graph-fork-handles { color: var(--text-muted); }
+.graph-fork-rerun { margin: 4px 0 0; padding-left: 16px; line-height: 1.5; }
+.graph-fork-task { font-weight: 700; }
+.graph-fork-reason { margin-left: 6px; color: var(--text-muted); }
+.graph-fork-note { margin: 6px 0; color: var(--text-muted); line-height: 1.4; }
 .global-hero-command-actions button.is-secondary { border: 1px solid var(--border); background: var(--bg-panel); color: var(--text); }
 /* Hero avatar: a themed glyph. The colour names are tokens, so the accent
    follows light/dark instead of freezing a hex value into the Hero file. */

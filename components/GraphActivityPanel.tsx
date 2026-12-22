@@ -7,6 +7,7 @@ import { nextExpandedRun } from "@/lib/graph-runs";
 import { apiFetch } from "@/lib/worker-api.client";
 import { ChevronRight, Workflow } from "lucide-react";
 import { GraphNodeInspector } from "@/components/GraphNodeInspector";
+import { GraphForkPanel } from "@/components/graphs/GraphForkPanel";
 import { useFlowRunArtifacts } from "@/hooks/useFlowRunArtifacts";
 import styles from "./GraphActivityPanel.module.css";
 import type { components } from "@/lib/worker-api.gen";
@@ -329,6 +330,15 @@ function RunCard({ run, nodes, expanded, onToggle, nodesLoading, onInspectRun, o
                 );
               })}
             </ul>
+          )}
+          {(state === "completed" || state === "failed") && run.sessionId && run.flowVersionId && (
+            <GraphForkPanel
+              sessionId={run.sessionId}
+              runId={run.runId ?? ""}
+              flowVersionId={run.flowVersionId}
+              handles={nodes.map((node) => node.handle ?? String(node.taskIndex ?? "")).filter(Boolean)}
+              onForked={onInspectRun}
+            />
           )}
         </div>
       )}
