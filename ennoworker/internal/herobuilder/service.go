@@ -311,7 +311,7 @@ func (s *Service) buildProposal(ctx context.Context, id, modelProfileID string, 
 	// to ask — never auto; that decision stays with the author in the form. The
 	// model usually pairs these correctly; this guarantees the invariant even when
 	// it does not.
-	if document.Authority == heroesource.AuthorityWriteWorkspace && document.PermissionCeiling == domain.PermissionDiscuss {
+	if document.Authority == domain.HeroAuthorityWriteWorkspace && document.PermissionCeiling == domain.PermissionDiscuss {
 		document.PermissionCeiling = domain.PermissionAsk
 		report("ceiling_adjusted", "permissionCeiling", "a write_workspace Hero cannot run under the read-only discuss ceiling; raised to ask")
 	}

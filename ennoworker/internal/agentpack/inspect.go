@@ -216,10 +216,8 @@ func (b *builder) analyseHeroes() error {
 			return fieldError(CodePackHeroInvalid, field+".path",
 				"digest Hero source %s: %v", path, err)
 		}
+		// normalizeAndValidate already defaults an omitted authority to read_only.
 		authority := string(document.Authority)
-		if authority == "" {
-			authority = string(heroesource.AuthorityReadOnly)
-		}
 		skills := make([]string, 0, len(document.Skills))
 		for _, skill := range document.Skills {
 			skills = append(skills, skill.ID)

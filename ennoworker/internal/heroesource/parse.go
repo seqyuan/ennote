@@ -29,53 +29,9 @@ type ModelBinding struct {
 	Fallbacks      []string              `json:"fallbacks" yaml:"fallbacks"`
 }
 
-// Authority is the Hero source-level write authority. It is deliberately not
-// domain.HeroAuthority: portable Hero files and the Worker API spell the
-// mutation authority "write_workspace", while the frozen HeroDefinition uses
-// "mutation".
-//
-// Authority is validated but never rewritten: Hero revisions are immutable and
-// digest-verified, so normalizing an existing field would change the digest of
-// revisions written before this type existed. Domain maps every accepted value
-// onto the internal vocabulary.
-type Authority string
-
-const (
-	AuthorityReadOnly       Authority = "read_only"
-	AuthorityWriteWorkspace Authority = "write_workspace"
-	// AuthorityMutation is the internal spelling, accepted for Heroes authored
-	// against the frozen HeroDefinition contract before "write_workspace" was
-	// documented. It carries exactly the same authority.
-	AuthorityMutation Authority = "mutation"
-)
-
-// Domain maps the source authority onto the internal Hero authority. An
-// omitted authority fails closed to read_only.
-func (a Authority) Domain() domain.HeroAuthority {
-	switch a {
-	case AuthorityWriteWorkspace, AuthorityMutation:
-		return domain.HeroAuthorityMutation
-	default:
-		return domain.HeroAuthorityReadOnly
-	}
-}
-
-// AdmissionDeny is the portable Hero-file spelling of a denied delegation
-// admission, as documented by the OpenAPI contract and emitted by the Hero
-// editor. The internal domain vocabulary spells the same state "denied"
-// (domain.DelegationDenied).
-const AdmissionDeny domain.DelegationAdmission = "deny"
-
-// AdmissionDomain maps a portable Hero-file admission onto the internal domain
-// vocabulary so a Hero authored with the documented wire value is enforced
-// exactly like one written with the internal spelling. Unrecognized values pass
-// through unchanged so fail-closed consumers still reject them.
-func AdmissionDomain(value domain.DelegationAdmission) domain.DelegationAdmission {
-	if value == AdmissionDeny {
-		return domain.DelegationDenied
-	}
-	return value
-}
+// Authority uses the single canonical vocabulary (domain.HeroAuthority):
+// read_only | write_workspace. There is no source-vs-domain mapping; the
+// pre-GA break removed the internal "mutation" alias.
 
 type SkillBinding struct {
 	ID   string               `json:"id" yaml:"id"`
@@ -116,7 +72,7 @@ type Document struct {
 	Color             string                `json:"color" yaml:"color"`
 	Model             ModelBinding          `json:"model" yaml:"model"`
 	Skills            []SkillBinding        `json:"skills" yaml:"skills"`
-	Authority         Authority             `json:"authority" yaml:"authority"`
+	Authority         domain.HeroAuthority  `json:"authority" yaml:"authority"`
 	PermissionCeiling domain.PermissionMode `json:"permissionCeiling" yaml:"permissionCeiling"`
 	AllowedTools      []string              `json:"allowedTools" yaml:"allowedTools"`
 	// AcceptanceKinds restricts which acceptance leaf kinds a Graph task may
@@ -249,11 +205,13 @@ func normalizeAndValidate(document *Document) error {
 	if document.Color == "" {
 		document.Color = "neutral"
 	}
-	// Authority is validated but never rewritten so SourceDigest stays stable
-	// across the introduction of the Authority type. An omitted value is
-	// accepted for legacy files and fails closed to read_only in Domain.
+	// An omitted authority fails closed to read_only. The pre-GA break removed
+	// the "mutation" alias; write_workspace is the only write spelling.
+	if document.Authority == "" {
+		document.Authority = domain.HeroAuthorityReadOnly
+	}
 	switch document.Authority {
-	case "", AuthorityReadOnly, AuthorityWriteWorkspace, AuthorityMutation:
+	case domain.HeroAuthorityReadOnly, domain.HeroAuthorityWriteWorkspace:
 	default:
 		return fmt.Errorf("unsupported Hero authority %q", document.Authority)
 	}

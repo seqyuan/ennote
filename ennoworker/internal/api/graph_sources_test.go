@@ -303,7 +303,7 @@ func graphHeroDocument(handle, modelRef string) *heroesource.Document {
 	return &heroesource.Document{
 		SchemaVersion: 1, Handle: handle, Name: "Hero",
 		Model:  heroesource.ModelBinding{Ref: modelRef, ThinkingEffort: domain.ThinkingDefault, Fallbacks: []string{}},
-		Skills: []heroesource.SkillBinding{}, Authority: heroesource.AuthorityReadOnly,
+		Skills: []heroesource.SkillBinding{}, Authority: domain.HeroAuthorityReadOnly,
 		PermissionCeiling: domain.PermissionDiscuss, AllowedTools: []string{"read"},
 		Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextTask,
 			AllowedModes: []domain.HeroContextMode{domain.HeroContextTask}, OwnExecutionContinuity: domain.HeroContinuityNone},
@@ -320,7 +320,7 @@ func graphHeroDocument(handle, modelRef string) *heroesource.Document {
 // Graph referencing it is a writer for the flow validator's writes-scope checks.
 func graphWriterHeroDocument(handle, modelRef string) *heroesource.Document {
 	document := graphHeroDocument(handle, modelRef)
-	document.Authority = heroesource.AuthorityWriteWorkspace
+	document.Authority = domain.HeroAuthorityWriteWorkspace
 	document.AllowedTools = []string{"read", "write"}
 	return document
 }

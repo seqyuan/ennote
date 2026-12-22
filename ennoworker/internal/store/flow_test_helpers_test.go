@@ -42,7 +42,7 @@ func setupFlowFixture(t *testing.T) (*sql.DB, *store.AgentFlowRunRepo, string, s
 		Description: "Flow task worker", Positioning: "Executes one task in a flow.",
 		Icon: "bot", Color: "neutral",
 		Model:  heroesource.ModelBinding{Ref: model.ID, ThinkingEffort: domain.ThinkingDefault, Fallbacks: []string{}},
-		Skills: []heroesource.SkillBinding{}, Authority: heroesource.AuthorityReadOnly,
+		Skills: []heroesource.SkillBinding{}, Authority: domain.HeroAuthorityReadOnly,
 		PermissionCeiling: domain.PermissionDiscuss, AllowedTools: []string{"read", "grep"},
 		// A Graph/flow task child always runs with task_only context, so a
 		// fixture Hero that only allows another mode would be frozen here and

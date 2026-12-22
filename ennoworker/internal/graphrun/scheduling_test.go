@@ -91,7 +91,7 @@ func TestServiceFreezeMatchesSharedReadOnlyClassifier(t *testing.T) {
 			Description: "Scheduling matrix hero", Positioning: "Scheduling matrix.",
 			Icon: "bot", Color: "neutral",
 			Model:  heroesource.ModelBinding{Ref: model.ID, ThinkingEffort: domain.ThinkingDefault, Fallbacks: []string{}},
-			Skills: []heroesource.SkillBinding{}, Authority: heroesource.AuthorityReadOnly,
+			Skills: []heroesource.SkillBinding{}, Authority: domain.HeroAuthorityReadOnly,
 			PermissionCeiling: domain.PermissionDiscuss, AllowedTools: allowed,
 			Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextTask,
 				AllowedModes: []domain.HeroContextMode{domain.HeroContextTask}, OwnExecutionContinuity: domain.HeroContinuityNone},

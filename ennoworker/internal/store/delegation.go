@@ -503,7 +503,7 @@ func validateFrozenDelegationHeroTx(ctx context.Context, tx *sql.Tx, input Creat
 		return fmt.Errorf("%w: Hero does not allow Host callers", ErrDelegationNotAuthorized)
 	}
 	switch definition.DelegationPolicy.Admission {
-	case domain.DelegationDenied:
+	case domain.DelegationDeny:
 		return fmt.Errorf("%w: Hero denies Host delegation", ErrDelegationNotAuthorized)
 	case domain.DelegationApprovalRequired:
 		if !input.AdmissionApproved {
@@ -520,10 +520,10 @@ func validateFrozenDelegationHeroTx(ctx context.Context, tx *sql.Tx, input Creat
 	if !strategyAllowed {
 		return fmt.Errorf("%w: Hero does not allow %s strategy", ErrDelegationNotAuthorized, input.Strategy)
 	}
-	if definition.Authority == domain.HeroAuthorityMutation && input.Strategy != domain.DelegationStrategySingle {
+	if definition.Authority == domain.HeroAuthorityWriteWorkspace && input.Strategy != domain.DelegationStrategySingle {
 		return fmt.Errorf("%w: mutation Heroes require the single mutation lane", ErrDelegationNotAuthorized)
 	}
-	if input.ExecutionMode == domain.DelegationExecutionBackground && definition.Authority == domain.HeroAuthorityMutation {
+	if input.ExecutionMode == domain.DelegationExecutionBackground && definition.Authority == domain.HeroAuthorityWriteWorkspace {
 		return fmt.Errorf("%w: mutation Heroes cannot run in background mode", ErrDelegationNotAuthorized)
 	}
 	if item.OutputContract == "" {

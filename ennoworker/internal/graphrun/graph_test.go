@@ -64,7 +64,7 @@ func newGraphRunFixture(t *testing.T) *graphRunFixture {
 	}
 }
 
-func (f *graphRunFixture) localHero(t *testing.T, handle string, authority heroesource.Authority, tools []string, prompt string) *heroesource.Document {
+func (f *graphRunFixture) localHero(t *testing.T, handle string, authority domain.HeroAuthority, tools []string, prompt string) *heroesource.Document {
 	t.Helper()
 	return &heroesource.Document{
 		SchemaVersion: 1, Handle: handle, Name: handle,
@@ -105,7 +105,7 @@ func (f *graphRunFixture) publish(t *testing.T, id string, fanOut bool, heroProm
 	t.Helper()
 	_, err := f.sources.CreateGraphFromDefinition(f.graph(id, fanOut))
 	require.NoError(t, err)
-	_, err = f.sources.CreateGraphHero(id, f.localHero(t, "reviewer", heroesource.AuthorityReadOnly, []string{"read", "grep"}, heroPrompt))
+	_, err = f.sources.CreateGraphHero(id, f.localHero(t, "reviewer", domain.HeroAuthorityReadOnly, []string{"read", "grep"}, heroPrompt))
 	require.NoError(t, err)
 	revision, err := f.sources.PublishGraphRevision(id)
 	require.NoError(t, err)
@@ -175,7 +175,7 @@ func TestServiceFlowFreezeUsesPublishedHeroBundle(t *testing.T) {
 	fixture.bind(t, "immutable-flow", revision.ID(), true)
 
 	// Editing the draft Hero after publish must not change this revision.
-	encoded, err := heroesource.Encode(fixture.localHero(t, "reviewer", heroesource.AuthorityReadOnly, []string{"read"}, "edited prompt"))
+	encoded, err := heroesource.Encode(fixture.localHero(t, "reviewer", domain.HeroAuthorityReadOnly, []string{"read"}, "edited prompt"))
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(filepath.Join(fixture.sources.GraphsDir(), "immutable-flow", "heroes", "reviewer", "hero.md"), encoded, 0o600))
 
@@ -225,7 +225,7 @@ func TestServiceRejectsFanOutOnWriterHero(t *testing.T) {
 	fixture := newGraphRunFixture(t)
 	_, err := fixture.sources.CreateGraphFromDefinition(fixture.graph("writer-fan", true))
 	require.NoError(t, err)
-	_, err = fixture.sources.CreateGraphHero("writer-fan", fixture.localHero(t, "reviewer", heroesource.AuthorityWriteWorkspace, []string{"read", "write"}, "writer"))
+	_, err = fixture.sources.CreateGraphHero("writer-fan", fixture.localHero(t, "reviewer", domain.HeroAuthorityWriteWorkspace, []string{"read", "write"}, "writer"))
 	require.NoError(t, err)
 	revision, err := fixture.sources.PublishGraphRevision("writer-fan")
 	require.NoError(t, err)

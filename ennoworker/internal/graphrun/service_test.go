@@ -48,7 +48,7 @@ func TestServiceFreezesFileNativeGraphRun(t *testing.T) {
 		SchemaVersion: 1, Handle: "reviewer", Name: "Reviewer", Description: "Reviews output",
 		Positioning: "Independent", Icon: "bot", Color: "neutral",
 		Model:  heroesource.ModelBinding{Ref: model.ID, ThinkingEffort: domain.ThinkingDefault, Fallbacks: []string{}},
-		Skills: []heroesource.SkillBinding{}, Authority: heroesource.AuthorityReadOnly,
+		Skills: []heroesource.SkillBinding{}, Authority: domain.HeroAuthorityReadOnly,
 		PermissionCeiling: domain.PermissionDiscuss, AllowedTools: []string{"read", "grep"},
 		Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextTask,
 			AllowedModes: []domain.HeroContextMode{domain.HeroContextTask}, OwnExecutionContinuity: domain.HeroContinuityNone},
@@ -69,7 +69,7 @@ func TestServiceFreezesFileNativeGraphRun(t *testing.T) {
 	_, err = sources.CreateGraphHero("pipeline", &heroesource.Document{
 		SchemaVersion: 1, Handle: "producer", Name: "Producer",
 		Model:  heroesource.ModelBinding{Ref: model.ID, ThinkingEffort: domain.ThinkingDefault, Fallbacks: []string{}},
-		Skills: []heroesource.SkillBinding{}, Authority: heroesource.AuthorityReadOnly,
+		Skills: []heroesource.SkillBinding{}, Authority: domain.HeroAuthorityReadOnly,
 		PermissionCeiling: domain.PermissionDiscuss, AllowedTools: []string{"read"},
 		Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextTask,
 			AllowedModes: []domain.HeroContextMode{domain.HeroContextTask}, OwnExecutionContinuity: domain.HeroContinuityNone},
@@ -196,7 +196,7 @@ func TestServiceFreezesGraphLocalHero(t *testing.T) {
 		SchemaVersion: 1, Handle: "local_reviewer", Name: "Local Reviewer",
 		Positioning: "Review", Icon: "bot", Color: "neutral",
 		Model:  heroesource.ModelBinding{Ref: model.ID, ThinkingEffort: domain.ThinkingDefault, Fallbacks: []string{}},
-		Skills: []heroesource.SkillBinding{}, Authority: heroesource.AuthorityReadOnly,
+		Skills: []heroesource.SkillBinding{}, Authority: domain.HeroAuthorityReadOnly,
 		PermissionCeiling: domain.PermissionDiscuss, AllowedTools: []string{"read", "grep"},
 		Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextTask,
 			AllowedModes: []domain.HeroContextMode{domain.HeroContextTask}, OwnExecutionContinuity: domain.HeroContinuityNone},
@@ -295,7 +295,7 @@ func newSkillGraphFixture(t *testing.T, globalSkills map[string]string) *skillGr
 	_, err = sources.CreateGraphHero("pinned", &heroesource.Document{
 		SchemaVersion: 1, Handle: "builder", Name: "Builder",
 		Model:  heroesource.ModelBinding{Ref: model.ID, ThinkingEffort: domain.ThinkingDefault, Fallbacks: []string{}},
-		Skills: []heroesource.SkillBinding{}, Authority: heroesource.AuthorityReadOnly,
+		Skills: []heroesource.SkillBinding{}, Authority: domain.HeroAuthorityReadOnly,
 		PermissionCeiling: domain.PermissionDiscuss, AllowedTools: []string{"read"},
 		Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextTask,
 			AllowedModes: []domain.HeroContextMode{domain.HeroContextTask}, OwnExecutionContinuity: domain.HeroContinuityNone},
@@ -564,7 +564,7 @@ func (f *localGraphRunFixture) localHero(handle, prompt string) *heroesource.Doc
 		SchemaVersion: 1, Handle: handle, Name: handle,
 		Positioning: "Review", Icon: "bot", Color: "neutral",
 		Model:  heroesource.ModelBinding{Ref: f.modelID, ThinkingEffort: domain.ThinkingDefault, Fallbacks: []string{}},
-		Skills: []heroesource.SkillBinding{}, Authority: heroesource.AuthorityReadOnly,
+		Skills: []heroesource.SkillBinding{}, Authority: domain.HeroAuthorityReadOnly,
 		PermissionCeiling: domain.PermissionDiscuss, AllowedTools: []string{"read", "grep"},
 		Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextTask,
 			AllowedModes: []domain.HeroContextMode{domain.HeroContextTask}, OwnExecutionContinuity: domain.HeroContinuityNone},
@@ -742,7 +742,7 @@ func TestStartFreezesDefinition(t *testing.T) {
 	}
 	_, _, err := fixture.sources.CreateGraphDefinition("qc", "QC")
 	require.NoError(t, err)
-	_, err = fixture.sources.CreateGraphHero("qc", fixture.localHero(t, "reviewer", heroesource.AuthorityReadOnly, []string{"read"}, "prompt"))
+	_, err = fixture.sources.CreateGraphHero("qc", fixture.localHero(t, "reviewer", domain.HeroAuthorityReadOnly, []string{"read"}, "prompt"))
 	require.NoError(t, err)
 	encoded, err := agentflow.DefinitionToYAML(definition)
 	require.NoError(t, err)

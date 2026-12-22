@@ -7,7 +7,6 @@ import (
 
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
 	"github.com/seqyuan/ennote/ennoworker/internal/graphrun"
-	"github.com/seqyuan/ennote/ennoworker/internal/heroesource"
 	"github.com/seqyuan/ennote/ennoworker/internal/store"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -29,7 +28,7 @@ func TestServiceFreezesTaskAcceptanceOntoTheNode(t *testing.T) {
 	_, err := fixture.sources.CreateGraphFromDefinition(definition)
 	require.NoError(t, err)
 	_, err = fixture.sources.CreateGraphHero("acceptance-flow",
-		fixture.localHero(t, "reviewer", heroesource.AuthorityReadOnly, []string{"read"}, "prompt"))
+		fixture.localHero(t, "reviewer", domain.HeroAuthorityReadOnly, []string{"read"}, "prompt"))
 	require.NoError(t, err)
 	revision, err := fixture.sources.PublishGraphRevision("acceptance-flow")
 	require.NoError(t, err)
@@ -72,7 +71,7 @@ func TestServiceFreezesHeroAcceptanceKindsOntoTheNode(t *testing.T) {
 
 	_, err := fixture.sources.CreateGraphFromDefinition(definition)
 	require.NoError(t, err)
-	hero := fixture.localHero(t, "reviewer", heroesource.AuthorityReadOnly, []string{"read"}, "prompt")
+	hero := fixture.localHero(t, "reviewer", domain.HeroAuthorityReadOnly, []string{"read"}, "prompt")
 	hero.AcceptanceKinds = []string{"json-valid"}
 	_, err = fixture.sources.CreateGraphHero("acceptance-kinds-flow", hero)
 	require.NoError(t, err)

@@ -28,7 +28,7 @@ func reportContractDocument(defaultRef string) *heroesource.Document {
 		Description: "Writes a report with a fixed shape.", Positioning: "Report shapes.",
 		Icon: "bot", Color: "neutral",
 		Model:  heroesource.ModelBinding{Ref: defaultRef, ThinkingEffort: domain.ThinkingDefault, Fallbacks: []string{}},
-		Skills: []heroesource.SkillBinding{}, Authority: heroesource.AuthorityReadOnly,
+		Skills: []heroesource.SkillBinding{}, Authority: domain.HeroAuthorityReadOnly,
 		PermissionCeiling: domain.PermissionDiscuss, AllowedTools: []string{"read"},
 		Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextTask,
 			AllowedModes:           []domain.HeroContextMode{domain.HeroContextTask},

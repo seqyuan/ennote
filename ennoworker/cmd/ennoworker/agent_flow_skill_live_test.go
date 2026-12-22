@@ -59,7 +59,7 @@ Your submit_result summary MUST begin with the exact token LIVE_SKILL_MARKER fol
 		Icon: "bot", Color: "neutral",
 		Model:             heroesource.ModelBinding{Ref: stack.ModelID, ThinkingEffort: domain.ThinkingDefault, Fallbacks: []string{}},
 		Skills:            []heroesource.SkillBinding{{ID: "live-marker", Mode: domain.HeroSkillPreload}},
-		Authority:         heroesource.AuthorityReadOnly,
+		Authority:         domain.HeroAuthorityReadOnly,
 		PermissionCeiling: domain.PermissionDiscuss, AllowedTools: []string{"read", "ls", "grep", "find"},
 		Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextTask,
 			AllowedModes: []domain.HeroContextMode{domain.HeroContextTask}, OwnExecutionContinuity: domain.HeroContinuityNone},

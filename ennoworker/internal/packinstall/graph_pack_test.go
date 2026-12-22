@@ -62,7 +62,7 @@ func TestFlowPackValidationBlocksUnsafeFanOut(t *testing.T) {
 	f := newFixture(t)
 	f.service.CheckAllowlistAllowsAll = true
 	hero := heroDocument(f.modelID, "qc-reviewer", "QC Reviewer")
-	hero.Authority = heroesource.AuthorityWriteWorkspace
+	hero.Authority = domain.HeroAuthorityWriteWorkspace
 	hero.AllowedTools = []string{"read", "write"}
 	encoded, err := heroesource.Encode(hero)
 	require.NoError(t, err)

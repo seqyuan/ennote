@@ -54,7 +54,7 @@ func TestDelegationHeroResolutionIsFileNativeAndDeterministic(t *testing.T) {
 		SchemaVersion: 1, Handle: "shared-reviewer", Name: "Global Reviewer",
 		Description: "Reviews output.", Positioning: "Independent", Icon: "bot", Color: "neutral",
 		Model:  heroesource.ModelBinding{Ref: modelID, ThinkingEffort: domain.ThinkingDefault, Fallbacks: []string{}},
-		Skills: []heroesource.SkillBinding{}, Authority: heroesource.AuthorityReadOnly,
+		Skills: []heroesource.SkillBinding{}, Authority: domain.HeroAuthorityReadOnly,
 		PermissionCeiling: domain.PermissionDiscuss, AllowedTools: []string{"read", "grep"},
 		Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextRoom,
 			AllowedModes: []domain.HeroContextMode{domain.HeroContextRoom}, OwnExecutionContinuity: domain.HeroContinuityNone},
@@ -96,7 +96,7 @@ func TestDelegationCreationEnforcesAdmissionKillSwitchAndBudget(t *testing.T) {
 		SchemaVersion: 1, Handle: "approval-reviewer", Name: "Approval",
 		Description: "Reviewer", Positioning: "Independent", Icon: "bot", Color: "neutral",
 		Model:  heroesource.ModelBinding{Ref: modelID, ThinkingEffort: domain.ThinkingDefault, Fallbacks: []string{}},
-		Skills: []heroesource.SkillBinding{}, Authority: heroesource.AuthorityReadOnly,
+		Skills: []heroesource.SkillBinding{}, Authority: domain.HeroAuthorityReadOnly,
 		PermissionCeiling: domain.PermissionDiscuss, AllowedTools: []string{"read", "grep"},
 		Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextRoom,
 			AllowedModes: []domain.HeroContextMode{domain.HeroContextRoom}, OwnExecutionContinuity: domain.HeroContinuityNone},
@@ -146,7 +146,7 @@ func TestDelegationCreationEnforcesAdmissionKillSwitchAndBudget(t *testing.T) {
 	// A denied Hero (admission=denied) is rejected even when approved.
 	deniedDoc := *document
 	deniedDoc.Handle = "denied-reviewer"
-	deniedDoc.Delegation.Admission = domain.DelegationDenied
+	deniedDoc.Delegation.Admission = domain.DelegationDeny
 	require.NoError(t, createFileHero(t, sources, &deniedDoc))
 	deniedResolved, err := (&store.DelegationRepo{DB: db, HeroSources: sources, Models: models}).
 		ResolveHeroForDelegation(ctx, session.ID, "denied-reviewer")

@@ -28,7 +28,7 @@ func TestGlobalHeroPublishRejectsRequiredArtifactsOnReadOnlyHero(t *testing.T) {
 	_, handler := heroServer(t)
 
 	document := heroDocument(t)
-	require.Equal(t, domain.HeroAuthorityReadOnly, document.Authority.Domain())
+	require.Equal(t, domain.HeroAuthorityReadOnly, document.Authority)
 	require.NotContains(t, document.AllowedTools, "publish_artifact")
 	document.ReportContract = requireArtifactsContract()
 	createHero(t, handler, document)
@@ -53,7 +53,7 @@ func TestGlobalHeroPublishAcceptsRequiredArtifactsWhenTheHeroMayPublish(t *testi
 	_, handler := heroServer(t)
 
 	document := heroDocument(t)
-	document.Authority = "mutation"
+	document.Authority = "write_workspace"
 	document.PermissionCeiling = domain.PermissionAuto
 	document.AllowedTools = []string{"read", "write", "publish_artifact"}
 	document.ReportContract = requireArtifactsContract()

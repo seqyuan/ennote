@@ -297,7 +297,7 @@ func admissionHeroDocument(modelID string) *heroesource.Document {
 		SchemaVersion: 1, Handle: "checker", Name: "Checker", Description: "Checks output",
 		Positioning: "Independent", Icon: "bot", Color: "neutral",
 		Model:  heroesource.ModelBinding{Ref: modelID, ThinkingEffort: domain.ThinkingDefault, Fallbacks: []string{}},
-		Skills: []heroesource.SkillBinding{}, Authority: heroesource.AuthorityReadOnly,
+		Skills: []heroesource.SkillBinding{}, Authority: domain.HeroAuthorityReadOnly,
 		PermissionCeiling: domain.PermissionDiscuss, AllowedTools: []string{"read"},
 		Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextTask,
 			AllowedModes: []domain.HeroContextMode{domain.HeroContextTask}, OwnExecutionContinuity: domain.HeroContinuityNone},

@@ -59,7 +59,7 @@ func forkServiceFixture(t *testing.T) (*Service, string, string, string) {
 		return &heroesource.Document{
 			SchemaVersion: 1, Handle: handle, Name: handle, Description: "task worker",
 			Model:  heroesource.ModelBinding{Ref: model.ID, ThinkingEffort: domain.ThinkingDefault, Fallbacks: []string{}},
-			Skills: []heroesource.SkillBinding{}, Authority: heroesource.AuthorityReadOnly,
+			Skills: []heroesource.SkillBinding{}, Authority: domain.HeroAuthorityReadOnly,
 			PermissionCeiling: domain.PermissionDiscuss, AllowedTools: []string{"read"},
 			Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextTask,
 				AllowedModes: []domain.HeroContextMode{domain.HeroContextTask}, OwnExecutionContinuity: domain.HeroContinuityNone},

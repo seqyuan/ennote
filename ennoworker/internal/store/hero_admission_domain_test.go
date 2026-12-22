@@ -11,22 +11,23 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestHeroAdmissionDenyMapsToDomainDenied pins the contract mismatch where the
-// portable Hero document (and the Hero editor) spell a denied delegation
-// admission "deny", while the frozen domain vocabulary spells it "denied". An
-// unresolved "deny" was silently treated as not-denied by the admission gate.
-func TestHeroAdmissionDenyMapsToDomainDenied(t *testing.T) {
+// TestHeroAdmissionDenyPassesThrough pins the single canonical spelling: the
+// portable Hero document, the Hero editor, and the frozen domain vocabulary all
+// spell a denied delegation admission "deny". The pre-GA break removed the
+// internal "denied" alias and the mapping function; the value must arrive at
+// the frozen definition unchanged so the admission gate rejects it.
+func TestHeroAdmissionDenyPassesThrough(t *testing.T) {
 	stack := newFileConfigStack(t)
 	document := &heroesource.Document{
 		SchemaVersion: 1, Handle: "deny-hero", Name: "Deny",
 		Description: "Denies delegation.", Positioning: "Independent", Icon: "bot", Color: "neutral",
 		Model:  heroesource.ModelBinding{Ref: stack.DefaultRef, ThinkingEffort: domain.ThinkingDefault, Fallbacks: []string{}},
-		Skills: []heroesource.SkillBinding{}, Authority: heroesource.AuthorityReadOnly,
+		Skills: []heroesource.SkillBinding{}, Authority: domain.HeroAuthorityReadOnly,
 		PermissionCeiling: domain.PermissionDiscuss, AllowedTools: []string{"read"},
 		Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextFresh,
 			AllowedModes: []domain.HeroContextMode{domain.HeroContextFresh}, OwnExecutionContinuity: domain.HeroContinuityNone},
-		// The literal wire value from the document/editor, not the mapped constant,
-		// so this test fails if the mapping is ever removed.
+		// The literal wire value from the document/editor, so this test fails if
+		// a mapping or alias is ever reintroduced.
 		Delegation: heroesource.DelegationPolicy{Admission: domain.DelegationAdmission("deny"),
 			AllowedCallerKinds: []string{"host"}, AllowedStrategies: []string{"single"},
 			MaxInvocationsPerParentRun: 1, MaxConcurrentInstances: 1,
@@ -37,5 +38,5 @@ func TestHeroAdmissionDenyMapsToDomainDenied(t *testing.T) {
 	definition, diagnostics := (&store.HeroDiscovery{Models: stack.ModelRepo}).ResolveDocument(context.Background(), document)
 	require.Empty(t, diagnostics)
 	require.NotNil(t, definition)
-	assert.Equal(t, domain.DelegationDenied, definition.DelegationPolicy.Admission)
+	assert.Equal(t, domain.DelegationDeny, definition.DelegationPolicy.Admission)
 }

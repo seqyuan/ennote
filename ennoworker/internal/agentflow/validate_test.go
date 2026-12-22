@@ -35,7 +35,7 @@ func newStubResolver() *stubResolver {
 	return &stubResolver{
 		heroDefs: map[string]domain.HeroDefinition{
 			"writer@1": {
-				Authority: domain.HeroAuthorityMutation, PermissionCeiling: domain.PermissionAuto,
+				Authority: domain.HeroAuthorityWriteWorkspace, PermissionCeiling: domain.PermissionAuto,
 				AllowedTools: []string{"read", "write", "exec"},
 				ContextPolicy: domain.HeroContextPolicy{
 					DefaultMode: domain.HeroContextTask, AllowedModes: []domain.HeroContextMode{domain.HeroContextTask},
@@ -814,7 +814,7 @@ func graphAdmissibleCeiling() domain.DelegationBudgetCeiling {
 
 func admissibleHeroDefinition() domain.HeroDefinition {
 	return domain.HeroDefinition{
-		Authority: domain.HeroAuthorityMutation, PermissionCeiling: domain.PermissionAuto,
+		Authority: domain.HeroAuthorityWriteWorkspace, PermissionCeiling: domain.PermissionAuto,
 		AllowedTools: []string{"read", "write"},
 		ContextPolicy: domain.HeroContextPolicy{
 			DefaultMode:  domain.HeroContextTask,

@@ -72,7 +72,7 @@ func TestDelegationAdmissionPolicyPromotesHeroApprovalAndHonorsKillSwitch(t *tes
 		SchemaVersion: 1, Handle: "approval-hero", Name: "Approval",
 		Description: "Requires delegation approval.", Positioning: "Independent", Icon: "bot", Color: "neutral",
 		Model:  heroesource.ModelBinding{Ref: modelID, ThinkingEffort: domain.ThinkingDefault, Fallbacks: []string{}},
-		Skills: []heroesource.SkillBinding{}, Authority: heroesource.AuthorityReadOnly,
+		Skills: []heroesource.SkillBinding{}, Authority: domain.HeroAuthorityReadOnly,
 		PermissionCeiling: domain.PermissionDiscuss, AllowedTools: []string{"read", "grep"},
 		Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextRoom,
 			AllowedModes: []domain.HeroContextMode{domain.HeroContextRoom}, OwnExecutionContinuity: domain.HeroContinuityNone},

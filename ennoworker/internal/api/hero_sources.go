@@ -61,7 +61,7 @@ func (s *Server) validateHeroPublish(r *http.Request, document *heroesource.Docu
 // errHeroValidationUnavailable when a dependency the check needs is missing,
 // which a caller surfaces as "unavailable" rather than "no problems".
 func validateHeroPublishDocument(ctx context.Context, sources *globalsource.Store, models *store.ModelRepo, skillCatalog func() map[string]string, document *heroesource.Document) error {
-	if document.Authority.Domain() == domain.HeroAuthorityReadOnly {
+	if document.Authority == domain.HeroAuthorityReadOnly {
 		for _, tool := range document.AllowedTools {
 			if domain.HeroToolRequiresMutation(tool) {
 				return fmt.Errorf("read-only Hero cannot include mutation tool %q", tool)

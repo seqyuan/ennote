@@ -63,7 +63,7 @@ func (d *HeroDiscovery) resolveDefinition(ctx context.Context, document *heroeso
 			ThinkingEffort: document.Model.ThinkingEffort, FallbackModelProfileIDs: fallbackIDs,
 			OverridableFields: []string{},
 		},
-		Skills: domain.HeroSkills{Entries: skills}, Authority: document.Authority.Domain(),
+		Skills: domain.HeroSkills{Entries: skills}, Authority: document.Authority,
 		PermissionCeiling: document.PermissionCeiling, AllowedTools: append([]string(nil), document.AllowedTools...),
 		// Frozen with the definition: the publish validator reads it to refuse a
 		// task that declared an acceptance kind this Hero does not produce.
@@ -73,7 +73,7 @@ func (d *HeroDiscovery) resolveDefinition(ctx context.Context, document *heroeso
 			OwnExecutionContinuity: document.Context.OwnExecutionContinuity,
 		},
 		DelegationPolicy: domain.HeroDelegationPolicy{
-			Admission:                  heroesource.AdmissionDomain(document.Delegation.Admission),
+			Admission:                  document.Delegation.Admission,
 			AllowedCallerKinds:         append([]string(nil), document.Delegation.AllowedCallerKinds...),
 			AllowedStrategies:          append([]string(nil), document.Delegation.AllowedStrategies...),
 			MaxInvocationsPerParentRun: document.Delegation.MaxInvocationsPerParentRun,

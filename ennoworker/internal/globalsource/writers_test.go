@@ -26,7 +26,7 @@ func writerTestHero(handle string) *heroesource.Document {
 		SchemaVersion: 1, Handle: handle, Name: "Pack Hero",
 		Model:             heroesource.ModelBinding{Ref: "provider/model", ThinkingEffort: domain.ThinkingDefault, Fallbacks: []string{}},
 		Skills:            []heroesource.SkillBinding{},
-		Authority:         heroesource.AuthorityReadOnly,
+		Authority:         domain.HeroAuthorityReadOnly,
 		PermissionCeiling: domain.PermissionDiscuss,
 		AllowedTools:      []string{"read"},
 		Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextTask,

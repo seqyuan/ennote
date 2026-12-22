@@ -487,7 +487,7 @@ paths:
         otherwise only fail on after the 201.
 
         Hero admission, per hero task: the Hero must resolve, and its delegation
-        must admit `auto_within_budget` (not `approval_required` or `denied`),
+        must admit `auto_within_budget` (not `approval_required` or `deny`),
         allow `task_only` context, allow the `host` caller kind and the `single`
         strategy; every `budgetCeiling` field must clear the delegation request
         minimum the Worker enforces when it creates a child Run (so
@@ -6330,7 +6330,7 @@ components:
       additionalProperties: false
       required: [admission, allowedCallerKinds, allowedStrategies, maxInvocationsPerParentRun, maxConcurrentInstances, budgetCeiling]
       properties:
-        admission: { type: string, enum: [denied, approval_required, auto_within_budget] }
+        admission: { type: string, enum: [deny, approval_required, auto_within_budget] }
         allowedCallerKinds:
           type: array
           uniqueItems: true
@@ -6403,7 +6403,7 @@ components:
           required: [entries]
           properties:
             entries: { type: array, items: { $ref: "#/components/schemas/HeroSkillEntry" } }
-        authority: { type: string, enum: [read_only, mutation] }
+        authority: { type: string, enum: [read_only, write_workspace] }
         permissionCeiling: { type: string, enum: [discuss, ask, auto] }
         allowedTools: { type: array, uniqueItems: true, items: { type: string } }
         acceptanceKinds:
@@ -7027,7 +7027,7 @@ components:
         handle: { type: string }
         displayName: { type: string }
         permissionCeiling: { type: string, enum: [discuss, ask, auto] }
-        authority: { type: string, enum: [read_only, mutation] }
+        authority: { type: string, enum: [read_only, write_workspace] }
     QuestionOption:
       type: object
       additionalProperties: false

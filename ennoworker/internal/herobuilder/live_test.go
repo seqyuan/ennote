@@ -142,7 +142,7 @@ func TestLiveDeepSeekHeroBuilderWriteRequest(t *testing.T) {
 	require.NotNil(t, thread.Proposal)
 	document := thread.Proposal.Document
 	t.Logf("write draft: authority=%s ceiling=%s tools=%v blockers=%+v", document.Authority, document.PermissionCeiling, document.AllowedTools, thread.Proposal.Diagnostics)
-	assert.Equal(t, heroesource.AuthorityWriteWorkspace, document.Authority)
+	assert.Equal(t, domain.HeroAuthorityWriteWorkspace, document.Authority)
 	assert.Equal(t, domain.PermissionAsk, document.PermissionCeiling, "the model must never pick auto; that decision belongs to the author")
 	assert.NoError(t, heroesource.ValidateForWrite(document))
 	assert.Empty(t, thread.Proposal.Diagnostics)

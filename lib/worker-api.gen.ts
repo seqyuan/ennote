@@ -349,7 +349,7 @@ export interface paths {
          *     otherwise only fail on after the 201.
          *
          *     Hero admission, per hero task: the Hero must resolve, and its delegation
-         *     must admit `auto_within_budget` (not `approval_required` or `denied`),
+         *     must admit `auto_within_budget` (not `approval_required` or `deny`),
          *     allow `task_only` context, allow the `host` caller kind and the `single`
          *     strategy; every `budgetCeiling` field must clear the delegation request
          *     minimum the Worker enforces when it creates a child Run (so
@@ -4304,7 +4304,7 @@ export interface components {
         };
         HeroDelegationPolicy: {
             /** @enum {string} */
-            admission: "denied" | "approval_required" | "auto_within_budget";
+            admission: "deny" | "approval_required" | "auto_within_budget";
             allowedCallerKinds: "host"[];
             allowedStrategies: ("single" | "parallel")[];
             maxInvocationsPerParentRun: number;
@@ -4354,7 +4354,7 @@ export interface components {
                 entries: components["schemas"]["HeroSkillEntry"][];
             };
             /** @enum {string} */
-            authority: "read_only" | "mutation";
+            authority: "read_only" | "write_workspace";
             /** @enum {string} */
             permissionCeiling: "discuss" | "ask" | "auto";
             allowedTools: string[];
@@ -4868,7 +4868,7 @@ export interface components {
             /** @enum {string} */
             permissionCeiling?: "discuss" | "ask" | "auto";
             /** @enum {string} */
-            authority?: "read_only" | "mutation";
+            authority?: "read_only" | "write_workspace";
         };
         QuestionOption: {
             id: string;

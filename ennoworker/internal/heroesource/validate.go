@@ -9,10 +9,10 @@ import (
 )
 
 // ValidateForWrite enforces the PortableHeroDocument write-time constraints
-// declared by contracts/openapi.yaml, except the authority spelling: the parsers
-// deliberately keep accepting the legacy "mutation" alias and an omitted value
-// (see normalizeAndValidate), and tightening that here would reject Hero files
-// that already exist. It is deliberately separate from normalizeAndValidate:
+// declared by contracts/openapi.yaml. Authority uses the single canonical
+// vocabulary (read_only | write_workspace); normalizeAndValidate rejects any
+// other spelling and defaults an omitted value to read_only.
+// It is deliberately separate from normalizeAndValidate:
 // normalizeAndValidate runs on the READ path (Parse, SourceDigest, Encode, and
 // every revision reader depend on it), so it must stay lenient enough to keep
 // loading pre-existing Hero files and already published revisions. Rejecting
@@ -45,7 +45,7 @@ func ValidateForWrite(document *Document) error {
 	}
 
 	switch document.Delegation.Admission {
-	case domain.DelegationAutoWithinBudget, domain.DelegationApprovalRequired, AdmissionDeny:
+	case domain.DelegationAutoWithinBudget, domain.DelegationApprovalRequired, domain.DelegationDeny:
 	default:
 		return fmt.Errorf("delegation.admission must be one of auto_within_budget, approval_required, deny")
 	}

@@ -428,7 +428,7 @@ func delegationAdmissionHook(delegations *store.DelegationRepo, sessionID string
 			if resolveErr != nil {
 				return agent.PreToolDecision{}, resolveErr
 			}
-			if !snapshot.DelegationEnabled || snapshot.Definition.DelegationPolicy.Admission == domain.DelegationDenied {
+			if !snapshot.DelegationEnabled || snapshot.Definition.DelegationPolicy.Admission == domain.DelegationDeny {
 				denial = fmt.Sprintf("Hero %q does not allow Host delegation", spec.Hero)
 				break
 			}
@@ -519,7 +519,7 @@ func (p *delegationAdmissionToolPolicy) BeforeToolBatch(ctx context.Context, bat
 			if resolveErr != nil {
 				return nil, resolveErr
 			}
-			if !snapshot.DelegationEnabled || snapshot.Definition.DelegationPolicy.Admission == domain.DelegationDenied {
+			if !snapshot.DelegationEnabled || snapshot.Definition.DelegationPolicy.Admission == domain.DelegationDeny {
 				denial = fmt.Sprintf("Hero %q does not allow Host delegation", spec.Hero)
 				break
 			}

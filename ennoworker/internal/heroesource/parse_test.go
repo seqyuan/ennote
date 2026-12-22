@@ -125,28 +125,29 @@ func TestParseValidatesHeroAuthority(t *testing.T) {
 	cases := []struct {
 		name      string
 		authority string
-		want      heroesource.Authority
-		domain    domain.HeroAuthority
+		want      domain.HeroAuthority
 	}{
-		{name: "read only", authority: "read_only", want: heroesource.AuthorityReadOnly, domain: domain.HeroAuthorityReadOnly},
-		{name: "write workspace", authority: "write_workspace", want: heroesource.AuthorityWriteWorkspace, domain: domain.HeroAuthorityMutation},
-		{name: "legacy mutation alias", authority: "mutation", want: heroesource.AuthorityMutation, domain: domain.HeroAuthorityMutation},
+		{name: "read only", authority: "read_only", want: domain.HeroAuthorityReadOnly},
+		{name: "write workspace", authority: "write_workspace", want: domain.HeroAuthorityWriteWorkspace},
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
 			document, err := heroesource.Parse([]byte(strings.Replace(validHeroMarkdown, "authority: read_only", "authority: "+test.authority, 1)))
 			require.NoError(t, err)
-			// Authority is preserved verbatim so an existing revision keeps its digest.
 			assert.Equal(t, test.want, document.Authority)
-			assert.Equal(t, test.domain, document.Authority.Domain())
 		})
 	}
 
-	// An omitted authority is tolerated for legacy files and fails closed.
+	// An omitted authority fails closed to read_only at normalization.
 	omitted, err := heroesource.Parse([]byte(strings.Replace(validHeroMarkdown, "authority: read_only\n", "", 1)))
 	require.NoError(t, err)
-	assert.Equal(t, heroesource.Authority(""), omitted.Authority)
-	assert.Equal(t, domain.HeroAuthorityReadOnly, omitted.Authority.Domain())
+	assert.Equal(t, domain.HeroAuthorityReadOnly, omitted.Authority)
+
+	// The pre-GA break removed the internal "mutation" spelling; only the
+	// canonical write_workspace is accepted.
+	_, err = heroesource.Parse([]byte(strings.Replace(validHeroMarkdown, "authority: read_only", "authority: mutation", 1)))
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "authority")
 
 	// Unknown values are rejected.
 	_, err = heroesource.Parse([]byte(strings.Replace(validHeroMarkdown, "authority: read_only", "authority: admin", 1)))
@@ -154,14 +155,13 @@ func TestParseValidatesHeroAuthority(t *testing.T) {
 	assert.Contains(t, err.Error(), "authority")
 }
 
-// TestHeroAuthorityIsDigestStable pins the compatibility invariant behind the
-// Authority type: parsing and re-encoding a Hero must not rewrite the authority
-// field, because ReadHeroRevision re-verifies the published digest.
+// TestHeroAuthorityIsDigestStable pins the publish/read cycle: parsing and
+// re-encoding a Hero must reproduce the same authority and digest, because
+// ReadHeroRevision re-verifies the published digest.
 func TestHeroAuthorityIsDigestStable(t *testing.T) {
 	sources := []string{
 		validHeroMarkdown,
 		strings.Replace(validHeroMarkdown, "authority: read_only", "authority: write_workspace", 1),
-		strings.Replace(validHeroMarkdown, "authority: read_only", "authority: mutation", 1),
 		strings.Replace(validHeroMarkdown, "authority: read_only\n", "", 1),
 	}
 	for _, source := range sources {

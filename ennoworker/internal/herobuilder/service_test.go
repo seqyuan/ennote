@@ -22,7 +22,7 @@ func validDocument(handle string) *heroesource.Document {
 		Icon: "bot", Color: "neutral",
 		Model:             heroesource.ModelBinding{Ref: "provider/model", ThinkingEffort: domain.ThinkingDefault, Fallbacks: []string{}},
 		Skills:            []heroesource.SkillBinding{},
-		Authority:         heroesource.AuthorityReadOnly,
+		Authority:         domain.HeroAuthorityReadOnly,
 		PermissionCeiling: domain.PermissionDiscuss,
 		AllowedTools:      []string{"read"},
 		Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextRoom,
@@ -227,7 +227,7 @@ func TestSendOverridesModelRef(t *testing.T) {
 
 func TestSendRaisesDiscussCeilingForAWritingHero(t *testing.T) {
 	document := validDocument("implementer")
-	document.Authority = heroesource.AuthorityWriteWorkspace
+	document.Authority = domain.HeroAuthorityWriteWorkspace
 	document.PermissionCeiling = domain.PermissionDiscuss
 	document.AllowedTools = []string{"read", "write"}
 	service, _ := newService(t, stubResponse(t, "Draft.", document))

@@ -162,7 +162,7 @@ func heroDocument(modelID, handle, name string, skills ...heroesource.SkillBindi
 		Positioning: "Independent", Icon: "bot", Color: "neutral",
 		Model:     heroesource.ModelBinding{Ref: modelID, ThinkingEffort: domain.ThinkingDefault, Fallbacks: []string{}},
 		Skills:    append([]heroesource.SkillBinding{}, skills...),
-		Authority: heroesource.AuthorityReadOnly, PermissionCeiling: domain.PermissionDiscuss,
+		Authority: domain.HeroAuthorityReadOnly, PermissionCeiling: domain.PermissionDiscuss,
 		AllowedTools: []string{"read", "grep"},
 		Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextTask,
 			AllowedModes: []domain.HeroContextMode{domain.HeroContextTask}, OwnExecutionContinuity: domain.HeroContinuityNone},

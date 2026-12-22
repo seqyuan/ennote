@@ -122,8 +122,8 @@ type HeroSkills struct {
 type HeroAuthority string
 
 const (
-	HeroAuthorityReadOnly HeroAuthority = "read_only"
-	HeroAuthorityMutation HeroAuthority = "mutation"
+	HeroAuthorityReadOnly       HeroAuthority = "read_only"
+	HeroAuthorityWriteWorkspace HeroAuthority = "write_workspace"
 )
 
 type HeroContextMode string
@@ -150,7 +150,7 @@ type HeroContextPolicy struct {
 type DelegationAdmission string
 
 const (
-	DelegationDenied           DelegationAdmission = "denied"
+	DelegationDeny             DelegationAdmission = "deny"
 	DelegationApprovalRequired DelegationAdmission = "approval_required"
 	DelegationAutoWithinBudget DelegationAdmission = "auto_within_budget"
 )

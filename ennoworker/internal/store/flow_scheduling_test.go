@@ -56,7 +56,7 @@ func TestFlowPublishResolverToolReadOnlyMatrix(t *testing.T) {
 // publishSchedulingHero publishes a file-native Hero with an explicit authority
 // and tool allowlist so publish-time scheduling can be exercised end to end.
 func publishSchedulingHero(t *testing.T, stack *fileConfigStack, handle string,
-	authority heroesource.Authority, tools []string) {
+	authority domain.HeroAuthority, tools []string) {
 	t.Helper()
 	document := &heroesource.Document{
 		SchemaVersion: 1, Handle: handle, Name: handle,
@@ -112,9 +112,9 @@ func fanOutFlow(id, heroRef string) *domain.FlowDefinition {
 func TestFlowPublishFanOutRequiresSharedReadOnlyClassifier(t *testing.T) {
 	ctx := context.Background()
 	stack := newFileConfigStack(t)
-	publishSchedulingHero(t, stack, "pure-reader", heroesource.AuthorityReadOnly,
+	publishSchedulingHero(t, stack, "pure-reader", domain.HeroAuthorityReadOnly,
 		[]string{"read", "ls", "grep", "find", "git_readonly", "ask_user"})
-	publishSchedulingHero(t, stack, "mcp-reader", heroesource.AuthorityReadOnly,
+	publishSchedulingHero(t, stack, "mcp-reader", domain.HeroAuthorityReadOnly,
 		[]string{"read", "mcp__server__read"})
 
 	validator := store.NewFlowValidator(store.FlowPublishOptions{

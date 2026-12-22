@@ -20,7 +20,7 @@ func acceptanceKindsHeroDocument(modelRef string, kinds []string) *heroesource.D
 		Description: "States which acceptance leaves it produces.", Positioning: "Independent",
 		Icon: "bot", Color: "neutral",
 		Model:  heroesource.ModelBinding{Ref: modelRef, ThinkingEffort: domain.ThinkingDefault, Fallbacks: []string{}},
-		Skills: []heroesource.SkillBinding{}, Authority: heroesource.AuthorityReadOnly,
+		Skills: []heroesource.SkillBinding{}, Authority: domain.HeroAuthorityReadOnly,
 		PermissionCeiling: domain.PermissionDiscuss, AllowedTools: []string{"read"},
 		AcceptanceKinds: kinds,
 		Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextTask,

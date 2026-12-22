@@ -303,7 +303,7 @@ func inlineHero(modelID string, thinking domain.ThinkingEffort, prompt string, t
 	return domain.HeroDefinition{
 		SchemaVersion: 1, HeroPrompt: prompt,
 		ModelBinding: domain.HeroModelBinding{Mode: domain.HeroModelFixed, ModelProfileID: modelID, ThinkingEffort: thinking, FallbackModelProfileIDs: []string{}, OverridableFields: []string{}},
-		Skills:       domain.HeroSkills{Entries: []domain.HeroSkillEntry{}}, Authority: domain.HeroAuthorityMutation,
+		Skills:       domain.HeroSkills{Entries: []domain.HeroSkillEntry{}}, Authority: domain.HeroAuthorityWriteWorkspace,
 		PermissionCeiling: domain.PermissionAsk, AllowedTools: unique(tools),
 		ContextPolicy:    domain.HeroContextPolicy{DefaultMode: domain.HeroContextTask, AllowedModes: []domain.HeroContextMode{domain.HeroContextTask}},
 		DelegationPolicy: domain.HeroDelegationPolicy{Admission: domain.DelegationAutoWithinBudget, AllowedCallerKinds: []string{"host"}, AllowedStrategies: []string{"single"}, MaxInvocationsPerParentRun: 16, MaxConcurrentInstances: 16, BudgetCeiling: domain.DelegationBudgetCeiling{MaxModelCalls: 4, MaxToolCalls: 16, MaxTotalTokens: 20000, MaxOutputTokens: 4000, MaxCostUSDMicros: 100000, MaxWallTimeMS: 120000}},

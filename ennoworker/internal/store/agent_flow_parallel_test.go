@@ -42,7 +42,7 @@ func setupParallelFixture(t *testing.T) (db *sql.DB, projectID string, readerVer
 	})
 	require.NoError(t, err)
 
-	newHero := func(handle string, authority heroesource.Authority, tools []string) string {
+	newHero := func(handle string, authority domain.HeroAuthority, tools []string) string {
 		document := &heroesource.Document{
 			SchemaVersion: 1, Handle: handle, Name: handle, Description: handle,
 			Positioning: handle, Icon: "bot", Color: "neutral",
@@ -60,7 +60,7 @@ func setupParallelFixture(t *testing.T) (db *sql.DB, projectID string, readerVer
 					MaxTotalTokens: 200000, MaxOutputTokens: 4000, MaxCostUSDMicros: 100000, MaxWallTimeMS: 1_800_000}},
 			OutputContract: "text-v1", MaxLoopIterations: 8, Prompt: "Execute one task.",
 		}
-		if authority == heroesource.AuthorityWriteWorkspace {
+		if authority == domain.HeroAuthorityWriteWorkspace {
 			document.PermissionCeiling = domain.PermissionAuto
 		}
 		_, _, err := stack.Sources.CreateHero(document)
@@ -69,8 +69,8 @@ func setupParallelFixture(t *testing.T) (db *sql.DB, projectID string, readerVer
 		require.NoError(t, err)
 		return handle + "@v000001"
 	}
-	readerID := newHero("par-reader", heroesource.AuthorityReadOnly, []string{"read", "grep"})
-	writerID := newHero("par-writer", heroesource.AuthorityWriteWorkspace, []string{"read", "grep", "write"})
+	readerID := newHero("par-reader", domain.HeroAuthorityReadOnly, []string{"read", "grep"})
+	writerID := newHero("par-writer", domain.HeroAuthorityWriteWorkspace, []string{"read", "grep", "write"})
 	testFlowSources, testFlowModels = stack.Sources, stack.ModelRepo
 	return db, project.ID, readerID, writerID
 }

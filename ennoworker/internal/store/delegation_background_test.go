@@ -65,7 +65,7 @@ func TestBackgroundMutationHeroDeniedAtomically(t *testing.T) {
 		SchemaVersion: 1, Handle: "mutator", Name: "Mutator", Description: "mutates",
 		Positioning: "Mutates files.", Icon: "bot", Color: "neutral",
 		Model:  heroesource.ModelBinding{Ref: modelID, ThinkingEffort: domain.ThinkingDefault, Fallbacks: []string{}},
-		Skills: []heroesource.SkillBinding{}, Authority: heroesource.AuthorityWriteWorkspace,
+		Skills: []heroesource.SkillBinding{}, Authority: domain.HeroAuthorityWriteWorkspace,
 		PermissionCeiling: domain.PermissionAsk, AllowedTools: []string{"write"},
 		Context: heroesource.ContextPolicy{DefaultMode: domain.HeroContextTask,
 			AllowedModes: []domain.HeroContextMode{domain.HeroContextTask}, OwnExecutionContinuity: domain.HeroContinuityNone},

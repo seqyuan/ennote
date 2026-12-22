@@ -82,7 +82,7 @@ func TestHeroDefinitionIsReadOnly(t *testing.T) {
 		},
 		{
 			name: "mutation authority with read-only tools",
-			hero: HeroDefinition{Authority: HeroAuthorityMutation,
+			hero: HeroDefinition{Authority: HeroAuthorityWriteWorkspace,
 				AllowedTools: []string{"read", "grep"}},
 			want: false,
 		},
