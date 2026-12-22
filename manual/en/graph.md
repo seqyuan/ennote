@@ -332,7 +332,7 @@ Recovery semantics:
   original fork instead of creating a duplicate; reusing the key with a different `fromTask` is
   rejected. Without the header, concurrent forks stay independent
 
-### After a provider cutoff: topping up resumes, switching models does not
+### After a provider cutoff: top up and resume, or switch models and fork (keeping only unchanged work)
 
 When a provider fails on a rate limit, timeout, authentication or unavailable credential, that is not
 a verdict on the task's product, so the node is **held** (still pending, but not dispatchable until
@@ -352,12 +352,34 @@ infra_hold:
 **After topping up**: even if the hold exhausted and the flow failed, `resume` still works — it accepts
 a failed state, does not replay completed checkpoints, and continues only the unfinished nodes.
 
-**After switching models: continuing is not currently possible.** Resume only resets state and
-restarts the orchestrator; it does not re-resolve configuration. A fork's body carries only
-`fromTask` — it is replay/what-if, **not a parameter override**, and reuses the frozen plan verbatim.
-The model is bound to the frozen Hero revision, so switching models means a new Hero revision, a new
-Graph revision and a **new run**: completed checkpoints do not carry over. To keep the work already
-done, resume on the same revision (top up or fix the credential first) rather than switching models.
+**After switching models: partial continuation, not lossless.** Resume does not re-resolve
+configuration, so switching models goes through a fork: change the Hero's model, publish a new Hero
+revision, publish a new Graph revision, then fork onto that revision.
+
+```bash
+# First see what would be kept and what would re-run (read-only: no run, no spend)
+GET /v1/sessions/{sessionID}/graph-runs/{runID}/fork-preview?fromTask=report&toRevision=v000002
+
+# Then fork, once you agree
+POST /v1/sessions/{sessionID}/graph-runs/{runID}/fork
+{"fromTask": "report", "toRevision": "v000002"}
+```
+
+**The carry rule is "execution identity unchanged"**: Hero revision, the frozen Hero definition
+(**including its model binding**), pinned Skill content, resolved goal, budget, acceptance clauses,
+scheduler class and fan-out instance count. All equal carries the checkpoint; any difference re-runs it.
+
+So **switching models re-runs every task using that Hero**. If the whole graph shares one Hero, nothing
+is kept. This is partial continuation, not lossless model switching — the preview tells you exactly
+what re-runs and why.
+
+When equality cannot be established the task re-runs: re-running costs tokens, carrying wrong
+provenance is not recoverable.
+
+vars/inputs overrides are still refused: an ancestor's goal was resolved against the frozen inputs, and
+changing them while inheriting its completed state would break the audit chain the fork preserves. The
+target's task set wins (tasks may be added or dropped), matched by handle. One `Idempotency-Key` is bound
+to (source run, fromTask, target revision); reusing it against a different target is refused.
 
 ## Reading a run
 

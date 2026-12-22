@@ -294,7 +294,7 @@ PUT /v1/projects/{projectID}/graph-bindings/{graphID}
 - fork 请求可携带 `Idempotency-Key` 头：用同一个 key 重试会返回原来的 fork，不会重复创建；
   同一个 key 换 `fromTask` 会被拒绝。不带这个头时，并发 fork 相互独立
 
-### 断供之后：充值可以续跑，换模型不行
+### 断供之后：充值走 resume，换模型走 fork（只保留身份未变的工作）
 
 Provider 因为限流、超时、认证或凭据不可用而失败时，那不是对任务产出的裁决，所以节点被
 **hold**（保持 pending 但到 `resume_at` 才可派发），带退避重试，且**不消耗产品 retry 预算**。
@@ -312,11 +312,30 @@ infra_hold:
 **充值后**：即使 hold 已耗尽、flow 已失败，`resume` 仍然可用——它接受 failed 状态，
 已完成的 checkpoint 不重放，只续跑未完成节点。
 
-**换模型后：目前不能续跑。** resume 只重置状态并重启编排器，不重新解析配置；
-fork 的请求体只有 `fromTask`，是重放/what-if，**不是参数覆盖**，冻结计划逐字复用。
-模型绑定在冻结的 Hero revision 上，所以换模型意味着换 Hero revision、换 Graph revision、
-起一个**新 run**——已完成的 checkpoint 不会带过去。要保留已完成的工作，就在同一 revision 上
-resume（先充值或修好凭据），而不是换模型。
+**换模型后：可以部分续跑，不是无损。** resume 不重新解析配置，所以换模型要走 fork：
+改 Hero 的模型 → 发布新 Hero revision → 发布新 Graph revision，然后 fork 到那个 revision。
+
+```bash
+# 先看会保留什么、会重跑什么（只读，不创建 run、不花钱）
+GET /v1/sessions/{sessionID}/graph-runs/{runID}/fork-preview?fromTask=report&toRevision=v000002
+
+# 确认后再 fork
+POST /v1/sessions/{sessionID}/graph-runs/{runID}/fork
+{"fromTask": "report", "toRevision": "v000002"}
+```
+
+**携带规则是「执行身份未变」**：Hero revision、冻结的 Hero 定义（**含模型绑定**）、
+钉住的 Skill 内容、解析后的 goal、预算、验收条款、调度类别、fan_out 实例数——
+全部相等才携带该 checkpoint，任一不等就重跑。
+
+所以**换模型会重跑用到那个 Hero 的所有 Task**。若整张图共用一个 Hero，换模型后
+什么都保留不了。这是「部分续跑」，不是「换模型无损」——预览会明确告诉你哪些重跑、为什么。
+
+判不了相等就重跑：重跑只花 token，携带错误的溯源无法挽回。
+
+vars/inputs 仍然不接受覆盖：祖先的 goal 已按冻结输入解析，改它同时继承其完成状态
+会破坏 fork 要保全的审计链。目标任务集为准（可增删 Task），按 handle 匹配。
+同一个 `Idempotency-Key` 绑定 (源 run, fromTask, 目标 revision)，换目标复用同 key 会被拒。
 
 ## 读一次运行
 
