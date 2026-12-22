@@ -172,7 +172,7 @@ func (c *OrchestratorChildren) CreateTaskChild(ctx context.Context, parentRunID,
 		ParentToolCallID: toolCallID,
 		Strategy:         domain.DelegationStrategySingle,
 		Items:            []CreateDelegationItemInput{item},
-	})
+	}, nil) // flow-local Heroes have no global kill-switch entry
 	if err != nil {
 		if errors.Is(err, ErrDelegationNotAuthorized) {
 			return agentflow.ChildInfo{}, fmt.Errorf("%w: %w: create task delegation group",

@@ -217,6 +217,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /v1/global-heroes/{heroID}/publish", s.publishGlobalHero)
 	mux.HandleFunc("POST /v1/global-heroes/{heroID}/archive", s.archiveGlobalHero)
 	mux.HandleFunc("POST /v1/global-heroes/{heroID}/restore", s.restoreGlobalHero)
+	mux.HandleFunc("GET /v1/global-heroes/{heroID}/delegation", s.getHeroDelegation)
+	mux.HandleFunc("POST /v1/global-heroes/{heroID}/delegation", s.setHeroDelegation)
 	mux.HandleFunc("POST /v1/global-heroes/builder/threads", s.createHeroBuilderThread)
 	mux.HandleFunc("GET /v1/global-heroes/builder/threads/{threadID}", s.getHeroBuilderThread)
 	mux.HandleFunc("DELETE /v1/global-heroes/builder/threads/{threadID}", s.deleteHeroBuilderThread)

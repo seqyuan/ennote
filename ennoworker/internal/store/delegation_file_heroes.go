@@ -36,11 +36,16 @@ func (r *DelegationRepo) resolveFileHeroForDelegation(ctx context.Context, sessi
 		return nil, fmt.Errorf("resolve Hero revision")
 	}
 	_ = projectID // file Heroes are global; no project scoping in V2 delegation
+	control, err := r.HeroSources.HeroDelegationControl(handle)
+	if err != nil {
+		return nil, fmt.Errorf("read delegation control for %q: %w", handle, err)
+	}
 	return &DelegationHeroSnapshot{
 		HeroID:            handle,
 		VersionID:         handle + "@" + revision.ID(),
 		Scope:             domain.HeroScopeGlobal,
 		Definition:        *definition,
-		DelegationEnabled: true,
+		DelegationEnabled: control.Enabled,
+		DelegationEpoch:   control.Epoch,
 	}, nil
 }

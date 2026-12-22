@@ -373,6 +373,7 @@ const (
 	ErrorReportContractViolation         ErrorCode = "report_contract_violation"
 	ErrorDelegationBudgetExceeded        ErrorCode = "delegation_budget_exceeded"
 	ErrorDelegationNotAuthorized         ErrorCode = "delegation_not_authorized"
+	ErrorHeroDelegationRevoked           ErrorCode = "hero_delegation_revoked"
 	ErrorDelegationGenerationConflict    ErrorCode = "delegation_generation_conflict"
 	ErrorDelegationDagInvalid            ErrorCode = "delegation_dag_invalid"
 	ErrorDelegationRetryIneligible       ErrorCode = "delegation_retry_ineligible"

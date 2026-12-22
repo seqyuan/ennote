@@ -4,7 +4,7 @@
 # ErrorCode constants, and literal envelope codes. Do not edit by hand: run
 # `npm run generate:error-codes` and commit the diff, which makes a vocabulary
 # change visible in review instead of at runtime.
-# 303 codes.
+# 306 codes.
 active_runs_unavailable
 approval_checkpoint_invalid
 approval_conflict
@@ -122,6 +122,9 @@ hero_builder_thread_not_found
 hero_builder_unavailable
 hero_catalog_failed
 hero_create_failed
+hero_delegation_control_failed
+hero_delegation_control_invalid
+hero_delegation_revoked
 hero_delete_failed
 hero_document_required
 hero_invalid

@@ -104,6 +104,8 @@ func (s *Server) writeDelegationError(w http.ResponseWriter, r *http.Request, er
 		writeError(w, r, http.StatusAccepted, "delegation_retry_budget_approval_required", err.Error(), false)
 	case domain.ErrorDelegationNotAuthorized:
 		writeError(w, r, http.StatusForbidden, "delegation_not_authorized", err.Error(), false)
+	case domain.ErrorHeroDelegationRevoked:
+		writeError(w, r, http.StatusForbidden, "hero_delegation_revoked", err.Error(), false)
 	case domain.ErrorDelegationBudgetExceeded:
 		writeError(w, r, http.StatusConflict, "delegation_budget_exceeded", err.Error(), false)
 	default:

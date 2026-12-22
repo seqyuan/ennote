@@ -230,6 +230,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/global-heroes/{heroID}/delegation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                heroID: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read the delegation kill-switch state for a global Hero
+         * @description Reports whether Host delegation is enabled, the current revocation epoch, and how many delegated children of this Hero are still non-terminal. The count is informational: cancelling running children goes through cancelDelegationGroup, not the switch. A Hero without a control entry is enabled at epoch 0.
+         */
+        get: operations["getHeroDelegation"];
+        put?: never;
+        /**
+         * Flip the delegation kill switch for a global Hero
+         * @description Disabling immediately blocks new Host-delegated children, including parents holding an older frozen snapshot (hero_delegation_revoked). Re-enabling bumps the epoch so only snapshots frozen afterwards are admitted again; writing the same value is idempotent and does not bump the epoch. Direct @hero invocation is unaffected: the switch governs Host-initiated private delegation only. The state lives in agents/heroes/.control/delegation.json, never in hero.md.
+         */
+        post: operations["setHeroDelegation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/global-heroes/builder/threads": {
         parameters: {
             query?: never;
@@ -3864,6 +3890,14 @@ export interface components {
             heroId: string;
             archived: boolean;
         };
+        GlobalHeroDelegationState: {
+            heroId: string;
+            enabled: boolean;
+            /** @description Revocation epoch: increments on every actual flip of the switch. A frozen delegation snapshot is admitted only while the switch is enabled and its epoch equals the current one. */
+            epoch: number;
+            /** @description Non-terminal delegated children of this Hero (informational) */
+            activeDelegationItems: number;
+        };
         GraphArchiveState: {
             graphId: string;
             archived: boolean;
@@ -5963,6 +5997,65 @@ export interface operations {
             };
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    getHeroDelegation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                heroID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delegation control state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["GlobalHeroDelegationState"];
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    setHeroDelegation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                heroID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Delegation control state after the write */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["GlobalHeroDelegationState"];
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
         };
     };
     createHeroBuilderThread: {

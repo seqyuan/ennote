@@ -558,6 +558,18 @@ func TestContractSamples(t *testing.T) {
 		method: http.MethodGet, route: "/v1/global-heroes/{heroID}", auth: true,
 		values: map[string]string{"heroID": "reviewer"}, status: http.StatusOK,
 	})
+	// Kill switch: the default state (no control entry) and one actual flip.
+	// Neither response carries an id or timestamp stand-in, so recording them
+	// here does not renumber the samples below.
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/global-heroes/{heroID}/delegation", auth: true,
+		values: map[string]string{"heroID": "reviewer"}, status: http.StatusOK,
+	})
+	samples.record(contractSampleRequest{
+		method: http.MethodPost, route: "/v1/global-heroes/{heroID}/delegation", auth: true,
+		values: map[string]string{"heroID": "reviewer"},
+		body:   map[string]any{"enabled": false}, status: http.StatusOK,
+	})
 	createdGraph := samples.record(contractSampleRequest{
 		method: http.MethodPost, route: "/v1/graphs", auth: true,
 		body: map[string]any{"id": "qc", "name": "QC"}, status: http.StatusCreated,

@@ -170,4 +170,9 @@ export const settingsHeroesZh: Record<string, string> = {
   "settings.heroes.builder.diag.unsupported_field_stripped": "已移除表单无法编辑的字段",
   "settings.heroes.builder.diag.publish_model_unresolved": "发布时模型将无法解析",
   "settings.heroes.builder.diag.publish_blocked": "发布将被拒绝",
+  "settings.heroes.delegation.title": "Host 委派",
+  "settings.heroes.delegation.enable": "允许 Host 委派此 Hero",
+  "settings.heroes.delegation.hint": "关闭后立即阻止新的委派子 Run（包括持有旧冻结快照的父 Run）。直接 @ 仍然可用；在跑的子 Run 不会被取消。",
+  "settings.heroes.delegation.meta": "撤销 epoch {epoch} · {active} 个在跑委派子 Run",
+  "settings.heroes.delegation.disabledBanner": "Host 不可委派此 Hero；直接 @ 仍然可用。",
 };

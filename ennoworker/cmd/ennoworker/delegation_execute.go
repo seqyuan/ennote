@@ -404,7 +404,12 @@ func delegationAdmissionHook(delegations *store.DelegationRepo, sessionID string
 			if resolveErr != nil {
 				return agent.PreToolDecision{}, resolveErr
 			}
-			if !snapshot.DelegationEnabled || snapshot.Definition.DelegationPolicy.Admission == domain.DelegationDeny {
+			if !snapshot.DelegationEnabled {
+				denial = fmt.Sprintf("Hero %q delegation is disabled by the kill switch", spec.Hero)
+				denialCode = string(domain.ErrorHeroDelegationRevoked)
+				break
+			}
+			if snapshot.Definition.DelegationPolicy.Admission == domain.DelegationDeny {
 				denial = fmt.Sprintf("Hero %q does not allow Host delegation", spec.Hero)
 				break
 			}
@@ -488,7 +493,12 @@ func (p *delegationAdmissionToolPolicy) BeforeToolBatch(ctx context.Context, bat
 			if resolveErr != nil {
 				return nil, resolveErr
 			}
-			if !snapshot.DelegationEnabled || snapshot.Definition.DelegationPolicy.Admission == domain.DelegationDeny {
+			if !snapshot.DelegationEnabled {
+				denial = fmt.Sprintf("Hero %q delegation is disabled by the kill switch", spec.Hero)
+				denialCode = string(domain.ErrorHeroDelegationRevoked)
+				break
+			}
+			if snapshot.Definition.DelegationPolicy.Admission == domain.DelegationDeny {
 				denial = fmt.Sprintf("Hero %q does not allow Host delegation", spec.Hero)
 				break
 			}
@@ -633,6 +643,7 @@ func (p *agentExecutorDelegationProvider) ExecuteDelegation(ctx context.Context,
 		}
 		heroMeta.Handle = r.spec.Hero
 		heroMeta.DisplayName = r.spec.Hero
+		heroMeta.DelegationEpoch = r.snapshot.DelegationEpoch
 		items[i] = store.CreateDelegationItemInput{
 			Name:           r.spec.Name,
 			HeroVersionID:  r.snapshot.VersionID,

@@ -25,6 +25,9 @@ var (
 	ErrDelegationBudgetReserved  = errors.New("delegation budget already reserved")
 	ErrDelegationNoOwnedChildren = errors.New("parent owns no non-terminal children")
 	ErrDelegationNotAuthorized   = errors.New("delegation is not authorized")
+	// ErrHeroDelegationRevoked marks a delegation refused by the kill switch:
+	// the Hero is disabled, or the frozen snapshot predates the current epoch.
+	ErrHeroDelegationRevoked     = errors.New("hero_delegation_revoked")
 	ErrDelegationHeroUnavailable = errors.New("delegation Hero is unavailable")
 	ErrDelegationAttemptNotFound = errors.New("delegation attempt not found")
 )
@@ -106,6 +109,9 @@ type DelegationHeroSnapshot struct {
 	ProjectID         *string
 	Definition        domain.HeroDefinition
 	DelegationEnabled bool
+	// DelegationEpoch is the kill-switch epoch observed when this snapshot was
+	// resolved; it is frozen into the item meta and re-checked at creation.
+	DelegationEpoch int
 }
 
 // ResolveHeroForDelegation resolves a handle inside the Session's project
@@ -117,6 +123,20 @@ func (r *DelegationRepo) ResolveHeroForDelegation(ctx context.Context, sessionID
 		return nil, ErrDelegationHeroUnavailable
 	}
 	return r.resolveFileHeroForDelegation(ctx, sessionID, handle)
+}
+
+// ActiveDelegationItemCount counts non-terminal child Runs delegated to a
+// global Hero handle (the object-id prefix of the frozen version ref). It is
+// informational: the kill switch response reports it so the operator can see
+// what is still running; cancelling those children goes through the existing
+// group cancel endpoint, not the switch.
+func (r *DelegationRepo) ActiveDelegationItemCount(ctx context.Context, handle string) (int, error) {
+	var count int
+	err := r.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM delegation_items i
+		JOIN agent_runs ar ON ar.id=i.child_run_id
+		WHERE substr(i.hero_version_id,1,instr(i.hero_version_id,'@')-1)=?
+		  AND ar.status IN `+nonTerminalRunStatusesSQL+``, handle).Scan(&count)
+	return count, err
 }
 
 // DelegationToolCallApproved reports whether user approval covered this exact
@@ -157,7 +177,7 @@ func (r *DelegationRepo) CreateGroup(ctx context.Context, input CreateDelegation
 		return nil, err
 	}
 	defer tx.Rollback()
-	group, _, err := createDelegationGroupTx(ctx, tx, input)
+	group, _, err := createDelegationGroupTx(ctx, tx, input, r.HeroSources)
 	if err != nil {
 		return nil, err
 	}
@@ -189,7 +209,7 @@ func columnExists(ctx context.Context, tx *sql.Tx, table, column string) (bool, 
 
 // createDelegationGroupTx creates one delegation group and its items.
 func createDelegationGroupTx(ctx context.Context, tx *sql.Tx,
-	input CreateDelegationGroupInput) (*domain.DelegationGroup, []domain.DelegationItem, error) {
+	input CreateDelegationGroupInput, heroSources *globalsource.Store) (*domain.DelegationGroup, []domain.DelegationItem, error) {
 	if strings.TrimSpace(input.ParentRunID) == "" || strings.TrimSpace(input.ParentToolCallID) == "" {
 		return nil, nil, fmt.Errorf("parent run and tool call ids are required")
 	}
@@ -265,7 +285,7 @@ func createDelegationGroupTx(ctx context.Context, tx *sql.Tx,
 		if strings.TrimSpace(item.HeroVersionID) == "" {
 			return nil, nil, fmt.Errorf("delegation item %s requires a Hero version", name)
 		}
-		if err := validateDelegationHeroTx(ctx, tx, input, &item, proposedByHero); err != nil {
+		if err := validateDelegationHeroTx(ctx, tx, input, &item, proposedByHero, heroSources); err != nil {
 			return nil, nil, fmt.Errorf("delegation item %s: %w", name, err)
 		}
 		if len(item.AssignmentJSON) == 0 {
@@ -465,11 +485,11 @@ func validateTaskTopologyTx(items []CreateDelegationItemInput) error {
 // run against the frozen definition and invocation limits count prior
 // invocations by the frozen object id, never from global hero tables.
 func validateDelegationHeroTx(ctx context.Context, tx *sql.Tx, input CreateDelegationGroupInput,
-	item *CreateDelegationItemInput, proposedByHero map[string]int) error {
+	item *CreateDelegationItemInput, proposedByHero map[string]int, heroSources *globalsource.Store) error {
 	if item.HeroMeta == nil {
 		return fmt.Errorf("%w: delegation items require a frozen Hero meta", ErrDelegationNotAuthorized)
 	}
-	return validateFrozenDelegationHeroTx(ctx, tx, input, item, proposedByHero)
+	return validateFrozenDelegationHeroTx(ctx, tx, input, item, proposedByHero, heroSources)
 }
 
 func validateDelegationBudget(request domain.BudgetCeilingJSON, ceiling domain.DelegationBudgetCeiling) error {
@@ -490,9 +510,30 @@ func validateDelegationBudget(request domain.BudgetCeilingJSON, ceiling domain.D
 // and counts prior invocations by the frozen object id (substr on the hero
 // version ref) so no global hero SQL is required.
 func validateFrozenDelegationHeroTx(ctx context.Context, tx *sql.Tx, input CreateDelegationGroupInput,
-	item *CreateDelegationItemInput, proposedByHero map[string]int) error {
+	item *CreateDelegationItemInput, proposedByHero map[string]int, heroSources *globalsource.Store) error {
 	meta := item.HeroMeta
 	definition := meta.Definition
+	// Kill switch: re-read the current control at creation (atomic against a
+	// flip after the snapshot was resolved). Only global file Heroes have a
+	// control entry; graph-local ("graph:...") and inline ("inline:...") object
+	// ids carry a prefix and are governed by their own frozen policy.
+	if heroSources != nil && !strings.ContainsAny(meta.ObjectID, ":/") {
+		// For a global file Hero the object id IS the handle; older frozen metas
+		// may carry only the object id.
+		handle := meta.Handle
+		if handle == "" {
+			handle = meta.ObjectID
+		}
+		control, controlErr := heroSources.HeroDelegationControl(handle)
+		if controlErr != nil {
+			return fmt.Errorf("%w: read delegation control for %q: %v", ErrDelegationNotAuthorized, handle, controlErr)
+		}
+		if !control.Enabled || meta.DelegationEpoch < control.Epoch {
+			return domain.NewCodedError(domain.ErrorHeroDelegationRevoked,
+				fmt.Errorf("%w: Hero %q delegation was revoked (frozen epoch %d, current %d, enabled %v)",
+					ErrHeroDelegationRevoked, handle, meta.DelegationEpoch, control.Epoch, control.Enabled))
+		}
+	}
 	callerAllowed := false
 	for _, caller := range definition.DelegationPolicy.AllowedCallerKinds {
 		callerAllowed = callerAllowed || caller == "host"
@@ -733,7 +774,7 @@ func (r *DelegationRepo) CreateGroupWithChildren(ctx context.Context, input Crea
 		return nil, nil, nil, err
 	}
 	defer tx.Rollback()
-	group, items, err := createDelegationGroupTx(ctx, tx, input)
+	group, items, err := createDelegationGroupTx(ctx, tx, input, r.HeroSources)
 	if err != nil {
 		return nil, nil, nil, err
 	}

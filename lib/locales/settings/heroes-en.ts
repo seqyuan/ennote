@@ -172,4 +172,9 @@ export const settingsHeroesEn: Record<string, string> = {
   "settings.heroes.builder.diag.unsupported_field_stripped": "A field the form cannot edit was removed",
   "settings.heroes.builder.diag.publish_model_unresolved": "Model will not resolve at publish",
   "settings.heroes.builder.diag.publish_blocked": "Publish would be refused",
+  "settings.heroes.delegation.title": "Host delegation",
+  "settings.heroes.delegation.enable": "Allow Host to delegate to this Hero",
+  "settings.heroes.delegation.hint": "Disabling blocks new delegated children immediately, including parents holding an older frozen snapshot. Direct @ stays available; running children are not cancelled.",
+  "settings.heroes.delegation.meta": "Revocation epoch {epoch} · {active} active delegated children",
+  "settings.heroes.delegation.disabledBanner": "Host cannot delegate to this Hero; direct @ is still available.",
 };

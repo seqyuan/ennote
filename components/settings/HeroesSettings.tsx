@@ -18,6 +18,7 @@ import { HeroIdentityFields } from "@/components/settings/HeroIdentityFields";
 import { heroFromTemplate, type HeroTemplate } from "@/components/settings/hero-templates";
 import type { ModelProfile } from "@/components/settings/types";
 import { apiFetch, isSourceDigestConflict } from "@/lib/worker-api.client";
+import { HeroDelegationControl, type HeroDelegationState } from "./HeroDelegationControl";
 import {
   HERO_CONTEXT_MODES,
   isValidHandle, slugifyHandle, nextDefaultMode, defaultHero, mergeSkillBindings,
@@ -69,6 +70,7 @@ export function HeroesSettings({ models, setError }: {
   // are read by a separate query, so this swaps what the aside shows rather than
   // filtering an array.
   const [archived, setArchived] = useState(false);
+  const [delegationState, setDelegationState] = useState<HeroDelegationState | null>(null);
   // Set while the archive confirmation is open.
   const [archiving, setArchiving] = useState(false);
   const [handleTouched, setHandleTouched] = useState(false);
@@ -101,6 +103,7 @@ export function HeroesSettings({ models, setError }: {
   }, []);
 
   const openHero = useCallback(async (id: string) => {
+    setDelegationState(null);
     setBusy("loading");
     setSelected(id);
     setDraft(null);
@@ -429,7 +432,7 @@ export function HeroesSettings({ models, setError }: {
   // A draft starts with a default prompt and a derived handle, so "typed into" is
   // measured by the edit counter rather than by comparing against the defaults.
   const draftHasEdits = isDraft && dirtyTick > 0;
-  const leave = () => { setSelected(null); setDetail(null); setDraft(null); setDraftGenerated(false); setGenerating(false); setChoosing(false); setLeaving(false); };
+  const leave = () => { setSelected(null); setDetail(null); setDraft(null); setDraftGenerated(false); setGenerating(false); setChoosing(false); setLeaving(false); setDelegationState(null); };
 
   return (
     <div className={`global-heroes ${selected || isDraft || choosing || generating ? "has-selection" : ""}`}>
@@ -464,6 +467,8 @@ export function HeroesSettings({ models, setError }: {
             onArchive={() => setArchiving(true)}
           />
           <div className="global-hero-form">
+            {detail && !isDraft && delegationState && !delegationState.enabled &&
+              <p className="global-hero-delegation-banner" role="status">{t("settings.heroes.delegation.disabledBanner")}</p>}
             {draftGenerated && <p className="global-hero-template-origin">{t("settings.heroes.start.generatedOrigin")}</p>}
             {draftTemplate && <p className="global-hero-template-origin">{t("settings.heroes.start.templateOrigin", { name: t(`settings.heroes.template.${draftTemplate}.name`) })}</p>}
             <section><h3>{t("settings.heroes.identity")}</h3><div className="global-hero-identity">
@@ -486,6 +491,9 @@ export function HeroesSettings({ models, setError }: {
             <section><h3>{t("settings.heroes.tools")}</h3><div className="global-hero-grid">
               <HeroToolsField allowedTools={allowedTools} onToggle={toggleTool} onAdd={addTool} />
             </div></section>
+            {detail && !isDraft && <section><h3>{t("settings.heroes.delegation.title")}</h3><div className="global-hero-grid">
+              <HeroDelegationControl key={detail.id} heroId={detail.id} onState={setDelegationState} onError={setError} />
+            </div></section>}
             <section><h3>{t("settings.heroes.prompt")}</h3><label className="global-hero-prompt"><span className="global-hero-hint">{t("settings.heroes.promptHint")}</span><textarea aria-label={t("settings.heroes.promptAria")} value={activeDoc.prompt} onChange={(event) => updateLocal((document) => ({ ...document, prompt: event.target.value }))} onBlur={commitText} /></label></section>
           </div>
           {leaving && <HeroLeaveDialog onKeepEditing={() => setLeaving(false)} onDiscard={leave} />}

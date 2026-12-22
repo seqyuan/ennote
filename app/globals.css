@@ -2164,6 +2164,8 @@ html.dark .file-code .shiki span { color: var(--shiki-dark); }
 .hero-avatar-row { display: flex; align-items: center; gap: 8px; }
 .hero-avatar-row select { max-width: 140px; }
 .global-hero-template-origin { margin: 0; padding: 10px 18px; border-bottom: 1px solid var(--border); background: var(--bg-selected); color: var(--text); font-size: var(--text-xs); }
+.global-hero-delegation-banner { margin: 0; padding: 10px 18px; border-bottom: 1px solid var(--border); background: var(--bg-selected); color: var(--warning); font-size: var(--text-xs); font-weight: 500; }
+.global-hero-delegation { display: grid; gap: 4px; }
 /* Hero Builder: a conversation pane in the Heroes detail area. The draft card
    is the turn's proposal; Continue hands it to the existing unsaved-draft flow. */
 .hero-builder { display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; padding: 14px 16px; }

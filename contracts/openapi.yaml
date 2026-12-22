@@ -361,6 +361,64 @@ paths:
                     properties: { data: { $ref: "#/components/schemas/GlobalHeroArchiveState" } }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /v1/global-heroes/{heroID}/delegation:
+    parameters:
+      - { name: heroID, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getHeroDelegation
+      summary: Read the delegation kill-switch state for a global Hero
+      description: >-
+        Reports whether Host delegation is enabled, the current revocation
+        epoch, and how many delegated children of this Hero are still
+        non-terminal. The count is informational: cancelling running children
+        goes through cancelDelegationGroup, not the switch. A Hero without a
+        control entry is enabled at epoch 0.
+      responses:
+        "200":
+          description: Delegation control state
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties: { data: { $ref: "#/components/schemas/GlobalHeroDelegationState" } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: setHeroDelegation
+      summary: Flip the delegation kill switch for a global Hero
+      description: >-
+        Disabling immediately blocks new Host-delegated children, including
+        parents holding an older frozen snapshot (hero_delegation_revoked).
+        Re-enabling bumps the epoch so only snapshots frozen afterwards are
+        admitted again; writing the same value is idempotent and does not bump
+        the epoch. Direct @hero invocation is unaffected: the switch governs
+        Host-initiated private delegation only. The state lives in
+        agents/heroes/.control/delegation.json, never in hero.md.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        "200":
+          description: Delegation control state after the write
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties: { data: { $ref: "#/components/schemas/GlobalHeroDelegationState" } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
   /v1/global-heroes/builder/threads:
     post:
       operationId: createHeroBuilderThread
@@ -5762,6 +5820,24 @@ components:
       properties:
         heroId: { type: string }
         archived: { type: boolean }
+    GlobalHeroDelegationState:
+      type: object
+      additionalProperties: false
+      required: [heroId, enabled, epoch, activeDelegationItems]
+      properties:
+        heroId: { type: string }
+        enabled: { type: boolean }
+        epoch:
+          type: integer
+          minimum: 0
+          description: >-
+            Revocation epoch: increments on every actual flip of the switch.
+            A frozen delegation snapshot is admitted only while the switch is
+            enabled and its epoch equals the current one.
+        activeDelegationItems:
+          type: integer
+          minimum: 0
+          description: Non-terminal delegated children of this Hero (informational)
     GraphArchiveState:
       type: object
       additionalProperties: false

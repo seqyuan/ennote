@@ -24,6 +24,7 @@ function fulfill(route: Route, data: unknown, status = 200) {
 async function mockHeroes(page: Page, onPatch?: (body: Record<string, unknown>) => void, onPublish?: () => void, initialDocument?: ReturnType<typeof documentFixture>) {
   let digest = "sha256:" + "a".repeat(64);
   let document = initialDocument ?? documentFixture();
+  let delegationState = { heroId: "security-reviewer", enabled: true, epoch: 0, activeDelegationItems: 0 };
   await page.route("**/api/worker/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname.replace("/api/worker", "");
     if (await tryFulfillHarnessRoutes(route)) return;
@@ -40,6 +41,16 @@ async function mockHeroes(page: Page, onPatch?: (body: Record<string, unknown>) 
       document = body.document;
       digest = "sha256:" + "b".repeat(64);
       return fulfill(route, { id: "security-reviewer", name: document.name, path: "/home/heroes/security-reviewer/hero.md", digest, document });
+    }
+    if (path === "/v1/global-heroes/security-reviewer/delegation") {
+      if (method === "GET") return fulfill(route, delegationState);
+      if (method === "POST") {
+        const body = JSON.parse(route.request().postData() ?? "{}");
+        if (typeof body.enabled === "boolean" && delegationState.enabled !== body.enabled) {
+          delegationState = { ...delegationState, enabled: body.enabled, epoch: delegationState.epoch + 1 };
+        }
+        return fulfill(route, delegationState);
+      }
     }
     if (path === "/v1/global-heroes/security-reviewer/publish") {
       onPublish?.();
@@ -268,3 +279,21 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
     }
   });
 }
+
+test("delegation kill switch flips immediately and banners the editor", async ({ page }) => {
+  await mockHeroes(page);
+  await page.goto("/heroes");
+  await page.getByRole("option", { name: /Security Reviewer/ }).click();
+  const toggle = page.getByLabel("Allow Host to delegate to this Hero");
+  await expect(toggle).toBeChecked();
+  await expect(page.locator(".global-hero-delegation-banner")).toHaveCount(0);
+
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+  await expect(page.locator(".global-hero-delegation-banner")).toContainText("Host cannot delegate to this Hero");
+  await expect(page.getByText(/Revocation epoch 1/)).toBeVisible();
+
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  await expect(page.locator(".global-hero-delegation-banner")).toHaveCount(0);
+});

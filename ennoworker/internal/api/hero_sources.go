@@ -211,6 +211,84 @@ func (s *Server) restoreGlobalHero(w http.ResponseWriter, r *http.Request) {
 	writeData(w, http.StatusOK, map[string]any{"heroId": id, "archived": false})
 }
 
+// getHeroDelegation reports the delegation kill-switch state for one global
+// Hero, plus how many delegated children are still non-terminal. The count is
+// informational: cancelling running children goes through the existing group
+// cancel endpoint, not the switch.
+func (s *Server) getHeroDelegation(w http.ResponseWriter, r *http.Request) {
+	sources := s.sourceStore(w, r)
+	if sources == nil {
+		return
+	}
+	id := r.PathValue("heroID")
+	if err := sources.RequireActiveHero(id); err != nil {
+		writeError(w, r, http.StatusNotFound, "hero_not_found", err.Error(), false)
+		return
+	}
+	control, err := sources.HeroDelegationControl(id)
+	if err != nil {
+		writeError(w, r, http.StatusConflict, "hero_delegation_control_failed", err.Error(), false)
+		return
+	}
+	active := 0
+	if s.Delegations != nil {
+		active, err = s.Delegations.ActiveDelegationItemCount(r.Context(), id)
+		if err != nil {
+			writeInternal(w, r, err)
+			return
+		}
+	}
+	writeData(w, http.StatusOK, map[string]any{
+		"heroId": id, "enabled": control.Enabled, "epoch": control.Epoch,
+		"activeDelegationItems": active,
+	})
+}
+
+// setHeroDelegation flips the delegation kill switch. Disabling immediately
+// blocks new delegated children (including parents holding an older frozen
+// snapshot); re-enabling bumps the epoch so only snapshots frozen afterwards
+// are admitted again. Direct @hero invocation is unaffected: the switch governs
+// Host-initiated private delegation only.
+func (s *Server) setHeroDelegation(w http.ResponseWriter, r *http.Request) {
+	sources := s.sourceStore(w, r)
+	if sources == nil {
+		return
+	}
+	id := r.PathValue("heroID")
+	var body struct {
+		Enabled *bool `json:"enabled"`
+	}
+	if !decodeJSON(w, r, &body) {
+		return
+	}
+	if body.Enabled == nil {
+		writeError(w, r, http.StatusUnprocessableEntity, "hero_delegation_control_invalid",
+			"enabled (boolean) is required", false)
+		return
+	}
+	control, err := sources.SetHeroDelegationControl(id, *body.Enabled)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			writeError(w, r, http.StatusNotFound, "hero_not_found", err.Error(), false)
+			return
+		}
+		writeError(w, r, http.StatusConflict, "hero_delegation_control_failed", err.Error(), false)
+		return
+	}
+	active := 0
+	if s.Delegations != nil {
+		active, err = s.Delegations.ActiveDelegationItemCount(r.Context(), id)
+		if err != nil {
+			writeInternal(w, r, err)
+			return
+		}
+	}
+	writeData(w, http.StatusOK, map[string]any{
+		"heroId": id, "enabled": control.Enabled, "epoch": control.Epoch,
+		"activeDelegationItems": active,
+	})
+}
+
 // deleteGlobalHero removes an archived Hero for good. It refuses an active one: a
 // permanent delete goes through the archive, so a mis-click cannot destroy a
 // Hero that is still in use.

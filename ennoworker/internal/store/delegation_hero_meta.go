@@ -24,6 +24,9 @@ type DelegationHeroMeta struct {
 	DisplayName string `json:"displayName"`
 	// ConfigDigest identifies the exact frozen Hero content.
 	ConfigDigest string `json:"configDigest"`
+	// DelegationEpoch is the kill-switch epoch frozen with this item (0 for
+	// graph-local/inline Heroes, which have no global control entry).
+	DelegationEpoch int `json:"delegationEpoch,omitempty"`
 	// Definition is the full resolved HeroDefinition.
 	Definition domain.HeroDefinition `json:"definition"`
 }

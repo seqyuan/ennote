@@ -1083,6 +1083,16 @@ export const getHeroBuilderThread200: WorkerOperationResponse<"getHeroBuilderThr
   }
 };
 
+/** getHeroDelegation answering 200. */
+export const getHeroDelegation200: WorkerOperationResponse<"getHeroDelegation", 200> = {
+  "data": {
+    "activeDelegationItems": 0,
+    "enabled": true,
+    "epoch": 0,
+    "heroId": "reviewer"
+  }
+};
+
 /** getLiveness answering 200. */
 export const getLiveness200: WorkerOperationResponse<"getLiveness", 200> = {
   "data": {
@@ -3322,6 +3332,16 @@ export const setDefaultPolicyProfile200: WorkerOperationResponse<"setDefaultPoli
     "status": "active",
     "updatedAt": "2026-01-01T00:00:53Z",
     "version": 1
+  }
+};
+
+/** setHeroDelegation answering 200. */
+export const setHeroDelegation200: WorkerOperationResponse<"setHeroDelegation", 200> = {
+  "data": {
+    "activeDelegationItems": 0,
+    "enabled": false,
+    "epoch": 1,
+    "heroId": "reviewer"
   }
 };
 
