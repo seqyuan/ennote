@@ -890,16 +890,25 @@ paths:
       operationId: forkSessionGraphRun
       summary: Fork a new Graph Run from a terminal run's checkpoint
       description: >
-        Creates a NEW run that replays from fromTask (inclusive), copying the
-        completed transitive ancestors of fromTask as checkpoints (never re-run)
-        and reusing the source's frozen revision and inputs verbatim. The source
-        run stays read-only; the fork lands in the same Session and counts only its
-        own token usage. vars/inputs overrides are not offered: a fork is
-        replay/what-if, not a parameter change. An optional Idempotency-Key header
-        scopes the request to (source run, key): a retry with the same key and
-        fromTask returns the original fork instead of creating a duplicate; the
-        same key with a different fromTask is a 409 fork_idempotency_conflict.
-        Without the header, concurrent forks stay independent.
+        Creates a NEW run that replays from fromTask (inclusive). Without
+        toRevision it reuses the source's frozen revision and inputs verbatim and
+        copies the completed transitive ancestors of fromTask as checkpoints
+        (never re-run). With toRevision — another published revision of the SAME
+        Graph — it freezes that revision and carries only the ancestors whose
+        frozen execution identity is unchanged (Hero revision, frozen Hero
+        definition including its model binding, pinned Skills, resolved goal,
+        budget, acceptance, scheduler class, fan-out count); every other task
+        re-runs. Switching models therefore re-runs the tasks using that Hero:
+        this is partial continuation, not lossless model switching. The target's
+        task set wins, matched by handle. The source run stays read-only; the fork
+        lands in the same Session and counts only its own token usage. vars/inputs
+        overrides are not offered: an ancestor's goal was resolved against the
+        frozen inputs. An optional Idempotency-Key header scopes the request to
+        (source run, key): a retry with the same key, fromTask and target revision
+        returns the original fork instead of creating a duplicate; the same key
+        with a different fromTask or target revision is a 409
+        fork_idempotency_conflict. Without the header, concurrent forks stay
+        independent.
       parameters:
         - name: Idempotency-Key
           in: header
@@ -917,6 +926,13 @@ paths:
               required: [fromTask]
               properties:
                 fromTask: { type: string, description: Task handle to replay from (inclusive) }
+                toRevision:
+                  type: string
+                  description: >
+                    Optional published revision of the SAME Graph to fork onto.
+                    Absent replays the source's own revision verbatim. Only
+                    checkpoints whose frozen execution identity is unchanged are
+                    carried; the rest re-run.
       responses:
         "201":
           description: The forked Graph Run (pending)

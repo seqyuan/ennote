@@ -214,7 +214,7 @@ func TestSessionGraphRunFork(t *testing.T) {
 	require.Equal(t, http.StatusServiceUnavailable, rec.Code, rec.Body.String())
 
 	// Success returns the new run with its lineage back to the source.
-	server.GraphRunFork = func(_ context.Context, projectID, sessionID, sourceRunID, fromTask, idempotencyKey string) (*domain.RunAgentFlow, error) {
+	server.GraphRunFork = func(_ context.Context, projectID, sessionID, sourceRunID, fromTask, toRevision, idempotencyKey string) (*domain.RunAgentFlow, error) {
 		assert.Equal(t, project.ID, projectID)
 		assert.Equal(t, session.ID, sessionID)
 		assert.Equal(t, runID, sourceRunID)
@@ -247,7 +247,7 @@ func TestSessionGraphRunFork(t *testing.T) {
 		{domain.NewCodedError(domain.ErrorForkIdempotencyConflict, errors.New("key reused")), http.StatusConflict},
 		{errors.New("boom"), http.StatusConflict},
 	} {
-		server.GraphRunFork = func(context.Context, string, string, string, string, string) (*domain.RunAgentFlow, error) {
+		server.GraphRunFork = func(context.Context, string, string, string, string, string, string) (*domain.RunAgentFlow, error) {
 			return nil, tc.err
 		}
 		rec = request(t, handler, http.MethodPost, forkPath, body, true)
@@ -270,7 +270,7 @@ func TestSessionGraphRunForkIdempotencyKeyHeader(t *testing.T) {
 	body := map[string]any{"fromTask": "review"}
 
 	var gotKey string
-	server.GraphRunFork = func(_ context.Context, _, _, _, fromTask, idempotencyKey string) (*domain.RunAgentFlow, error) {
+	server.GraphRunFork = func(_ context.Context, _, _, _, fromTask, toRevision, idempotencyKey string) (*domain.RunAgentFlow, error) {
 		gotKey = idempotencyKey
 		return &domain.RunAgentFlow{
 			RunID: "forked-run", SessionID: session.ID, ProjectID: project.ID,

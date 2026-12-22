@@ -142,7 +142,7 @@ func TestServiceForkCopiesAncestorAndReplays(t *testing.T) {
 	service, projectID, sessionID, runID := forkServiceFixture(t)
 	terminateSource(t, service, sessionID, runID)
 	ctx := context.Background()
-	forked, err := service.Fork(ctx, projectID, sessionID, runID, "review", "")
+	forked, err := service.Fork(ctx, projectID, sessionID, runID, "review", "", "")
 	require.NoError(t, err)
 	assert.Equal(t, sessionID, forked.SessionID)
 	assert.Equal(t, runID, forked.ForkedFromRunID)
@@ -169,13 +169,13 @@ func TestServiceForkGuards(t *testing.T) {
 	ctx := context.Background()
 
 	// Source still pending: not a terminal verdict.
-	_, err := service.Fork(ctx, projectID, sessionID, runID, "review", "")
+	_, err := service.Fork(ctx, projectID, sessionID, runID, "review", "", "")
 	require.Error(t, err)
 	assert.Equal(t, domain.ErrorForkRunNotTerminal, domain.ErrorCodeOf(err))
 
 	terminateSource(t, service, sessionID, runID)
 	// Unknown task in the frozen revision.
-	_, err = service.Fork(ctx, projectID, sessionID, runID, "nope", "")
+	_, err = service.Fork(ctx, projectID, sessionID, runID, "nope", "", "")
 	require.Error(t, err)
 	assert.Equal(t, domain.ErrorForkTaskUnknown, domain.ErrorCodeOf(err))
 }
@@ -191,9 +191,9 @@ func TestServiceForkIdempotentRetrySkipsStarter(t *testing.T) {
 		started = append(started, newRunID)
 		return nil
 	}
-	first, err := service.Fork(ctx, projectID, sessionID, runID, "review", "retry-key")
+	first, err := service.Fork(ctx, projectID, sessionID, runID, "review", "", "retry-key")
 	require.NoError(t, err)
-	again, err := service.Fork(ctx, projectID, sessionID, runID, "review", "retry-key")
+	again, err := service.Fork(ctx, projectID, sessionID, runID, "review", "", "retry-key")
 	require.NoError(t, err)
 	assert.Equal(t, first.RunID, again.RunID)
 	assert.Equal(t, []string{first.RunID}, started)

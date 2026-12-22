@@ -123,8 +123,30 @@ func createFlowAnchor(ctx context.Context, tx *sql.Tx, sessionID, runID string, 
 // true) instead of creating a second run, and a changed fromTask under the same
 // key is a conflict. Keyless forks keep the "concurrent forks are independent"
 // behavior.
+// ForkTarget describes a fork onto a DIFFERENT published revision of the same
+// Graph. Freeze is the target revision's frozen plan; Carry names the handles whose
+// completed source checkpoint may be inherited, which the caller decides by
+// comparing frozen execution identity (IdentityOfCheckpoint / IdentityOfFreeze).
+// A handle absent from Carry is seeded pending and re-runs.
+//
+// The target's task set may differ from the source's: a task only in the source is
+// dropped, a task only in the target starts pending, and task_index always comes
+// from the target. That is why this path cannot reuse the source's node rows.
+type ForkTarget struct {
+	Freeze []FlowNodeFreeze
+	Carry  map[string]bool
+}
+
+// ForkFlowRun forks onto the source run's own revision, verbatim. Kept as the
+// original entry point so every existing caller and test is untouched.
 func (r *AgentFlowRunRepo) ForkFlowRun(ctx context.Context, input CreateFlowRunInput,
 	forkedFromRunID, forkedFromTask string, ancestors map[string]bool, idempotencyKey string) (*domain.RunAgentFlow, bool, error) {
+	return r.ForkFlowRunOnto(ctx, input, forkedFromRunID, forkedFromTask, ancestors, idempotencyKey, nil)
+}
+
+func (r *AgentFlowRunRepo) ForkFlowRunOnto(ctx context.Context, input CreateFlowRunInput,
+	forkedFromRunID, forkedFromTask string, ancestors map[string]bool, idempotencyKey string,
+	onto *ForkTarget) (*domain.RunAgentFlow, bool, error) {
 	if input.SessionID == "" || input.ProjectID == "" || input.FlowVersionID == "" {
 		return nil, false, fmt.Errorf("session, project, and flow version are required")
 	}
@@ -146,12 +168,14 @@ func (r *AgentFlowRunRepo) ForkFlowRun(ctx context.Context, input CreateFlowRunI
 	if err != nil {
 		return nil, false, fmt.Errorf("read fork source nodes: %w", err)
 	}
-	if len(sourceNodes) != len(def.Tasks) {
+	// A fork onto another revision may add or drop tasks, so the source and target
+	// task counts need not match; nodes are matched by handle instead.
+	if onto == nil && len(sourceNodes) != len(def.Tasks) {
 		return nil, false, fmt.Errorf("fork source freeze mismatch: version declares %d tasks, source covers %d",
 			len(def.Tasks), len(sourceNodes))
 	}
 	if idempotencyKey != "" {
-		run, existing, keyErr := r.replayForkByKey(ctx, forkedFromRunID, forkedFromTask, idempotencyKey)
+		run, existing, keyErr := r.replayForkByKey(ctx, forkedFromRunID, forkedFromTask, input.FlowVersionID, idempotencyKey)
 		if keyErr != nil || existing {
 			return run, existing, keyErr
 		}
@@ -170,7 +194,7 @@ func (r *AgentFlowRunRepo) ForkFlowRun(ctx context.Context, input CreateFlowRunI
 			// one-active-top-run index rejects ours before the idempotency insert
 			// runs. Roll back before re-reading (one connection per session DB).
 			tx.Rollback()
-			run, existing, keyErr := r.replayForkByKey(ctx, forkedFromRunID, forkedFromTask, idempotencyKey)
+			run, existing, keyErr := r.replayForkByKey(ctx, forkedFromRunID, forkedFromTask, input.FlowVersionID, idempotencyKey)
 			if keyErr != nil {
 				return nil, false, keyErr
 			}
@@ -201,7 +225,7 @@ func (r *AgentFlowRunRepo) ForkFlowRun(ctx context.Context, input CreateFlowRunI
 			// unique index is the real dedup guard. Roll back before re-reading:
 			// the session database serves one connection at a time.
 			tx.Rollback()
-			run, existing, keyErr := r.replayForkByKey(ctx, forkedFromRunID, forkedFromTask, idempotencyKey)
+			run, existing, keyErr := r.replayForkByKey(ctx, forkedFromRunID, forkedFromTask, input.FlowVersionID, idempotencyKey)
 			if keyErr != nil {
 				return nil, false, keyErr
 			}
@@ -211,9 +235,26 @@ func (r *AgentFlowRunRepo) ForkFlowRun(ctx context.Context, input CreateFlowRunI
 		}
 		return nil, false, fmt.Errorf("create forked flow run: %w", err)
 	}
-	for _, node := range sourceNodes {
-		if err := insertForkedNode(ctx, tx, runID, node, ancestors[node.Handle], timestamp); err != nil {
-			return nil, false, err
+	if onto == nil {
+		for _, node := range sourceNodes {
+			if err := insertForkedNode(ctx, tx, runID, node, ancestors[node.Handle], timestamp); err != nil {
+				return nil, false, err
+			}
+		}
+	} else {
+		byHandle := make(map[string]*domain.RunAgentFlowNode, len(sourceNodes))
+		for _, node := range sourceNodes {
+			byHandle[node.Handle] = node
+		}
+		for _, frozen := range onto.Freeze {
+			source := byHandle[frozen.Handle]
+			// Carry only what the caller proved identical AND the source actually
+			// completed AND the target's topology still treats as an ancestor.
+			carry := onto.Carry[frozen.Handle] && source != nil &&
+				source.TerminalState == domain.FlowNodeCompleted && ancestors[frozen.Handle]
+			if err := insertForkedNodeFromFreeze(ctx, tx, runID, frozen, source, carry, timestamp); err != nil {
+				return nil, false, err
+			}
 		}
 	}
 	if err := tx.Commit(); err != nil {
@@ -228,22 +269,26 @@ func (r *AgentFlowRunRepo) ForkFlowRun(ctx context.Context, input CreateFlowRunI
 }
 
 // replayForkByKey resolves a fork Idempotency-Key against its source run. A hit
-// with the same fromTask returns the persisted run (its state may have advanced
-// since creation); a hit with a different fromTask is a conflict, because the
-// key belongs to the original request.
-func (r *AgentFlowRunRepo) replayForkByKey(ctx context.Context, sourceRunID, fromTask, key string) (*domain.RunAgentFlow, bool, error) {
-	var existingID, existingTask string
-	err := r.DB.QueryRowContext(ctx, `SELECT run_id, forked_from_task FROM run_agent_flow
-		WHERE forked_from_run_id=? AND idempotency_key=?`, sourceRunID, key).Scan(&existingID, &existingTask)
+// with the same fromTask AND the same target revision returns the persisted run
+// (its state may have advanced since creation); a hit with either different is a
+// conflict, because the key belongs to the original request. Without the revision
+// check, retrying one key against a newer revision would silently return a fork of
+// the old one.
+func (r *AgentFlowRunRepo) replayForkByKey(ctx context.Context, sourceRunID, fromTask, wantVersionID, key string) (*domain.RunAgentFlow, bool, error) {
+	var existingID, existingTask, existingVersion string
+	err := r.DB.QueryRowContext(ctx, `SELECT run_id, forked_from_task, flow_version_id FROM run_agent_flow
+		WHERE forked_from_run_id=? AND idempotency_key=?`, sourceRunID, key).
+		Scan(&existingID, &existingTask, &existingVersion)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, false, nil
 	}
 	if err != nil {
 		return nil, false, fmt.Errorf("read fork idempotency key: %w", err)
 	}
-	if existingTask != fromTask {
+	if existingTask != fromTask || (wantVersionID != "" && existingVersion != wantVersionID) {
 		return nil, false, domain.NewCodedError(domain.ErrorForkIdempotencyConflict,
-			fmt.Errorf("idempotency key already forked run %s from task %q", sourceRunID, existingTask))
+			fmt.Errorf("idempotency key already forked run %s from task %q at revision %s",
+				sourceRunID, existingTask, existingVersion))
 	}
 	run, err := r.GetRun(ctx, existingID)
 	if err != nil {
@@ -312,6 +357,38 @@ func insertForkedNode(ctx context.Context, tx *sql.Tx, runID string, node *domai
 		return fmt.Errorf("create forked node %d: %w", node.TaskIndex, err)
 	}
 	return nil
+}
+
+// insertForkedNodeFromFreeze writes one node of a fork onto another revision. The
+// target's frozen plan supplies everything the task WILL run under; only a carried
+// checkpoint's RESULT comes from the source. Projecting the freeze into a node and
+// reusing insertForkedNode keeps one INSERT and one set of inheritance rules: the
+// verdict is stamped inherited, child ids are emptied and attempts reset, exactly
+// as a same-revision fork does.
+func insertForkedNodeFromFreeze(ctx context.Context, tx *sql.Tx, runID string, frozen FlowNodeFreeze,
+	source *domain.RunAgentFlowNode, carry bool, timestamp string) error {
+	var acceptance []domain.FlowAcceptance
+	if len(frozen.AcceptanceJSON) > 0 {
+		if err := json.Unmarshal(frozen.AcceptanceJSON, &acceptance); err != nil {
+			return fmt.Errorf("fork node %d acceptance: %w", frozen.TaskIndex, err)
+		}
+	}
+	node := &domain.RunAgentFlowNode{
+		TaskIndex: frozen.TaskIndex, Handle: frozen.Handle,
+		HeroVersionID: frozen.HeroVersionID, FrozenSkills: frozen.Skills,
+		GoalDigest: frozen.GoalDigest, GoalText: frozen.GoalText,
+		BudgetJSON: frozen.BudgetJSON, Acceptance: acceptance,
+		ReadOnly: frozen.ReadOnly, Optional: frozen.Optional,
+		Writes: frozen.Writes, HeroDefinitionJSON: frozen.HeroDefinitionJSON,
+		TerminalState: domain.FlowNodePending,
+	}
+	if carry {
+		node.TerminalState = domain.FlowNodeCompleted
+		node.OutputRef = source.OutputRef
+		node.AcceptanceVerdict = source.AcceptanceVerdict
+		node.FinishedAt = source.FinishedAt
+	}
+	return insertForkedNode(ctx, tx, runID, node, carry, timestamp)
 }
 
 // markInheritedVerdict stamps a copied acceptance verdict as inherited so the

@@ -199,8 +199,12 @@ func (s *Server) resumeSessionGraphRun(w http.ResponseWriter, r *http.Request) {
 
 // forkSessionGraphRun creates a NEW run forked from a terminal run's checkpoint,
 // replaying from fromTask (inclusive). The source run stays read-only; the fork
-// lands in the same Session. The body carries only fromTask — a fork is
-// replay/what-if, not a parameter override (vars/inputs are deliberately frozen).
+// lands in the same Session. The body carries fromTask and an optional toRevision
+// (another published revision of the SAME Graph, which carries only the checkpoints
+// whose frozen execution identity is unchanged). vars/inputs overrides are
+// deliberately not offered: an ancestor's goal was resolved against the frozen
+// inputs, so changing them while inheriting its completed state would break the
+// audit chain the fork exists to preserve.
 // An optional Idempotency-Key header makes a client retry return the original
 // fork instead of creating a duplicate; without it, concurrent forks stay
 // independent.
@@ -214,7 +218,8 @@ func (s *Server) forkSessionGraphRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		FromTask string `json:"fromTask"`
+		FromTask   string `json:"fromTask"`
+		ToRevision string `json:"toRevision"`
 	}
 	if !decodeJSON(w, r, &body) {
 		return
@@ -233,7 +238,8 @@ func (s *Server) forkSessionGraphRun(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusServiceUnavailable, "graph_runner_unavailable", "Graph runner is unavailable", true)
 		return
 	}
-	forked, err := s.GraphRunFork(r.Context(), run.ProjectID, run.SessionID, run.RunID, body.FromTask, idempotencyKey)
+	forked, err := s.GraphRunFork(r.Context(), run.ProjectID, run.SessionID, run.RunID,
+		body.FromTask, strings.TrimSpace(body.ToRevision), idempotencyKey)
 	if err != nil {
 		switch code := domain.ErrorCodeOf(err); code {
 		case domain.ErrorForkRunNotTerminal, domain.ErrorForkRevisionUnreadable, domain.ErrorForkIdempotencyConflict:

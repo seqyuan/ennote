@@ -2,9 +2,12 @@ package graphrun
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
+	"strings"
 
+	"github.com/seqyuan/ennote/ennoworker/internal/agentflow"
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
 	"github.com/seqyuan/ennote/ennoworker/internal/store"
 )
@@ -22,7 +25,7 @@ import (
 //
 // A non-empty idempotencyKey makes a retry return the original fork instead of
 // creating a second run; the starter is not fired again for an existing run.
-func (s *Service) Fork(ctx context.Context, projectID, sessionID, runID, fromTask, idempotencyKey string) (*domain.RunAgentFlow, error) {
+func (s *Service) Fork(ctx context.Context, projectID, sessionID, runID, fromTask, toRevision, idempotencyKey string) (*domain.RunAgentFlow, error) {
 	if s.Sessions == nil {
 		return nil, fmt.Errorf("Graph runner is not configured")
 	}
@@ -53,15 +56,28 @@ func (s *Service) Fork(ctx context.Context, projectID, sessionID, runID, fromTas
 	if err := json.Unmarshal(snap.DefinitionJSON, &def); err != nil {
 		return nil, domain.NewCodedError(domain.ErrorForkRevisionUnreadable, err)
 	}
+	input := store.CreateFlowRunInput{
+		SessionID: sessionID, ProjectID: projectID, FlowVersionID: snap.Run.FlowVersionID,
+		DefinitionJSON: snap.DefinitionJSON, ConfigDigest: snap.ConfigDigest,
+		InputsJSON: snap.Run.InputsJSON,
+	}
+	var onto *store.ForkTarget
+	if toRevision != "" {
+		input, onto, err = s.forkTarget(ctx, db, snap, fromTask, toRevision, input)
+		if err != nil {
+			return nil, err
+		}
+		def = domain.FlowDefinition{}
+		if err := json.Unmarshal(input.DefinitionJSON, &def); err != nil {
+			return nil, domain.NewCodedError(domain.ErrorForkRevisionUnreadable, err)
+		}
+	}
 	if _, ok := def.Tasks[fromTask]; !ok {
 		return nil, domain.NewCodedError(domain.ErrorForkTaskUnknown,
 			fmt.Errorf("task %q is not in the frozen revision of run %s", fromTask, runID))
 	}
-	run, existing, err := repo.ForkFlowRun(ctx, store.CreateFlowRunInput{
-		SessionID: sessionID, ProjectID: projectID, FlowVersionID: snap.Run.FlowVersionID,
-		DefinitionJSON: snap.DefinitionJSON, ConfigDigest: snap.ConfigDigest,
-		InputsJSON: snap.Run.InputsJSON,
-	}, runID, fromTask, transitiveAncestors(&def, fromTask), idempotencyKey)
+	run, existing, err := repo.ForkFlowRunOnto(ctx, input, runID, fromTask,
+		transitiveAncestors(&def, fromTask), idempotencyKey, onto)
 	if err != nil {
 		return nil, err
 	}
@@ -78,6 +94,91 @@ func (s *Service) Fork(ctx context.Context, projectID, sessionID, runID, fromTas
 		}
 	}
 	return run, nil
+}
+
+// forkTarget resolves another published revision of the SAME Graph and decides
+// which completed source checkpoints it may carry.
+//
+// Only a checkpoint whose frozen execution identity is unchanged is carried. The
+// model binding lives inside the frozen Hero definition, so switching models
+// changes the identity of every task using that Hero and those tasks re-run: this
+// is partial continuation, not lossless model switching. Anything that cannot be
+// proven identical re-runs, because carrying wrong provenance is not recoverable
+// while re-running only costs tokens.
+func (s *Service) forkTarget(ctx context.Context, db *sql.DB, snap *store.FlowRunSnapshot,
+	fromTask, toRevision string, input store.CreateFlowRunInput) (store.CreateFlowRunInput, *store.ForkTarget, error) {
+	graphID, _, ok := strings.Cut(snap.Run.FlowVersionID, "@")
+	if !ok || graphID == "" {
+		return input, nil, domain.NewCodedError(domain.ErrorForkRevisionUnreadable,
+			fmt.Errorf("run %s has no graph revision to fork onto", snap.Run.RunID))
+	}
+	definition, heroes, revision, err := s.Sources.ReadGraphDefinitionRevision(graphID, toRevision)
+	if err != nil {
+		return input, nil, domain.NewCodedError(domain.ErrorForkRevisionUnreadable,
+			fmt.Errorf("graph_legacy_revision: %w", err))
+	}
+	bundle, err := s.Sources.ReadGraphRevisionBundle(graphID, toRevision)
+	if err != nil {
+		return input, nil, err
+	}
+	// Inputs stay frozen: an ancestor's goal was resolved against them, which is the
+	// same reason fork refuses vars/inputs overrides. The persisted payload is the
+	// {inputs, vars} envelope, not a flat map.
+	var frozen store.FlowDefinitionInputs
+	if len(snap.Run.InputsJSON) > 0 {
+		if err := json.Unmarshal(snap.Run.InputsJSON, &frozen); err != nil {
+			return input, nil, domain.NewCodedError(domain.ErrorForkRevisionUnreadable, err)
+		}
+	}
+	inputs := frozen.Inputs
+	inputsJSON, err := store.NormalizeFlowInputs(definition, inputs, frozen.Vars)
+	if err != nil {
+		return input, nil, err
+	}
+	freeze, err := s.freezeDefinition(ctx, graphID, definition, heroes, bundle, inputs)
+	if err != nil {
+		return input, nil, err
+	}
+	definitionJSON, err := json.Marshal(definition)
+	if err != nil {
+		return input, nil, err
+	}
+	sourceNodes, err := (&store.AgentFlowRunRepo{DB: db}).ListNodes(ctx, snap.Run.RunID)
+	if err != nil {
+		return input, nil, err
+	}
+	ancestors := transitiveAncestors(definition, fromTask)
+	carry := map[string]bool{}
+	for _, frozen := range freeze {
+		if !ancestors[frozen.Handle] {
+			continue
+		}
+		var source *domain.RunAgentFlowNode
+		for _, node := range sourceNodes {
+			if node.Handle == frozen.Handle {
+				source = node
+				break
+			}
+		}
+		if source == nil || source.TerminalState != domain.FlowNodeCompleted {
+			continue
+		}
+		count := 0
+		if task := definition.Tasks[frozen.Handle]; task.FanOut != nil {
+			count, err = agentflow.FanOutInstanceCount(task, inputs, definition.Inputs[strings.TrimSpace(task.FanOut.Over)])
+			if err != nil {
+				return input, nil, fmt.Errorf("Task %q: %w", frozen.Handle, err)
+			}
+		}
+		if store.IdentityOfCheckpoint(source).SameAs(store.IdentityOfFreeze(frozen, count)) {
+			carry[frozen.Handle] = true
+		}
+	}
+	input.FlowVersionID = FlowVersionID(graphID, revision.ID())
+	input.DefinitionJSON = definitionJSON
+	input.ConfigDigest = revision.Digest
+	input.InputsJSON = inputsJSON
+	return input, &store.ForkTarget{Freeze: freeze, Carry: carry}, nil
 }
 
 // transitiveAncestors returns the dependency closure of handle (excluding handle
