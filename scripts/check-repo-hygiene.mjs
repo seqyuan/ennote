@@ -15,7 +15,9 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 const UNTRACKED_ONLY = [
-  { paths: ["docs", "doc"], reason: "local-only design/history directories" },
+  // AGENTS.md "Repository Hygiene": docs/plans/ is the committed design record;
+  // the rest of docs/ and all of doc/ stay local-only, matching .gitignore.
+  { paths: ["docs", "doc", ":(exclude)docs/plans"], reason: "local-only design/history directories" },
   { paths: ["worker"], reason: "a worker bundle built at release time" },
   { paths: ["out"], reason: "a Next.js static export built at release time" },
   { paths: ["ennoworker/ennogate", "ennoworker/ennoworker"], reason: "compiled Go binaries" },
