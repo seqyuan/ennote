@@ -45,29 +45,40 @@
   （`api/attention.go:16-24`），所以 attention 的实时性不受影响；`attention_summaries` 投影是另一条读路径。
 
 **结论**：增量重建不是「把 Rebuild 加个 if 跳过」这么简单。要么补齐 owner/usage 的增量生产者让投影名副其实，
-要么用**按 session 的水位线**让 Rebuild 只重导变化的 session。§2 给两条路线。
+要么用**按 session 的变更检测**让 Rebuild 只重导变化的 session。§2 给两条路线。
+
+## 2.0 Q3 源表可变性核实（2026-12-22，已实测，结论：否）
+
+| 源表 | 变更形态 | 证据 | 对 rowid / 时间戳水位的影响 |
+|---|---|---|---|
+| `attention_items` | 原地 UPDATE status/resolved_at/dismissed_at；reopen 把后两者清 NULL | `store/attention.go:85/97/108`；schema **无 updated_at**（`0001_session.sql:52-69`） | rowid 不变；reopen 使 `COALESCE(resolved,dismissed,created)` 回落 → 时间戳水位也漏 |
+| `model_calls` | token **后补** UPDATE（`status='started'` 时），不带任何时间戳 | `store/calls.go:330-332`；schema **无 updated_at**（`0001_session.sql:315-333`） | rowid 不变；`finished_at` 不随补 token 变 → delta 漏计；additive 重扫又双计 |
+| `artifacts` | 非级联 DELETE | `artifacts/service.go:658` | 中段 DELETE 不改 `MAX(rowid)` → owner_index 留陈旧条目 |
+
+**结论：纯 rowid 水位线（原 D1）与现成时间戳水位都不可靠；usage 的 additive delta 在可后补 token 的表上不安全。**
+变更检测必须用「对任何列变更、任何 DELETE 都触发」的信号：触发器维护的 per-session 计数（D1 修订），
+或 outbox 生产者（D2-B）。原 D1 的 rowid 方案据此**作废**。
 
 ## 2. 设计决策
 
-### D1 按 session 水位线的增量重建
+### D1 按 session 变更计数的增量重建（Q3 核实后修订，替代原 rowid 方案）
 
-- catalog.db 新增表 `projection_build_marks(session_id PRIMARY KEY, owner_mark, attention_mark, usage_mark, built_at, source_schema_version)`。
-  水位线取自每张源表的 `MAX(rowid)`（`agent_runs`/`messages`/…/`model_calls`/`attention_items` 的 rowid 单调）。
-- `Rebuild` 改为逐 session 一个事务：
-  - 读该 session 库当前各源表 `MAX(rowid)`（O(1)，走 rowid/索引，不扫数据）；
-  - **全部等于** 存的 mark → **整个 session 跳过**（不 open 全表、不 GROUP BY）；
-  - 任一不等 → 只重导该 session 的 owner/attention（删它自己的行再插），usage 走 **delta 聚合**：
-    只 `model_calls WHERE rowid > usage_mark` 做 GROUP BY 并 `ON CONFLICT DO UPDATE SET input_tokens=input_tokens+…`
-    （`projector.go:197-200` 已是这套 additive upsert 语义）；
-  - 同事务写 `projection_build_marks`，与投影变更原子提交：崩在提交前则下次整体重导该 session（幂等），
-    崩在提交后则下次跳过。
-- 不再无条件清空投影表；清空只在「无 mark 表 / 首启 / schema 迁移」时发生。
-- 失效开关：`source_schema_version`（= `ManifestSchemaVersion`，`manager.go:148` 写入处）不等于当前 →
-  该 session 强制重导；投影侧 schema 迁移 → 整表重建一次。
+- 一次迁移给喂投影的源表（13 张 owner 表 + `attention_items` + `model_calls`）加
+  AFTER INSERT / UPDATE / DELETE 触发器，把该 session 库 `session_store_metadata` 单行的
+  `projection_revision` +1。触发器对**任何列变更、任何 DELETE** 都触发，不依赖 updated_at，
+  正好覆盖 §2.0 的三种漏更新形态。写路径零改动；每次写多一次同库同事务的单行 UPDATE。
+- catalog.db 新增 `projection_build_marks(session_id PRIMARY KEY, revision, built_at, source_schema_version)`。
+- `Rebuild` 逐 session 一个事务：
+  - 读该 session 的 `projection_revision`（单行读）；与 mark 相等 → **整个 session 跳过**（不 open 全表、不 GROUP BY）；
+  - 不等 → **幂等重导该 session**：删它自己的 owner/attention 行再插；usage **整 session 重算替换**
+    （先删该 session 的 `usage_aggregates` 行，再对它的 `model_calls` GROUP BY 插入）。
+    **不做 additive delta**——`model_calls` 可后补 token（§2.0），delta 会漏计，重扫 additive 会双计；
+  - mark 与重导**同事务**提交：崩在提交前下次整体重导该 session（幂等），崩在提交后下次跳过。
+- 不再无条件清空投影表；清空只在「无 mark 表 / 首启 / 投影 schema 迁移」时发生。
+- 失效开关：`source_schema_version`（= `ManifestSchemaVersion`，`manager.go:148` 写入处）不等 → 强制重导该 session。
 
-为什么用水位线而非「补 outbox 生产者」（D2 会对比）：水位线不动任何写路径、不给热循环加 outbox 写，
-把冷启动从 O(全历史) 降到 O(变化 session 的新行)。AGENTS.md「单一同步基底」要求别为投影再造传输通道，
-outbox 已是内部投影队列；再往 model_calls 每次调用发 outbox 事件是给它加重载。
+稳态启动 = O(session 数) 的单行读；只有变更 session 付重导成本。一个变更的大 session 仍 O(它的 model_calls)，
+但不再拖累其它 session。**不解决进程内新鲜度**（仍 D2-A 语义）；要进程内 usage 实时须上 D2-B。
 
 ### D2 owner/usage 的进程内新鲜度（与 D1 正交，二选一或组合）
 
@@ -124,7 +135,7 @@ outbox 已是内部投影队列；再往 model_calls 每次调用发 outbox 事�
 
 ## 4. 分阶段提交建议
 
-1. `feat(worker): record per-session projection build marks and skip unchanged sessions`（D1，含 usage delta 聚合 + 逐 session 事务）
+1. `feat(worker): count per-session projection mutations and skip unchanged sessions`（D1 修订：触发器计数 + 幂等整 session 重算 + 逐 session 事务）
 2. `feat(worker): retain a run-events window collected at startup`（D3，镜像 worktree_gc 门禁）
 3. `fix(worker): signal a resync when a durable cursor predates the retained floor`（D4，服务端 + `session-store.ts` 客户端）
 4. `feat(worker): collect spent projection outbox and applied-ledger rows`（D5，与 D3 同一启动 pass 或紧随）
@@ -137,7 +148,9 @@ outbox 已是内部投影队列；再往 model_calls 每次调用发 outbox 事�
 - **增量跳过**：建 3 个 session 各写入若干，跑 Rebuild 全量 → 断言各 `projection_build_marks` 落；无新写入再跑 Rebuild
   → 断言 session 未被重扫（用现有 `openCountingDB` 计数法，`agent_flow_acceptance_summary_test.go:210` 同款），
   statement 数与 session 数成正比而非与历史行数成正比。
-- **变化只重导该 session**：改一个 session 的 model_calls，Rebuild → 只有它的 usage_mark 前进、数值正确（delta 之和 == 全量）。
+- **变化只重导该 session**：改一个 session 的 model_calls（含后补 token 的 UPDATE），Rebuild → 只有它的 revision 前进、
+  usage 替换后与全量重算逐字节一致；attention 原地 resolve/reopen、artifacts DELETE 同样被计数捕获。
+- **触发器覆盖**：断言触发器清单 == `rebuild.go` ownerTables + `attention_items` + `model_calls`；漏挂即测试红。
 - **崩溃幂等**：只写投影不写 mark（回滚），重跑 → 结果与一次成功重导逐字节一致，usage 无双计。
 - **schema 失效**：`source_schema_version` 落后 → 强制重导。
 - **run_events 保留**：终态旧 run 被收、非终态/最新/状态读不出三种情形都不删；一个 pass 内 session 游标仍单调。
@@ -149,9 +162,9 @@ outbox 已是内部投影队列；再往 model_calls 每次调用发 outbox 事�
 
 - **近实时 vs 强实时**：走 D2-A 会让 owner/usage 视图仍是「启动刷新」，与今日一致——不新增回归，但也不改善。
   若产品要进程内 usage 增长，必须上 D2-B（补生产者），D1 的水位线与 B 可共存。
-- **水位线正确性**：依赖源表 rowid 单调。UPDATE（非 INSERT）不改 rowid → 改了旧行不触发重导。
-  对 owner/attention 这类以 `updated_at` 排序的投影，UPDATE 旧行的可见变化会被水位线漏掉。
-  需评估：这些表是否「只追加」，还是「可就地改」。这是本设计**最大的正确性风险**，实施前必须逐表核实（见 §7-Q3）。
+- **变更检测正确性（已核实并修订）**：原 rowid 水位线被 §2.0 证伪（attention 原地 UPDATE、model_calls 后补 token、
+  artifacts DELETE）。D1 改用触发器计数 + 幂等整 session 重算，覆盖 UPDATE/DELETE。残留风险：触发器漏挂某张喂投影的表
+  → 该表变更不计数。实施时以「触发器清单 == 投影源表清单」的测试钉住（`rebuild.go` ownerTables 为唯一清单来源）。
 - **保留窗口过短**：断了很久再回来的客户端会频繁 resync（整窗重载），体验成本；窗口要够覆盖正常离线间隔。
 - **删事件与 FK/审计**：只删 `run_events` 行不删 run 行，`model_calls`/`messages` 留全；但「从事件流重建某旧 run 全貌」
   的能力随之受限——需确认没有依赖旧 run_events 的重放路径（§7-Q4）。
@@ -161,10 +174,10 @@ outbox 已是内部投影队列；再往 model_calls 每次调用发 outbox 事�
 1. **保留窗口取值**：run_events 保留多久（建议默认 30 天 + 每 session 最新 run 永久，可配）？grace 期多长？
 2. **usage 新鲜度**：走 D2-A（近实时、启动对账，改动小、符合现状语义）还是 D2-B（补 outbox 生产者、进程内实时，
    热路径加写）？这是产品语义选择，不是纯技术选择。
-3. **源表可变性核实**：`owner_index`/`attention_summaries` 的源表（`agent_runs`、`attention_items` 等）是否存在
-   「只改不改 rowid 的 UPDATE」使水位线漏更新？若有，改用 `MAX(_rowid_)` + `updated_at` 复合水位，或对可改表退回全量重导。
+3. ~~源表可变性核实~~ **已核实：否**（§2.0）。rowid/时间戳水位均不可靠，D1 已修订为触发器计数 + 幂等重算。
+   剩一个实施期检查：触发器清单必须与 `rebuild.go` ownerTables + attention + model_calls 完全一致。
 4. **旧 run_events 是否有重放依赖**：除 SSE 实时续读外，是否有 fork/resume/审计导出读旧 run_events？决定能否安全剪。
 5. **resync 粒度**：整窗重载（简单、现状有路径）还是从 floor 起的部分重放（省流量、客户端复杂）？
 
-> 本文不含实施。请就 §7 给方向，尤其 D2 的产品语义选择与 §6 的水位线正确性风险（Q3）——
-> 这两点决定 D1 是纯收益还是需先补 D2-B。
+> 本文不含实施。Q3 已核实（§2.0）并据此修订 D1。请就 §7 余下三点给方向：保留窗口取值、
+> D2 的产品语义（A 近实时 / B 进程内实时）、以及 D1-修订 与 D2-B 的组合取舍。
