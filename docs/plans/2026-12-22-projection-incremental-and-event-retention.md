@@ -164,7 +164,10 @@ session 的**未投影** outbox event_id 集合，ledger 删除带 `event_id NOT
 - **run_events 保留**：终态旧 run 被收、非终态/最新/状态读不出三种情形都不删；一个 pass 内 session 游标仍单调。
 - **重连重读**：带游标重连触发 canonical 重读（session-store 单测）；run 流终态清游标故无断档路径。
 - **outbox/ledger 保留**：已投影行过宽限删除后不再被 drain；ledger 先于未投影行被删会双计——用反例钉住「保留期 >= 寿命」。
-- **成本数字（先测后做）**：构造大历史 fixture，量 Rebuild 现全量 vs 增量跳过后，给决策提供依据。
+- **成本数字（已测，2026-12-22，node01 linux-amd64）**：12 session × 3000 model_calls（36000 行）fixture：
+  全量 Rebuild **382.6ms**；增量（无变更）**80.0ms**（≈4.8×）；仅一个 session 变更 **115.1ms**
+  （只重导该 session，+35ms）。未变更路径成本是 O(session 数)（开库 + 单行读 + 摘要 upsert），
+  不再随历史行数增长。测量用临时测试跑过即删，不入库（计时断言会 flaky）。
 
 ## 6. 风险与权衡
 
