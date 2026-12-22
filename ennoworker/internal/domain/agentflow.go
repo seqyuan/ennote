@@ -505,9 +505,13 @@ const MaxFlowParallelismMax = 16
 // mutation between tasks that declare pairwise-disjoint Writes scopes.
 // Isolation is opt-in per-task workspace isolation; "" (default) keeps the
 // shared canonical workspace, "worktree" runs each writer task in its own git
-// linked worktree (git workspace + bwrap only; otherwise it falls back to the
-// exclusive lane). Stage 1 isolates a single exclusive writer; parallel
-// isolated writers are a later stage.
+// linked worktree (git workspace + bwrap only). Isolation forces the exclusive
+// writer lane, so AllowDisjointWriters has no effect while it is on: a workspace
+// that cannot provision a worktree (non-git, none sandbox) then falls back to
+// the exclusive canonical lane, not to parallel shared-workspace writes. A
+// provisioning ERROR is fail-closed (the task fails), not a fallback. Stage 1
+// isolates a single exclusive writer; parallel isolated writers are a later
+// stage.
 type FlowParallelism struct {
 	Max                  int    `json:"max,omitempty" yaml:"max,omitempty"`
 	AllowDisjointWriters bool   `json:"allowDisjointWriters,omitempty" yaml:"allow_disjoint_writers,omitempty"`
@@ -590,14 +594,18 @@ func (d *FlowDefinition) EffectiveParallelismMax() int {
 }
 
 // DisjointWritersEnabled reports whether the flow opts into parallel mutation
-// between tasks that declare pairwise-disjoint writes scopes.
+// between tasks that declare pairwise-disjoint writes scopes. The writer lane
+// additionally requires isolation to be off: WorktreeIsolationEnabled forces
+// exclusivity regardless of this opt-in.
 func (d *FlowDefinition) DisjointWritersEnabled() bool {
 	return d.Parallelism != nil && d.Parallelism.AllowDisjointWriters
 }
 
 // WorktreeIsolationEnabled reports whether the flow opts into per-task git
-// worktree isolation. Runtime still gates on a git workspace + bwrap sandbox;
-// when those do not hold the writer falls back to the exclusive lane.
+// worktree isolation. It forces the exclusive writer lane. Runtime still gates
+// provisioning on a git workspace + bwrap sandbox; when those do not hold the
+// writer runs alone in the shared canonical workspace. A provisioning error is
+// fail-closed, not a fallback.
 func (d *FlowDefinition) WorktreeIsolationEnabled() bool {
 	return d.Parallelism != nil && d.Parallelism.Isolation == FlowIsolationWorktree
 }

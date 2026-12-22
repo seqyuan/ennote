@@ -29,7 +29,7 @@ export const graphEn: Record<string, string> = {
   "graph.dependencies.noOthers": "No other Tasks",
   "graph.parallelism.heading": "Parallelism",
   "graph.parallelism.isolation": "Isolate writer tasks in git worktrees",
-  "graph.parallelism.isolationHint": "Each writing task runs on its own git worktree branch; on success Ennote merges it into your workspace's current HEAD. Applies only to a git workspace under the bwrap sandbox.",
+  "graph.parallelism.isolationHint": "Each writing task runs on its own git worktree branch, one at a time; on success Ennote merges it into your workspace's current HEAD. Applies only to a git workspace under the bwrap sandbox. While isolation is on, writers run exclusively, so a parallel-writers opt-in has no effect.",
   "graph.parallelism.nonGitHint": "A non-git workspace or the none sandbox falls back to the exclusive canonical lane — no worktree, no isolation.",
   "graph.parallelism.isolationConfirm.title": "Enable worktree isolation?",
   "graph.parallelism.isolationConfirm.description": "Ennote will create worktree branches in your git repository and merge each successful writer into your current HEAD, creating real commits. The worktree shares the canonical .git/objects store, which stays writable — this is isolation for scheduling and merging, not a security boundary. A non-git workspace or the none sandbox falls back to the exclusive lane without isolation.",

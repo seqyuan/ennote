@@ -92,6 +92,11 @@ func firstReadyClass(ready []*domain.RunAgentFlowNode) int {
 // writers whose frozen Writes are pairwise disjoint with the batch and with
 // the in-flight writers. Returns the batch and whether any ready task belongs
 // to the lane.
+//
+// Isolation overrides the disjoint opt-in. parallelism.isolation=worktree means
+// one exclusive writer, so a workspace that cannot provision a worktree (non-git,
+// none sandbox) falls back to the exclusive canonical lane instead of to parallel
+// shared-workspace writes — which is what the editor promises the user.
 func selectLaneBatch(ready []*domain.RunAgentFlowNode, lane int, def *domain.FlowDefinition,
 	maxParallel int, inFlight []inflightTask) ([]*domain.RunAgentFlowNode, bool) {
 	var batch []*domain.RunAgentFlowNode
@@ -109,7 +114,7 @@ func selectLaneBatch(ready []*domain.RunAgentFlowNode, lane int, def *domain.Flo
 		return batch, found
 	}
 	// Writer lane.
-	disjoint := def.DisjointWritersEnabled()
+	disjoint := def.DisjointWritersEnabled() && !def.WorktreeIsolationEnabled()
 	inFlightScopes := make([][]string, 0, len(inFlight))
 	for _, f := range inFlight {
 		inFlightScopes = append(inFlightScopes, f.node.Writes)

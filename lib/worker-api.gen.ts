@@ -3130,7 +3130,11 @@ export interface components {
          *     success, Ennote merges it into the canonical workspace's current HEAD,
          *     creating real commits in the user's repository (see the manual). A
          *     mutation carries a complete, valid object; publish additionally requires
-         *     every writer to declare a writes scope when isolation is on.
+         *     every writer to declare a writes scope when isolation is on. Isolation
+         *     forces the exclusive writer lane, so `allowDisjointWriters` has no effect
+         *     while it is on: a workspace that cannot provision a worktree (non-git, or
+         *     the none sandbox) then runs writers one at a time in the shared canonical
+         *     workspace rather than in parallel.
          */
         FlowParallelism: {
             max: number;
