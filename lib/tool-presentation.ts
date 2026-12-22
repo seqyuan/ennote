@@ -21,7 +21,7 @@ export function classifyDisplayRisk(toolName: string): DisplayRiskClass {
   if (writeTools.has(name)) return "local_write";
   if (shellTools.has(name)) return "shell";
   if (externalTools.has(name)) return "external";
-  if (name === "delegate_tasks" || name === "delegate_heroes") return "delegation";
+  if (name === "delegate_tasks") return "delegation";
   return "sensitive";
 }
 
@@ -77,13 +77,10 @@ export function summarizeToolCall(toolName: string, rawArguments: unknown, t: Tr
         target: t(questions.length === 1 ? "conversation.tool.questionCountOne" : "conversation.tool.questionCountOther", { count: questions.length }),
       };
     }
-    case "delegate_tasks":
-    case "delegate_heroes": { // legacy alias stays readable in history
-      const tasks = Array.isArray(args.tasks)
-        ? args.tasks
-        : (Array.isArray(args.delegations) ? args.delegations : []);
+    case "delegate_tasks": {
+      const tasks = Array.isArray(args.tasks) ? args.tasks : [];
       const heroes = tasks.map(item => objectArguments(item))
-        .map(item => stringValue(item.role ?? item.heroHandle)).filter(Boolean);
+        .map(item => stringValue(item.hero)).filter(Boolean);
       return {
         label: t("conversation.tool.delegateTasks"),
         target: t(tasks.length === 1 ? "conversation.tool.taskCountOne" : "conversation.tool.taskCountOther", { count: tasks.length }),

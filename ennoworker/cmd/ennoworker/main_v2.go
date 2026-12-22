@@ -210,7 +210,7 @@ func run() error {
 	coordinator := runs.NewCoordinator(routedRuns, executorRouter, cfg.MaxConcurrentRuns)
 	executorRouter.onChild = func(_ context.Context, ids []string) {
 		for _, id := range ids {
-			// Children materialized by a delegate_heroes call are batch work.
+			// Children materialized by a delegate_tasks call are batch work.
 			if err := coordinator.EnqueueWithClass(context.Background(), id, domain.RunClassBatch); err != nil {
 				slog.Warn("enqueue child run failed", "runID", id, "error", err)
 			}

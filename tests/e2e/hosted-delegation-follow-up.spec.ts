@@ -73,10 +73,10 @@ test("replies to a needs_input delegated task via the private dialog", async ({ 
     validActions: ["retry"] };
   const messages = [
     message("m1", undefined, "user", [{ type: "text", text: "Delegate an inspection." }]),
-    message("m2", "m1", "assistant", [{ type: "tool_call", toolCall: { id: "delegate-call", name: "delegate_heroes",
-      arguments: { delegations: [{ name: "inspect", heroHandle: "workspace-explorer", assignment: "Inspect",
+    message("m2", "m1", "assistant", [{ type: "tool_call", toolCall: { id: "delegate-call", name: "delegate_tasks",
+      arguments: { tasks: [{ name: "inspect", hero: "workspace-explorer", goal: "Inspect",
         budget: { maxModelCalls: 4, maxToolCalls: 8 } }] } } }], parentRun.id),
-    message("m3", "m2", "tool", [{ type: "tool_result", toolResult: { toolCallId: "delegate-call", toolName: "delegate_heroes",
+    message("m3", "m2", "tool", [{ type: "tool_result", toolResult: { toolCallId: "delegate-call", toolName: "delegate_tasks",
       content: "{\"status\":\"settled\"}", isError: false } }], parentRun.id),
     message("m4", "m3", "assistant", [{ type: "text", text: "Delegation settled." }], parentRun.id),
   ];

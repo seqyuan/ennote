@@ -105,9 +105,9 @@ func TestDelegationApprovalPreviewIsStructuredAndRedacted(t *testing.T) {
 		decision: ToolDecision{Action: ToolRequireApproval, RiskClass: domain.RiskDelegation}, requiresApproval: true}}, policy)
 	require.Len(t, items, 1)
 	require.Len(t, items[0].Delegations, 1)
-	assert.Equal(t, "workspace-explorer", items[0].Delegations[0].HeroHandle)
+	assert.Equal(t, "workspace-explorer", items[0].Delegations[0].Hero)
 	assert.Equal(t, 4, items[0].Delegations[0].Budget.MaxModelCalls)
-	assert.NotContains(t, items[0].Delegations[0].AssignmentPreview, "raw")
+	assert.NotContains(t, items[0].Delegations[0].GoalPreview, "raw")
 }
 
 func TestApprovalDigestAndPreviewAreStableAndRedacted(t *testing.T) {

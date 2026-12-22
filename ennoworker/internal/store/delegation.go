@@ -121,9 +121,8 @@ func (r *DelegationRepo) ResolveHeroForDelegation(ctx context.Context, sessionID
 
 // DelegationToolCallApproved reports whether user approval covered this exact
 // Provider-visible delegate_tasks call. A previous approval for another call
-// or Run is never reusable. Both the current name and the legacy
-// delegate_heroes alias are matched so approvals recorded before the rename
-// stay valid for resumed runs.
+// or Run is never reusable. The tool name is matched so approvals recorded for
+// the same call stay valid for resumed runs.
 func (r *DelegationRepo) DelegationToolCallApproved(ctx context.Context, runID, toolCallID string) (bool, error) {
 	rows, err := r.DB.QueryContext(ctx, `SELECT items_json FROM tool_approval_requests
 		WHERE run_id=? AND status='approved' ORDER BY resolved_at DESC`, runID)

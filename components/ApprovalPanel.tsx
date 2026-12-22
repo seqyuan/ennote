@@ -30,8 +30,8 @@ function DelegationPreview({ item }: { item: ApprovalItem }) {
   if (!item.delegations?.length) return <pre>{item.argumentsPreview}</pre>;
   return <div className="approval-delegations">
     {item.delegations.map((delegation, index) => {
-      const hero = delegation.hero || delegation.heroHandle;
-      const goal = delegation.goalPreview || delegation.assignmentPreview;
+      const hero = delegation.hero;
+      const goal = delegation.goalPreview;
       return <div className="approval-delegation" key={`${hero}-${index}`}>
         <span className="approval-delegation-icon"><Users size={14} aria-hidden="true" /></span>
         <span className="approval-delegation-copy">
@@ -71,7 +71,7 @@ export function ApprovalPanel({ approval, resolving, decide }: ApprovalPanelProp
   );
   const selectedSet = useMemo(() => new Set(selectedIndexes), [selectedIndexes]);
   const delegationAdmission = approval.items.some(item =>
-    item.toolName === "delegate_tasks" || item.toolName === "delegate_heroes");
+    item.toolName === "delegate_tasks");
 
   const toggleIndex = useCallback((callIndex: number) => {
     setSelection((current) => {
@@ -114,7 +114,7 @@ export function ApprovalPanel({ approval, resolving, decide }: ApprovalPanelProp
           <code>{item.toolName}</code>
           <span data-risk={item.riskClass}>{t(RISK_KEYS[item.riskClass] ?? "conversation.tool.risk.sensitive")}</span>
         </div>
-        {item.toolName === "delegate_tasks" || item.toolName === "delegate_heroes"
+        {item.toolName === "delegate_tasks"
           ? <DelegationPreview item={item} /> : <pre>{item.argumentsPreview}</pre>}
         <StandingCheckbox item={item}
           checked={selectedSet.has(item.callIndex)}

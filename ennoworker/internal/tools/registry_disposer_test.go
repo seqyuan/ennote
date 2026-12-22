@@ -62,31 +62,6 @@ func TestRegisterDisposeIdempotent(t *testing.T) {
 	assert.Equal(t, domain.RiskSensitive, registry.RiskClass("disposer_target"))
 }
 
-func TestRegisterAliasDisposeKeepsCanonical(t *testing.T) {
-	registry, err := NewRegistry(disposerTestTool{})
-	require.NoError(t, err)
-
-	aliasDispose, err := registry.RegisterAlias("legacy_alias", "disposer_target", `{"type":"object"}`)
-	require.NoError(t, err)
-	require.NotNil(t, aliasDispose)
-
-	// Alias resolves before dispose.
-	result, execErr := registry.Execute(context.Background(),
-		domain.ToolCall{ID: "c1", Name: "legacy_alias"})
-	require.NoError(t, execErr)
-	assert.False(t, result.IsError)
-
-	aliasDispose()
-
-	// Alias is gone, canonical remains.
-	result, _ = registry.Execute(context.Background(), domain.ToolCall{ID: "c2", Name: "legacy_alias"})
-	assert.True(t, result.IsError)
-	result, execErr = registry.Execute(context.Background(),
-		domain.ToolCall{ID: "c3", Name: "disposer_target"})
-	require.NoError(t, execErr)
-	assert.False(t, result.IsError)
-}
-
 func TestRegisterDuplicateReturnsNilDisposer(t *testing.T) {
 	registry, err := NewRegistry(disposerTestTool{})
 	require.NoError(t, err)

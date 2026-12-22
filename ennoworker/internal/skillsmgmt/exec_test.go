@@ -63,6 +63,7 @@ func TestInstallRunsNpxWithAgentFlag(t *testing.T) {
 	assert.Equal(t, "acme/skills@web", got[2])
 	assert.Contains(t, got, "-y")
 	assert.Contains(t, got, "--agent")
+	assert.Contains(t, got, "--copy")
 	assert.Contains(t, got, "-g")
 	_ = out
 
@@ -173,7 +174,7 @@ func TestCleanupNpxScratchHome(t *testing.T) {
 	assert.True(t, os.IsNotExist(err), "scratch home should be removed on shutdown")
 }
 
-func TestInstallAndRemoveRejectFlagLikeNames(t *testing.T) {
+func TestInstallRejectsFlagLikeNames(t *testing.T) {
 	runNpx = func(_ context.Context, _ []string, _ time.Duration, _ string, _ []string) (string, error) {
 		t.Fatal("runNpx must not be called for flag-like names")
 		return "", nil
@@ -181,8 +182,6 @@ func TestInstallAndRemoveRejectFlagLikeNames(t *testing.T) {
 	defer func() { runNpx = realRunNpx }()
 
 	_, err := Install(context.Background(), "--agent=other", "global", "")
-	assert.ErrorContains(t, err, "must not start with '-'")
-	_, err = Remove(context.Background(), "-rf", true)
 	assert.ErrorContains(t, err, "must not start with '-'")
 }
 

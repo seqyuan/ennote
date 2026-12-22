@@ -70,29 +70,6 @@ func TestDelegateTasksToolReturnsPlaceholderOnSuccess(t *testing.T) {
 	assert.Equal(t, "child-1", parsed.Items[0].ChildRunID)
 }
 
-// The legacy delegate_heroes argument shape (delegations + heroHandle/assignment)
-// must keep resolving after the rename so replayed tool calls of resumed runs
-// work; the tool normalizes the legacy fields onto the unified TaskSpec.
-func TestDelegateTasksToolAcceptsLegacyDelegateHeroesShape(t *testing.T) {
-	var captured []domain.TaskSpec
-	tool := &DelegateTasksTool{Provider: delegateTasksCaptureProvider{capture: &captured}}
-	ctx := context.WithValue(context.Background(), delegateHeroesRunIDKey, "parent-1")
-	ctx = context.WithValue(ctx, delegateHeroesSessionIDKey, "session-1")
-	result, err := tool.Execute(ctx, domain.ToolCall{
-		ID:   "call-1",
-		Name: "delegate_heroes", // replayed persisted call under the old name
-		Arguments: json.RawMessage(`{"delegations":[{"name":"explore","heroHandle":"workspace-explorer",
-			"assignment":"List files","budget":{"maxModelCalls":4,"maxToolCalls":4}}]}`),
-	})
-	require.NoError(t, err)
-	assert.False(t, result.IsError)
-	require.Len(t, captured, 1)
-	assert.Equal(t, "workspace-explorer", captured[0].Hero)
-	assert.Equal(t, "List files", captured[0].Goal)
-	assert.Empty(t, captured[0].HeroHandle, "legacy fields are normalized away")
-	assert.Empty(t, captured[0].Assignment)
-}
-
 type delegateTasksCaptureProvider struct {
 	capture *[]domain.TaskSpec
 }

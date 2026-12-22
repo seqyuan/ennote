@@ -44,7 +44,6 @@
     "check:copy": "node scripts/check-hardcoded-copy.mjs",
     "check:copy:list": "node scripts/check-hardcoded-copy.mjs --list",
     "check:repo-hygiene": "node scripts/check-repo-hygiene.mjs",
-    "migrate:to-heroes": "node scripts/migrate-roles-to-heroes.mjs",
     "check:worker-loopback": "node scripts/check-worker-loopback.mjs",
     "check:test-pairing": "node scripts/check-chat-messages-pairing.mjs",
     "check:commit-message": "node scripts/check-commit-message.mjs",

@@ -6705,9 +6705,7 @@ components:
       properties:
         name: { type: string }
         hero: { type: string }
-        heroHandle: { type: string, description: legacy preview compat }
         goalPreview: { type: string, maxLength: 240 }
-        assignmentPreview: { type: string, maxLength: 240, description: legacy preview compat }
         skills:
           type: array
           items: { type: string }

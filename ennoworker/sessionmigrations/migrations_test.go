@@ -105,12 +105,12 @@ func recordedVersions(db *sql.DB) ([]int, error) {
 
 // The released checksums are part of the contract with every installation: a
 // migration that changes after it shipped makes the applier fail closed on a
-// database a released build wrote. That failure mode has happened once already
-// (the hero rename edited 0001 in place), so it is pinned here: this table is
-// the checksum v0.7.0 recorded, and it must keep matching.
+// database a released build wrote. The pre-GA break (2026-12-22 plan D4)
+// deliberately edited 0001 to fold in the deleted 0011, so 0001 is no longer
+// pinned here: every pre-break database fails closed by design and upgrade
+// resets Session data. The remaining released checksums stay frozen.
 func TestReleasedMigrationChecksumsAreFrozen(t *testing.T) {
 	released := map[int]string{
-		1:  "sha256:0dd36084b608b671c7ed935700d571736fdca36d74d416659c6a91408af02d9e",
 		2:  "sha256:17b1beaaa7f68574c0ee057fc64151d9171c37eb247ce0897b5dacfa7415dd0e",
 		4:  "sha256:9d9bf2522d171730bd3d6bd6cef07c035020168c888ece0603b278b4e113fd31",
 		5:  "sha256:a14684677d90fc9a9470ba4f392b3dc5bae5779a18c92a7faf9dc3b41ebf690e",
@@ -133,44 +133,35 @@ func TestReleasedMigrationChecksumsAreFrozen(t *testing.T) {
 	}
 }
 
-// Migration 0011 moves the schema and the attribution values together. A row
-// written by the released build carries `speaker_kind='role'`, and the released
-// UPDATE trigger rejects `'hero'`; the migration has to drop that trigger before
-// the backfill and put the new one back afterwards.
-func TestMigrationElevenBackfillsAttributionValues(t *testing.T) {
+// The pre-GA break folded migration 0011 into 0001: a fresh database carries
+// the hero columns and turns.skills_json directly, and the attribution triggers
+// reject the retired 'role' value from the first insert.
+func TestFreshSchemaCarriesHeroVocabulary(t *testing.T) {
 	db := openTestDB(t)
-	migrations, err := Sorted()
-	require.NoError(t, err)
-	// Build the released schema and record it the way the applier does, so Apply
-	// runs only the migrations this test is about.
-	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS migration_history (
-		prefix TEXT NOT NULL, version INTEGER NOT NULL, checksum TEXT NOT NULL,
-		applied_at TEXT NOT NULL, PRIMARY KEY (prefix, version))`)
-	require.NoError(t, err)
-	for _, migration := range migrations {
-		if migration.Version >= 11 {
-			continue
-		}
-		_, err := db.Exec(migration.SQL)
-		require.NoError(t, err, "apply migration %d", migration.Version)
-		_, err = db.Exec(`INSERT INTO migration_history (prefix, version, checksum, applied_at) VALUES ('session', ?, ?, '2026-11-09T00:00:00Z')`,
-			migration.Version, migration.Checksum)
-		require.NoError(t, err, "record migration %d", migration.Version)
-	}
-	// The released schema still accepts its own vocabulary.
-	_, err = db.Exec(`INSERT INTO messages (id,session_id,role,status,speaker_kind,addressee_kind,created_at)
-		VALUES ('m1','s1','assistant','complete','role','role','2026-11-09T00:00:00Z')`)
-	require.NoError(t, err, "the pre-migration schema must accept a role attribution")
-
 	require.NoError(t, Apply(db))
 
-	var speaker, addressee string
-	require.NoError(t, db.QueryRow(`SELECT speaker_kind, addressee_kind FROM messages WHERE id='m1'`).Scan(&speaker, &addressee))
-	assert.Equal(t, "hero", speaker)
-	assert.Equal(t, "hero", addressee)
-	// The recreated trigger still guards the column.
+	// The hero columns 0011 once renamed exist on a fresh schema, as does the
+	// turns.skills_json column it added.
+	for _, query := range []string{
+		`SELECT hero_id, hero_version_id FROM room_member_instances LIMIT 0`,
+		`SELECT hero_version_id, hero_meta_json FROM delegation_items LIMIT 0`,
+		`SELECT hero_version_id, hero_definition_json FROM run_agent_flow_nodes LIMIT 0`,
+		`SELECT skills_json FROM turns LIMIT 0`,
+	} {
+		_, err := db.Exec(query)
+		require.NoError(t, err, query)
+	}
+
+	// The attribution triggers accept 'hero' and reject 'role' on insert and
+	// update alike.
+	_, err := db.Exec(`INSERT INTO messages (id,session_id,role,status,speaker_kind,addressee_kind,created_at)
+		VALUES ('m1','s1','assistant','complete','hero','hero','2026-12-22T00:00:00Z')`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO messages (id,session_id,role,status,speaker_kind,addressee_kind,created_at)
+		VALUES ('m2','s1','assistant','complete','role','role','2026-12-22T00:00:00Z')`)
+	require.Error(t, err, "the attribution trigger must reject the retired 'role' value")
 	_, err = db.Exec(`UPDATE messages SET speaker_kind='role' WHERE id='m1'`)
-	require.Error(t, err, "the rebuilt attribution trigger must reject the retired value")
+	require.Error(t, err, "the attribution trigger must reject the retired value on update")
 }
 
 // Migration 0012 pins artifacts with a column rather than a table, so the state

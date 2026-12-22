@@ -1,10 +1,12 @@
 package skillsmgmt
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -75,7 +77,7 @@ func TestListMergesUserAndBuiltinAndAnnotates(t *testing.T) {
 func TestListProjectLockAnnotation(t *testing.T) {
 	home := t.TempDir()
 	userRoot := filepath.Join(home, ".pi", "agent", "skills")
-	projectRoot := filepath.Join(home, "proj", ".pi", "skills")
+	projectRoot := filepath.Join(home, "proj", ".ennote", "skills")
 	workspace := filepath.Join(home, "proj")
 
 	writeSkill(t, filepath.Join(projectRoot, "local-skill"), "",
@@ -246,4 +248,96 @@ func TestResolveDirRejectsTraversal(t *testing.T) {
 		_, ok := svc.ResolveDir(rel)
 		assert.False(t, ok, rel)
 	}
+}
+
+// stubNpxSuccess makes the CLI wrapper report success without running npx; the
+// relocation under test is the Worker's own move, not the CLI's write.
+func stubNpxSuccess(t *testing.T) {
+	t.Helper()
+	runNpx = func(_ context.Context, _ []string, _ time.Duration, _ string, _ []string) (string, error) {
+		return "Installation complete", nil
+	}
+	t.Cleanup(func() { runNpx = realRunNpx })
+}
+
+func TestInstallRelocatesProjectSkillsIntoEnnoteNamespace(t *testing.T) {
+	stubNpxSuccess(t)
+	home := t.TempDir()
+	workspace := filepath.Join(home, "proj")
+	writeSkill(t, filepath.Join(workspace, ".pi", "skills", "web"), "",
+		"---\nname: web\ndescription: Web.\n---\n\nbody\n")
+
+	svc := &Service{UserRoot: filepath.Join(home, "skills"), HomeDir: home}
+	_, err := svc.Install(context.Background(), "acme/skills@web", "project", workspace)
+	require.NoError(t, err)
+
+	_, err = os.Stat(filepath.Join(workspace, ".ennote", "skills", "web", "SKILL.md"))
+	require.NoError(t, err, "install must land in .ennote/skills")
+	_, err = os.Stat(filepath.Join(workspace, ".pi"))
+	assert.True(t, os.IsNotExist(err), "the empty .pi directory must be cleaned up")
+
+	// The management list reads the new project root.
+	result, err := svc.List(workspace)
+	require.NoError(t, err)
+	require.Len(t, result.Skills, 1)
+	assert.Equal(t, "project", result.Skills[0].SourceInfo.Scope)
+}
+
+func TestInstallRelocatesGlobalSkillsIntoUserRoot(t *testing.T) {
+	stubNpxSuccess(t)
+	home := t.TempDir()
+	userRoot := filepath.Join(home, "skills")
+	writeSkill(t, filepath.Join(home, ".pi", "agent", "skills", "web"), "",
+		"---\nname: web\ndescription: Web.\n---\n\nbody\n")
+
+	svc := &Service{UserRoot: userRoot, HomeDir: home}
+	_, err := svc.Install(context.Background(), "acme/skills@web", "global", "")
+	require.NoError(t, err)
+
+	_, err = os.Stat(filepath.Join(userRoot, "web", "SKILL.md"))
+	require.NoError(t, err, "global install must land in UserRoot")
+	_, err = os.Stat(filepath.Join(home, ".pi"))
+	assert.True(t, os.IsNotExist(err), "the empty .pi chain must be cleaned up")
+}
+
+func TestInstallRelocationOverwritesPreviousVersion(t *testing.T) {
+	stubNpxSuccess(t)
+	home := t.TempDir()
+	workspace := filepath.Join(home, "proj")
+	writeSkill(t, filepath.Join(workspace, ".ennote", "skills", "web"), "",
+		"---\nname: web\n---\n\nold body\n")
+	writeSkill(t, filepath.Join(workspace, ".pi", "skills", "web"), "",
+		"---\nname: web\n---\n\nnew body\n")
+
+	svc := &Service{UserRoot: filepath.Join(home, "skills"), HomeDir: home}
+	_, err := svc.Install(context.Background(), "acme/skills@web", "project", workspace)
+	require.NoError(t, err)
+	data, err := os.ReadFile(filepath.Join(workspace, ".ennote", "skills", "web", "SKILL.md"))
+	require.NoError(t, err)
+	assert.Contains(t, string(data), "new body")
+}
+
+func TestRemoveGlobalRequiresLockEntry(t *testing.T) {
+	home := t.TempDir()
+	userRoot := filepath.Join(home, "skills")
+	authored := writeSkill(t, filepath.Join(userRoot, "authored"), "",
+		"---\nname: authored\n---\n\nbody\n")
+	market := writeSkill(t, filepath.Join(userRoot, "market"), "",
+		"---\nname: market\n---\n\nbody\n")
+	require.NoError(t, os.MkdirAll(filepath.Join(home, ".agents"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(home, ".agents", ".skill-lock.json"),
+		[]byte(`{"skills":{"market":{"source":"acme/skills","sourceType":"github"}}}`), 0o644))
+
+	svc := &Service{UserRoot: userRoot, HomeDir: home}
+	err := svc.RemoveGlobal(authored)
+	assert.ErrorContains(t, err, "not marketplace-installed")
+	_, err = os.Stat(authored)
+	require.NoError(t, err, "a user-authored skill must survive")
+
+	require.NoError(t, svc.RemoveGlobal(market))
+	_, err = os.Stat(market)
+	assert.True(t, os.IsNotExist(err))
+
+	err = svc.RemoveGlobal(filepath.Join(home, "elsewhere", "skill"))
+	assert.ErrorContains(t, err, "not in the managed global skills root")
 }

@@ -310,22 +310,19 @@ type delegationAdmissionToolPolicy struct {
 	KnownSkills map[string]bool
 }
 
-// rewriteDelegationArguments replaces only the task-list key the model used
-// ("tasks", or the legacy "delegations" for replayed calls) with the
+// rewriteDelegationArguments replaces only the "tasks" list with the
 // system-resolved specs, leaving every other argument key byte-intact.
 //
-// Re-marshaling a narrow {tasks, delegations} struct instead used to
-// (a) inject `"delegations": null`, which the delegate_tasks schema rejects via
-// additionalProperties:false and which failed the whole Run as
-// tool_policy_failed, and (b) silently drop executionMode/autoResume, disabling
-// background delegation. Rewriting the raw object fixes both.
-func rewriteDelegationArguments(arguments json.RawMessage, listKey string, specs []domain.TaskSpec) (json.RawMessage, error) {
+// Re-marshaling a narrow struct instead would silently drop
+// executionMode/autoResume, disabling background delegation; rewriting the raw
+// object preserves them.
+func rewriteDelegationArguments(arguments json.RawMessage, specs []domain.TaskSpec) (json.RawMessage, error) {
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(arguments, &raw); err != nil {
 		return nil, err
 	}
 	var items []map[string]json.RawMessage
-	if err := json.Unmarshal(raw[listKey], &items); err != nil {
+	if err := json.Unmarshal(raw["tasks"], &items); err != nil {
 		return nil, err
 	}
 	if len(items) != len(specs) {
@@ -341,29 +338,15 @@ func rewriteDelegationArguments(arguments json.RawMessage, listKey string, specs
 	}
 	for index := range items {
 		spec := specs[index]
-		if listKey == "delegations" {
-			items[index]["heroHandle"] = quote(spec.Hero)
-			items[index]["assignment"] = quote(spec.Goal)
-			delete(items[index], "hero")
-			delete(items[index], "goal")
-		} else {
-			items[index]["hero"] = quote(spec.Hero)
-			items[index]["goal"] = quote(spec.Goal)
-			delete(items[index], "heroHandle")
-			delete(items[index], "assignment")
-		}
+		items[index]["hero"] = quote(spec.Hero)
+		items[index]["goal"] = quote(spec.Goal)
 		items[index]["heroVersionId"] = quote(spec.HeroVersionID)
 	}
 	encoded, err := json.Marshal(items)
 	if err != nil {
 		return nil, err
 	}
-	raw[listKey] = encoded
-	other := "delegations"
-	if listKey == "delegations" {
-		other = "tasks"
-	}
-	delete(raw, other)
+	raw["tasks"] = encoded
 	return json.Marshal(raw)
 }
 
@@ -380,8 +363,7 @@ func delegationAdmissionHook(delegations *store.DelegationRepo, sessionID string
 			return d, nil
 		}
 		var input struct {
-			Tasks       []domain.TaskSpec `json:"tasks"`
-			Delegations []domain.TaskSpec `json:"delegations"` // legacy replay compat
+			Tasks []domain.TaskSpec `json:"tasks"`
 		}
 		effectiveArguments := exec.Effective.Arguments
 		if len(d.Arguments) > 0 {
@@ -390,12 +372,7 @@ func delegationAdmissionHook(delegations *store.DelegationRepo, sessionID string
 		if json.Unmarshal(effectiveArguments, &input) != nil {
 			return d, nil // Registry schema validation reports malformed arguments.
 		}
-		listKey := "tasks"
 		specs := input.Tasks
-		if len(specs) == 0 {
-			listKey = "delegations"
-			specs = input.Delegations
-		}
 		if len(specs) == 0 {
 			return d, nil
 		}
@@ -408,7 +385,6 @@ func delegationAdmissionHook(delegations *store.DelegationRepo, sessionID string
 		denialCode := ""
 		for specIndex := range specs {
 			spec := &specs[specIndex]
-			spec.Normalize()
 			for _, rawSkillID := range spec.Skills {
 				skillID := strings.TrimSpace(rawSkillID)
 				if skillID == "" || !knownSkills[skillID] {
@@ -442,7 +418,7 @@ func delegationAdmissionHook(delegations *store.DelegationRepo, sessionID string
 			}
 			return agent.PreToolDecision{Action: agent.ToolDeny, Code: denialCode, Reason: denial, RiskClass: domain.RiskDelegation}, nil
 		}
-		encodedArguments, err := rewriteDelegationArguments(effectiveArguments, listKey, specs)
+		encodedArguments, err := rewriteDelegationArguments(effectiveArguments, specs)
 		if err != nil {
 			return agent.PreToolDecision{}, err
 		}
@@ -468,8 +444,7 @@ func (p *delegationAdmissionToolPolicy) BeforeToolBatch(ctx context.Context, bat
 			continue
 		}
 		var input struct {
-			Tasks       []domain.TaskSpec `json:"tasks"`
-			Delegations []domain.TaskSpec `json:"delegations"` // legacy replay compat
+			Tasks []domain.TaskSpec `json:"tasks"`
 		}
 		effectiveArguments := call.Arguments
 		if len(decisions[index].Arguments) > 0 {
@@ -478,12 +453,7 @@ func (p *delegationAdmissionToolPolicy) BeforeToolBatch(ctx context.Context, bat
 		if json.Unmarshal(effectiveArguments, &input) != nil {
 			continue // Registry schema validation reports malformed arguments.
 		}
-		listKey := "tasks"
 		specs := input.Tasks
-		if len(specs) == 0 {
-			listKey = "delegations"
-			specs = input.Delegations
-		}
 		if len(specs) == 0 {
 			continue
 		}
@@ -499,7 +469,6 @@ func (p *delegationAdmissionToolPolicy) BeforeToolBatch(ctx context.Context, bat
 		denialCode := ""
 		for specIndex := range specs {
 			spec := &specs[specIndex]
-			spec.Normalize()
 			for _, rawSkillID := range spec.Skills {
 				skillID := strings.TrimSpace(rawSkillID)
 				if skillID == "" || !p.KnownSkills[skillID] {
@@ -535,7 +504,7 @@ func (p *delegationAdmissionToolPolicy) BeforeToolBatch(ctx context.Context, bat
 				Reason: denial, RiskClass: domain.RiskDelegation}
 			continue
 		}
-		encodedArguments, err := rewriteDelegationArguments(effectiveArguments, listKey, specs)
+		encodedArguments, err := rewriteDelegationArguments(effectiveArguments, specs)
 		if err != nil {
 			return nil, err
 		}
@@ -621,7 +590,6 @@ func (p *agentExecutorDelegationProvider) ExecuteDelegation(ctx context.Context,
 	}
 	var resolved []resolvedSpec
 	for _, spec := range specs {
-		spec.Normalize()
 		for _, rawSkillID := range spec.Skills {
 			skillID := strings.TrimSpace(rawSkillID)
 			if skillID == "" {

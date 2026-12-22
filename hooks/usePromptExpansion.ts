@@ -93,7 +93,6 @@ export function usePromptExpansion(deps: PromptExpansionDeps): {
     && !input.slice(1).match(/[\s]/)
     && (
       (input.startsWith("/") && promptCatalog.templates.length > 0)
-      || (input.startsWith("@role") && heroes.length > 0)
       || (input.startsWith("@graph") && flowCatalog.length > 0)
       || (input.startsWith("@") && (heroes.length > 0 || flowCatalog.length > 0))
     ),

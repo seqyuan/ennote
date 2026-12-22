@@ -1,7 +1,7 @@
 "use client";
 
 import { useT } from "@/components/LocaleProvider";
-import { ROLE_CONTEXT_MODES, nextDefaultMode, type HeroContextMode } from "./hero-model";
+import { HERO_CONTEXT_MODES, nextDefaultMode, type HeroContextMode } from "./hero-model";
 
 /**
  * Which context modes a Hero may run in, and which of them is the default.
@@ -21,7 +21,7 @@ export function HeroContextModesField({ allowedModes, onToggle }: {
     <div className="global-hero-modes wide">
       <span>{t("settings.heroes.allowedModes")}</span>
       <div role="group" aria-label={t("settings.heroes.allowedModesAria")}>
-        {ROLE_CONTEXT_MODES.map((mode) => {
+        {HERO_CONTEXT_MODES.map((mode) => {
           const checked = allowedModes.includes(mode);
           const isDefault = checked && mode === defaultMode;
           return <span key={mode} className="global-hero-mode-wrap">

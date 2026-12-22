@@ -136,15 +136,17 @@ func (s *Service) List(workspaceDir string) (*ListResult, error) {
 		projectEntries = readSkillLock(filepath.Join(workspaceDir, "skills-lock.json"))
 	}
 
-	globalRoot := filepath.Join(piAgentDir(s.HomeDir), "skills")
-	projectRoot := filepath.Join(workspaceDir, ".pi", "skills")
+	// Global installs are relocated into UserRoot by Service.Install, and
+	// project installs into <workspace>/.ennote/skills (the product namespace;
+	// .pi belongs to the pi ecosystem the CLI comes from).
+	globalRoot := s.UserRoot
+	projectRoot := filepath.Join(workspaceDir, ".ennote", "skills")
 
 	for _, loaded := range catalog.Skills {
 		result.Skills = append(result.Skills, annotate(loaded, globalEntries, projectEntries, globalRoot, projectRoot))
 	}
 	// Project-scope skills live outside the catalog sources; enumerate them so
-	// the management list (and project-scope install annotations) stays in sync
-	// with pi-web's loader behavior.
+	// the management list (and project-scope install annotations) stays complete.
 	if workspaceDir != "" {
 		for _, loaded := range skills.Discover(projectRoot) {
 			loaded.SourceRoot = "project"
@@ -390,12 +392,6 @@ func (s *Service) ResolveDir(relPath string) (string, bool) {
 		}
 	}
 	return "", false
-}
-
-// PiGlobalRoot returns the pi-ecosystem global skills root managed by the
-// skills.sh CLI (also where the global lock lives).
-func (s *Service) PiGlobalRoot() string {
-	return filepath.Join(piAgentDir(s.HomeDir), "skills")
 }
 
 // ——— disable-model-invocation ———

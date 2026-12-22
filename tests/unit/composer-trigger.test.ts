@@ -28,9 +28,8 @@ describe("detectComposerTrigger", () => {
     expect(detectComposerTrigger("C:\\x\\", 5)).toBeNull();
   });
 
-  it("reads the canonical prefixes and their legacy aliases", () => {
+  it("reads the canonical prefixes", () => {
     expect(detectComposerTrigger("@hero:sec", 9)).toEqual({ kind: "hero", query: "sec", start: 0 });
-    expect(detectComposerTrigger("@role:sec", 9)).toEqual({ kind: "hero", query: "sec", start: 0 });
     expect(detectComposerTrigger("@graph:go", 9)).toEqual({ kind: "graph", query: "go", start: 0 });
     expect(detectComposerTrigger("/skill:cell", 11)).toEqual({ kind: "skill", query: "cell", start: 0 });
     expect(detectComposerTrigger("/template:rev", 13)).toEqual({ kind: "template", query: "rev", start: 0 });

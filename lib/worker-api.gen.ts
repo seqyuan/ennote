@@ -4603,11 +4603,7 @@ export interface components {
         DelegationApprovalPreview: {
             name: string;
             hero: string;
-            /** @description legacy preview compat */
-            heroHandle?: string;
             goalPreview: string;
-            /** @description legacy preview compat */
-            assignmentPreview?: string;
             skills?: string[];
             depends?: string[];
             outputContract: string;

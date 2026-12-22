@@ -207,7 +207,7 @@ func (s *Server) installSkill(w http.ResponseWriter, r *http.Request) {
 		}
 		cwd = workspaceDir
 	}
-	output, err := skillsmgmt.Install(r.Context(), pkg, body.Scope, cwd)
+	output, err := s.Skills.Install(r.Context(), pkg, body.Scope, cwd)
 	if err != nil {
 		writeError(w, r, http.StatusBadGateway, "skill_install_failed", err.Error(), false)
 		return
@@ -296,7 +296,7 @@ func (s *Server) updateSkill(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusBadRequest, "skill_not_updatable", "this skill cannot be updated automatically", false)
 		return
 	}
-	output, err := skillsmgmt.Update(r.Context(), *target, workspaceDir)
+	output, err := s.Skills.Update(r.Context(), *target, workspaceDir)
 	if err != nil {
 		writeError(w, r, http.StatusBadGateway, "skill_update_failed", err.Error(), false)
 		return
@@ -304,20 +304,15 @@ func (s *Server) updateSkill(w http.ResponseWriter, r *http.Request) {
 	writeData(w, http.StatusOK, map[string]any{"success": true, "output": output})
 }
 
-// removeSkill removes a globally installed skill (pi ecosystem only).
+// removeSkill removes a marketplace-installed global skill from UserRoot.
 func (s *Server) removeSkill(w http.ResponseWriter, r *http.Request) {
 	dir, ok := s.Skills.ResolveDir(r.PathValue("relPath"))
 	if !ok {
 		writeError(w, r, http.StatusBadRequest, "invalid_skill_path", "skill path is not in a managed skills root", false)
 		return
 	}
-	if !isWithinPath(dir, s.Skills.PiGlobalRoot()) {
-		writeError(w, r, http.StatusBadRequest, "skill_not_removable", "only marketplace-installed (pi) skills can be removed here", false)
-		return
-	}
-	name := filepath.Base(dir)
-	if _, err := skillsmgmt.Remove(r.Context(), name, true); err != nil {
-		writeError(w, r, http.StatusBadGateway, "skill_remove_failed", err.Error(), false)
+	if err := s.Skills.RemoveGlobal(dir); err != nil {
+		writeError(w, r, http.StatusBadRequest, "skill_not_removable", err.Error(), false)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

@@ -204,7 +204,7 @@ func Install(ctx context.Context, pkg, scope, cwd string) (string, error) {
 	if strings.HasPrefix(pkg, "-") {
 		return "", fmt.Errorf("package must not start with '-'")
 	}
-	args := []string{"skills", "add", pkg, "-y", "--agent", "pi"}
+	args := []string{"skills", "add", pkg, "-y", "--copy", "--agent", "pi"}
 	if scope == "global" {
 		args = append(args, "-g")
 	}
@@ -222,19 +222,6 @@ var installDoneRE = regexp.MustCompile(`(?i)Installation complete|Installed \d+ 
 
 func installSucceeded(output string) bool {
 	return installDoneRE.MatchString(ansiRE.ReplaceAllString(output, ""))
-}
-
-// Remove runs `npx skills remove --global <name> -y` (or project-scoped).
-func Remove(ctx context.Context, name string, global bool) (string, error) {
-	if strings.HasPrefix(name, "-") {
-		return "", fmt.Errorf("skill name must not start with '-'")
-	}
-	args := []string{"skills", "remove"}
-	if global {
-		args = append(args, "--global")
-	}
-	args = append(args, name, "-y", "--agent", "pi")
-	return runNpx(ctx, args, execTimeout, "", nil)
 }
 
 // ——— update check ———
@@ -413,7 +400,7 @@ func Update(ctx context.Context, install InstallInfo, cwd string) (string, error
 	if install.Ref != "" {
 		ref = "#" + url.QueryEscape(install.Ref)
 	}
-	args := []string{"skills", "add", source + ref, "--skill", skillNameFromPackage(install.Package), "-y", "--agent", "pi"}
+	args := []string{"skills", "add", source + ref, "--skill", skillNameFromPackage(install.Package), "-y", "--copy", "--agent", "pi"}
 	if install.Scope == "global" {
 		args = append(args, "-g")
 	}

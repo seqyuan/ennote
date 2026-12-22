@@ -122,42 +122,20 @@ type DelegationItem struct {
 // (compile-time task graph, versioned). A task answers who (hero), what
 // (goal), with what skills (optional), after which tasks (depends, optional),
 // within which budget, and with which output contract.
-//
-// Legacy fields HeroHandle/Assignment are accepted on input for replay of tool
-// calls persisted under the pre-rename delegate_heroes argument shape; they are
-// normalized away by Normalize and never emitted or exposed to models.
 type TaskSpec struct {
 	Name           string            `json:"name"`
 	Hero           string            `json:"hero"`
-	HeroHandle     string            `json:"heroHandle,omitempty"` // legacy input compat
 	HeroVersionID  string            `json:"heroVersionId,omitempty"`
 	Goal           string            `json:"goal"`
-	Assignment     string            `json:"assignment,omitempty"` // legacy input compat
 	Skills         []string          `json:"skills,omitempty"`
 	Depends        []string          `json:"depends,omitempty"`
 	OutputContract string            `json:"outputContract,omitempty"`
 	Budget         BudgetCeilingJSON `json:"budget"`
 }
 
-// Normalize applies legacy field fallbacks so a spec parsed from the old
-// delegate_heroes argument shape behaves identically after the rename.
-func (s *TaskSpec) Normalize() {
-	if s.Hero == "" {
-		s.Hero = s.HeroHandle
-	}
-	s.HeroHandle = ""
-	if s.Goal == "" {
-		s.Goal = s.Assignment
-	}
-	s.Assignment = ""
-}
-
-// IsDelegationToolName reports whether name is the current delegate_tasks tool
-// or its legacy delegate_heroes alias. Matching both keeps approval records,
-// folded results, and replayed tool calls of runs started before the rename
-// resolvable without surfacing the legacy name to models.
+// IsDelegationToolName reports whether name is the delegate_tasks tool.
 func IsDelegationToolName(name string) bool {
-	return name == "delegate_tasks" || name == "delegate_heroes"
+	return name == "delegate_tasks"
 }
 
 // BudgetCeilingJSON is the wire representation of a child budget ceiling.

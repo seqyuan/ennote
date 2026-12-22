@@ -63,10 +63,10 @@ test("nested delegation activity polls child state and renders terminal result",
   let activityRequests = 0;
   const messages = [
     message("m1", undefined, "user", [{ type: "text", text: "Inspect the workspace with a delegated Role." }]),
-    message("m2", "m1", "assistant", [{ type: "tool_call", toolCall: { id: "delegate-call", name: "delegate_heroes",
-      arguments: { delegations: [{ name: "inspect", heroHandle: "workspace-explorer", assignment: "Inspect files",
+    message("m2", "m1", "assistant", [{ type: "tool_call", toolCall: { id: "delegate-call", name: "delegate_tasks",
+      arguments: { tasks: [{ name: "inspect", hero: "workspace-explorer", goal: "Inspect files",
         budget: { maxModelCalls: 4, maxToolCalls: 8 } }] } } }], parentRun.id),
-    message("m3", "m2", "tool", [{ type: "tool_result", toolResult: { toolCallId: "delegate-call", toolName: "delegate_heroes",
+    message("m3", "m2", "tool", [{ type: "tool_result", toolResult: { toolCallId: "delegate-call", toolName: "delegate_tasks",
       content: "{\"status\":\"settled\"}", isError: false } }], parentRun.id),
     message("m4", "m3", "assistant", [{ type: "text", text: "The workspace inspection is complete." }], parentRun.id),
   ];
@@ -149,8 +149,8 @@ test.describe("mobile admission approval", () => {
     let approved = false;
     const approval = { id: "approval", runId: parentRun.id, sessionId: session.id, iteration: 1, batchDigest: "digest",
       status: "pending", requestedAt: "2026-08-04T00:00:01Z", items: [{ callIndex: 0, toolCallId: "delegate-call",
-        toolName: "delegate_heroes", riskClass: "delegation", argumentsPreview: "{}", delegations: [{ name: "inspect",
-          heroHandle: "workspace-explorer", assignmentPreview: "Inspect files without modifying them.", outputContract: "text-v1",
+        toolName: "delegate_tasks", riskClass: "delegation", argumentsPreview: "{}", delegations: [{ name: "inspect",
+          hero: "workspace-explorer", goalPreview: "Inspect files without modifying them.", outputContract: "text-v1",
           budget: { maxModelCalls: 4, maxToolCalls: 8, maxTotalTokens: 20000, maxOutputTokens: 4000,
             maxCostUsdMicros: 100000, maxWallTimeMs: 120000 } }] }] };
     await page.route("**/api/worker/v1/**", async route => {
@@ -206,10 +206,10 @@ test("retries an eligible child and renders generation history", async ({ page }
     validActions: ["retry"] };
   const messages = [
     message("m1", undefined, "user", [{ type: "text", text: "Delegate a review." }]),
-    message("m2", "m1", "assistant", [{ type: "tool_call", toolCall: { id: "delegate-call", name: "delegate_heroes",
-      arguments: { delegations: [{ name: "inspect", heroHandle: "workspace-explorer", assignment: "Review",
+    message("m2", "m1", "assistant", [{ type: "tool_call", toolCall: { id: "delegate-call", name: "delegate_tasks",
+      arguments: { tasks: [{ name: "inspect", hero: "workspace-explorer", goal: "Review",
         budget: { maxModelCalls: 4, maxToolCalls: 8 } }] } } }], parentRun.id),
-    message("m3", "m2", "tool", [{ type: "tool_result", toolResult: { toolCallId: "delegate-call", toolName: "delegate_heroes",
+    message("m3", "m2", "tool", [{ type: "tool_result", toolResult: { toolCallId: "delegate-call", toolName: "delegate_tasks",
       content: "{\"status\":\"settled\"}", isError: false } }], parentRun.id),
     message("m4", "m3", "assistant", [{ type: "text", text: "Delegation settled." }], parentRun.id),
   ];
@@ -304,8 +304,8 @@ test("cancels an active delegation group when the action is valid", async ({ pag
   let cancelled = false;
   const messages = [
     message("m1", undefined, "user", [{ type: "text", text: "Delegate a long review." }]),
-    message("m2", "m1", "assistant", [{ type: "tool_call", toolCall: { id: "delegate-call", name: "delegate_heroes",
-      arguments: { delegations: [{ name: "review", heroHandle: "workspace-explorer", assignment: "Review files" }] } } }], parentRun.id),
+    message("m2", "m1", "assistant", [{ type: "tool_call", toolCall: { id: "delegate-call", name: "delegate_tasks",
+      arguments: { tasks: [{ name: "review", hero: "workspace-explorer", goal: "Review files" }] } } }], parentRun.id),
   ];
   await page.route("**/api/worker/v1/**", async route => {
     const path = new URL(route.request().url()).pathname.replace("/api/worker", "");

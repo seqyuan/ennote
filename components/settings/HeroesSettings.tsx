@@ -19,7 +19,7 @@ import { heroFromTemplate, type HeroTemplate } from "@/components/settings/hero-
 import type { ModelProfile } from "@/components/settings/types";
 import { apiFetch, isSourceDigestConflict } from "@/lib/worker-api.client";
 import {
-  ROLE_CONTEXT_MODES,
+  HERO_CONTEXT_MODES,
   isValidHandle, slugifyHandle, nextDefaultMode, defaultHero, mergeSkillBindings,
   createSaveGate, mergeSavedDetail, heroSaveState, dirtyAfterRefusal, isModelRefAvailable,
   addAllowedTool, diffHeroDocuments,
@@ -382,7 +382,7 @@ export function HeroesSettings({ models, setError }: {
   const toggleContextMode = (mode: HeroContextMode, checked: boolean) => {
     updateAndSave((document) => {
       const allowedModes = checked
-        ? ROLE_CONTEXT_MODES.filter((candidate) => candidate === mode || document.context.allowedModes.includes(candidate))
+        ? HERO_CONTEXT_MODES.filter((candidate) => candidate === mode || document.context.allowedModes.includes(candidate))
         : document.context.allowedModes.filter((candidate) => candidate !== mode);
       if (allowedModes.length === 0) return document;
       const defaultMode = nextDefaultMode(allowedModes);

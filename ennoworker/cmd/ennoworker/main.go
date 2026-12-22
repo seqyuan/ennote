@@ -105,7 +105,7 @@ type agentExecutor struct {
 	compaction        *compaction.Service
 	approvals         *store.ApprovalRepo
 	standingApprovals *store.StandingApprovalRepo
-	// OnChildRunsCreated is called after delegate_heroes creates children.
+	// OnChildRunsCreated is called after delegate_tasks creates children.
 	// The coordinator provides this to enqueue child runs.
 	OnChildRunsCreated func(ctx context.Context, runIDs []string)
 	// MCP wires the MCP tools-only client stores for Run freezing.
@@ -404,16 +404,10 @@ func (e *agentExecutor) Execute(ctx context.Context, run *domain.AgentRun) (doma
 	if _, err := toolReg.Register(&tools.TodoTool{Store: todoStore}); err != nil {
 		return domain.RunOutput{}, fmt.Errorf("register todo tool: %w", err)
 	}
-	// Register delegate_tasks with the Host delegation provider, plus its
-	// legacy delegate_heroes alias so runs started before the rename can replay
-	// persisted tool calls and approval records. Models only ever see
-	// delegate_tasks (aliases are hidden by the Registry).
+	// Register delegate_tasks with the Host delegation provider.
 	delegateTasks := &tools.DelegateTasksTool{Provider: e.delegateProvider(run), RunID: run.ID, SessionID: run.SessionID}
 	if _, err := toolReg.Register(delegateTasks); err != nil {
 		return domain.RunOutput{}, fmt.Errorf("register delegate_tasks: %w", err)
-	}
-	if _, err := toolReg.RegisterAlias("delegate_heroes", "delegate_tasks", delegateTasks.LegacySchema()); err != nil {
-		return domain.RunOutput{}, fmt.Errorf("register delegate_heroes alias: %w", err)
 	}
 	if resolved.Effective.Hero != nil {
 		toolReg.Restrict(resolved.Effective.Hero.AllowedTools)

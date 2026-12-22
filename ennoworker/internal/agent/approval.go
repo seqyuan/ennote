@@ -203,20 +203,15 @@ func (p *BuiltinToolPolicy) DelegationApprovalPreview(call domain.ToolCall) []do
 		return nil
 	}
 	var input struct {
-		Tasks       []domain.TaskSpec `json:"tasks"`
-		Delegations []domain.TaskSpec `json:"delegations"` // legacy replay compat
+		Tasks []domain.TaskSpec `json:"tasks"`
 	}
 	if json.Unmarshal(call.Arguments, &input) != nil {
 		return nil
 	}
 	specs := input.Tasks
-	if len(specs) == 0 {
-		specs = input.Delegations
-	}
 	previews := make([]domain.DelegationApprovalPreview, 0, len(specs))
 	for index := range specs {
 		spec := specs[index]
-		spec.Normalize()
 		goal := spec.Goal
 		for _, pattern := range p.redact {
 			goal = pattern.ReplaceAllString(goal, "[REDACTED]")
@@ -226,15 +221,13 @@ func (p *BuiltinToolPolicy) DelegationApprovalPreview(call domain.ToolCall) []do
 			outputContract = "text-v1"
 		}
 		previews = append(previews, domain.DelegationApprovalPreview{
-			Name:              spec.Name,
-			Hero:              spec.Hero,
-			HeroHandle:        spec.Hero,
-			GoalPreview:       truncateApprovalRunes(goal, delegationAssignmentPreviewLimit),
-			AssignmentPreview: truncateApprovalRunes(goal, delegationAssignmentPreviewLimit),
-			Skills:            spec.Skills,
-			Depends:           spec.Depends,
-			OutputContract:    outputContract,
-			Budget:            spec.Budget,
+			Name:           spec.Name,
+			Hero:           spec.Hero,
+			GoalPreview:    truncateApprovalRunes(goal, delegationAssignmentPreviewLimit),
+			Skills:         spec.Skills,
+			Depends:        spec.Depends,
+			OutputContract: outputContract,
+			Budget:         spec.Budget,
 		})
 	}
 	return previews

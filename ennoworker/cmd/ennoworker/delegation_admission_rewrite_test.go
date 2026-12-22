@@ -16,8 +16,8 @@ import (
 
 // TestDelegationAdmissionRewriteValidatesAgainstToolSchema pins the regression
 // where the admission policy re-marshaled the delegation arguments through a
-// narrow {tasks,delegations} struct. That injected `"delegations": null` into a
-// canonical delegate_tasks call, which the additionalProperties:false schema
+// narrow struct. That injected unused keys into a canonical delegate_tasks
+// call, which the additionalProperties:false schema
 // rejected, failing the whole Run as tool_policy_failed before admission could
 // even run. The rewrite must produce arguments that pass the registered schema
 // for the exact tool name the model used, and keep every other argument key.
@@ -56,8 +56,6 @@ func TestDelegationAdmissionRewriteValidatesAgainstToolSchema(t *testing.T) {
 	delegationTool := &tools.DelegateTasksTool{}
 	registry, err := tools.NewRegistry(delegationTool)
 	require.NoError(t, err)
-	_, err = registry.RegisterAlias("delegate_heroes", "delegate_tasks", delegationTool.LegacySchema())
-	require.NoError(t, err)
 
 	cases := []struct {
 		name             string
@@ -73,14 +71,6 @@ func TestDelegationAdmissionRewriteValidatesAgainstToolSchema(t *testing.T) {
 				{"name":"read","hero":"auto-hero","goal":"Read /workspace/notes.txt",
 				 "budget":{"maxModelCalls":1,"maxToolCalls":1}}]}`,
 			wantOtherKey: "delegations",
-		},
-		{
-			name: "legacy_delegations",
-			tool: "delegate_heroes",
-			arguments: `{"executionMode":"background","autoResume":true,"delegations":[
-				{"name":"read","heroHandle":"auto-hero","assignment":"Read /workspace/notes.txt",
-				 "budget":{"maxModelCalls":1,"maxToolCalls":1}}]}`,
-			wantOtherKey: "tasks",
 		},
 	}
 	for _, tc := range cases {

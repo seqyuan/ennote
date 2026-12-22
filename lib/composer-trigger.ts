@@ -31,15 +31,13 @@ function isBoundary(previous: string | undefined): boolean {
   return previous === undefined || !isWordCharacter(previous);
 }
 
-/** Split `@role:sec` / `@graph:go@2` / `/skill:cell-qc` into kind + query. */
+/** Split `@hero:sec` / `@graph:go@2` / `/skill:cell-qc` into kind + query. */
 function parseToken(symbol: "@" | "/", token: string): ComposerTrigger {
   const query = token.toLowerCase();
   const [head, ...rest] = query.split(":");
   const tail = rest.join(":");
   if (symbol === "@") {
-    // `@hero:` is the canonical spelling; `@role:` stays an input alias so old
-    // muscle memory and scripts keep working.
-    if (head === "hero" || head === "role") return { kind: "hero", query: tail, start: 0 };
+    if (head === "hero") return { kind: "hero", query: tail, start: 0 };
     if (head === "graph" || head === "flow") return { kind: "graph", query: tail, start: 0 };
     return { kind: "all", query, start: 0 };
   }

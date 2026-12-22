@@ -16,23 +16,22 @@ import {
 } from "@/lib/tool-presentation";
 
 function isDelegationTool(name: string): boolean {
-  return name === "delegate_tasks" || name === "delegate_heroes";
+  return name === "delegate_tasks";
 }
 
 // DelegationTaskList renders the model-authored task graph of a delegate_tasks
 // call (task name, hero, optional dependency chain) instead of raw arguments
-// JSON. Legacy delegate_heroes history is still parsed for display.
+// JSON.
 function DelegationTaskList({ arguments: rawArguments }: { arguments?: unknown }) {
   const t = useT();
   const tasks = useMemo(() => {
     const args = (rawArguments && typeof rawArguments === "object"
       ? rawArguments as Record<string, unknown>
       : {}) as Record<string, unknown>;
-    const list = Array.isArray(args.tasks) ? args.tasks
-      : (Array.isArray(args.delegations) ? args.delegations : []);
+    const list = Array.isArray(args.tasks) ? args.tasks : [];
     return list.map((entry) => {
       const task = (entry && typeof entry === "object" ? entry as Record<string, unknown> : {});
-      const hero = String(task.hero ?? task.heroHandle ?? "");
+      const hero = String(task.hero ?? "");
       const depends = Array.isArray(task.depends)
         ? (task.depends as unknown[]).map(String).filter(Boolean) : [];
       return { name: String(task.name ?? ""), hero, depends };
@@ -88,7 +87,7 @@ export function ToolCallView({ activity, sessionId }: { activity: ToolActivity; 
       </details>}
       </div>
     </details>
-    {(activity.toolName === "delegate_tasks" || activity.toolName === "delegate_heroes") && activity.runId &&
+    {activity.toolName === "delegate_tasks" && activity.runId &&
       <NestedActivityPanel parentRunId={activity.runId} toolCallId={activity.toolCallId} />}
     {(activity.result?.artifacts.length ?? 0) > 0 && <div className="tool-artifact-results">
       {activity.result?.artifacts.map(artifact => <ArtifactView sessionId={sessionId} artifact={artifact} key={artifact.artifactId} />)}
@@ -112,8 +111,7 @@ function toolIcon(name: string) {
     case "publish_artifact": return <FilePenLine {...props} />;
     case "bash":
     case "exec": return <Terminal {...props} />;
-    case "delegate_tasks":
-    case "delegate_heroes": return <Users {...props} />;
+    case "delegate_tasks": return <Users {...props} />;
     case "http":
     case "http_request":
     case "fetch":

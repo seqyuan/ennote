@@ -55,9 +55,9 @@ export function useHeroSelection(selectedProject: string | null): {
           }
         }));
         if (cancelled) return;
-        const published = resolved.filter((role): role is HeroSummary => role !== null);
+        const published = resolved.filter((hero): hero is HeroSummary => hero !== null);
         setHeroes(published);
-        setSelectedHeroId((current) => published.some((role) => role.id === current) ? current : null);
+        setSelectedHeroId((current) => published.some((hero) => hero.id === current) ? current : null);
       })
       .catch(() => {
         if (!cancelled) setHeroes([]);

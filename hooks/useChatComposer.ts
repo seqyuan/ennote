@@ -192,7 +192,7 @@ export function useChatComposer(deps: ChatComposerDeps): { composer: ComposerVie
       const payload = image ? {
         content: [...(contextualText ? [{ type: "text", text: contextualText }] : []), { type: "image", artifactId: image.id }],
       } : { text: contextualText };
-      const selectedHero = heroes.find((role) => role.id === selectedHeroId) ?? null;
+      const selectedHero = heroes.find((hero) => hero.id === selectedHeroId) ?? null;
       const endpoint = `/v1/sessions/${encodeURIComponent(sessionAtSend)}/invocations`;
       const skills = pendingSkills.map((id) => ({ id }));
       const withSkills = skills.length > 0 ? { ...payload, skills } : payload;
@@ -467,7 +467,7 @@ export function useChatComposer(deps: ChatComposerDeps): { composer: ComposerVie
     },
     promptPanel: {
       templates: promptCatalog.templates,
-      heroes: heroes.map((role) => ({ id: role.id, handle: role.handle, name: role.name, description: role.description, icon: role.icon, color: role.color })),
+      heroes: heroes.map((hero) => ({ id: hero.id, handle: hero.handle, name: hero.name, description: hero.description, icon: hero.icon, color: hero.color })),
       flows: flowCatalog,
       show: commandPanelOpen && !promptPanelDismissed,
       skills: skillCatalog.skills,

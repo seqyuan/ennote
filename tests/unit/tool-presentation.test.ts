@@ -18,7 +18,7 @@ describe("tool presentation", () => {
     expect(classifyDisplayRisk("write")).toBe("local_write");
     expect(classifyDisplayRisk("bash")).toBe("shell");
     expect(classifyDisplayRisk("http_request")).toBe("external");
-    expect(classifyDisplayRisk("delegate_heroes")).toBe("delegation");
+    expect(classifyDisplayRisk("delegate_tasks")).toBe("delegation");
     expect(classifyDisplayRisk("unregistered_tool")).toBe("sensitive");
   });
 
@@ -43,19 +43,10 @@ describe("tool presentation", () => {
     });
   });
 
-  it("summarizes delegated Role tasks", () => {
+  it("summarizes delegated Hero tasks", () => {
     expect(summarizeToolCall("delegate_tasks", { tasks: [
-      { role: "explorer", goal: "Inspect files" },
-      { role: "reviewer", goal: "Review findings" },
-    ] }, t)).toEqual({
-      label: "Delegate tasks", target: "2 tasks", detail: "@explorer, @reviewer",
-    });
-  });
-
-  it("still summarizes legacy delegate_heroes calls", () => {
-    expect(summarizeToolCall("delegate_heroes", { delegations: [
-      { heroHandle: "explorer", assignment: "Inspect files" },
-      { heroHandle: "reviewer", assignment: "Review findings" },
+      { hero: "explorer", goal: "Inspect files" },
+      { hero: "reviewer", goal: "Review findings" },
     ] }, t)).toEqual({
       label: "Delegate tasks", target: "2 tasks", detail: "@explorer, @reviewer",
     });

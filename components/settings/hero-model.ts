@@ -7,8 +7,8 @@ export type ThinkingEffort = "default" | "low" | "medium" | "high";
 
 // The frozen HeroContextPolicy vocabulary. task_only is required for a Hero to
 // run as a delegated child; reply enables reply_to addressing.
-export const ROLE_CONTEXT_MODES = ["room", "reply", "fresh", "task_only"] as const;
-export type HeroContextMode = (typeof ROLE_CONTEXT_MODES)[number];
+export const HERO_CONTEXT_MODES = ["room", "reply", "fresh", "task_only"] as const;
+export type HeroContextMode = (typeof HERO_CONTEXT_MODES)[number];
 // The display labels live in the locales (settings.heroes.mode.*): they are
 // reader-facing copy, and this module is scanned by the hardcoded-copy guard.
 
@@ -77,7 +77,7 @@ export function nextDefaultMode(allowed: HeroContextMode[]): HeroContextMode {
   // HeroContextMode values). The ?? chain keeps the function total for the type
   // checker; callers guard empty lists, so the "room" fallback is never written
   // from an empty selection (the Worker would reject it).
-  return ROLE_CONTEXT_MODES.find((mode) => allowed.includes(mode)) ?? allowed[0] ?? "room";
+  return HERO_CONTEXT_MODES.find((mode) => allowed.includes(mode)) ?? allowed[0] ?? "room";
 }
 
 export function defaultHero(handle: string, name: string, model: string): HeroDocument {
