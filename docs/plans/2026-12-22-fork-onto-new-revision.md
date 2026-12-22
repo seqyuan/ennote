@@ -6,7 +6,9 @@
 > `9980fd9` 手册 → `61d8c52` 错误码清单补登 → `aab50d1` UI。
 > 验证：106/node01 linux-amd64 gofmt 干净、`go build ./...`、`go test -race ./...` 45 包 ok / 0 FAIL；
 > 本地 typecheck / lint 四守卫 / 契约样本 143 current / 覆盖棘轮 140/173 / hygiene / 单测 686-687。
-> **未做浏览器端验证**：Worker 是 Linux-only，本机 macOS 起不了完整栈，UI 只有静态渲染测试覆盖。
+> **浏览器端验证已补**（2026-12-22）：`tests/e2e/graph-fork-ui.spec.ts` 在 Linux 栈（node01）以真实
+> Chromium + live Worker + scripted provider 跑绿——同 revision 与换模型 onto 新 revision 的
+> 「预览 → 确认 → fork」，provider 调用计数钉住保留/重跑；全套件 e2e 绿。
 > 触发：用户提出「超出 token plan 或没钱断了，充值或切模型之后任务怎么恢复」。
 > 核实结论见 `2026-12-21-meta-run-recovery-semantics.md` §8。所有引用均已实读。
 
