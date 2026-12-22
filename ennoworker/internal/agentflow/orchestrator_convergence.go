@@ -8,7 +8,6 @@ package agentflow
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
@@ -37,6 +36,7 @@ func (o *Orchestrator) applyConvergence(ctx context.Context, runID string, def *
 		rounds = map[string]int{}
 	}
 	changed := false
+	var resets []NodeUpdate
 	for _, rule := range def.Convergence {
 		fromNode := byHandle[rule.From]
 		if fromNode == nil || fromNode.TerminalState != domain.FlowNodeCompleted {
@@ -46,11 +46,11 @@ func (o *Orchestrator) applyConvergence(ctx context.Context, runID string, def *
 		rounds[key]++
 		changed = true
 		if rounds[key] > rule.MaxRounds {
-			// Persist the final counter BEFORE terminalizing so a recovery
-			// between the two writes never observes a missing counter. If the
-			// write fails, surface the error and let the caller fail the flow
+			// Persist the counter (and any earlier rule's resets) BEFORE terminalizing
+			// so a recovery between the two writes never observes a missing counter.
+			// If the write fails, surface the error and let the caller fail the flow
 			// (degraded terminal state) instead of silently dropping it.
-			if err := o.Store.SetConvergenceRounds(ctx, runID, rounds); err != nil {
+			if err := o.Store.CommitConvergenceRound(ctx, runID, rounds, resets); err != nil {
 				return true, err
 			}
 			reason := fmt.Sprintf("convergence %s->%s exceeded max_rounds %d", rule.From, rule.To, rule.MaxRounds)
@@ -65,8 +65,8 @@ func (o *Orchestrator) applyConvergence(ctx context.Context, runID string, def *
 			_ = o.Store.TerminateAnchor(ctx, runID, domain.RunFailed, "convergence_exceeded", reason)
 			return true, nil
 		}
-		// Back-edge: reset every node on the loop path (to..from) so the next
-		// dispatch re-runs the loop; nodes outside the loop keep checkpoints.
+		// Back-edge: collect every loop-path node (to..from) for the atomic reset;
+		// nodes outside the loop keep their checkpoints.
 		for _, handle := range loopPathNodes(rule.From, rule.To, def) {
 			node := byHandle[handle]
 			if node == nil || !node.TerminalState.Terminal() {
@@ -77,23 +77,18 @@ func (o *Orchestrator) applyConvergence(ctx context.Context, runID string, def *
 			// The reset must un-record the failure code as well: a node left with
 			// error_code=acceptance_failed and a cleared verdict would make the
 			// run loop fail a flow whose task is about to be retried.
-			if err := o.Store.UpdateNode(ctx, runID, NodeUpdate{
+			resets = append(resets, NodeUpdate{
 				TaskIndex: node.TaskIndex, ExpectedStates: []domain.FlowNodeState{node.TerminalState},
 				SetState: domain.FlowNodePending, AcceptanceVerdict: clearedAcceptanceVerdict(),
 				ClearErrorCode: true,
-			}); err != nil {
-				// A lost CAS means the node is already reset: benign. Any other error
-				// must surface. Swallowing it let the round counter advance while the
-				// loop path stayed terminal, so the flow spun to convergence_exceeded
-				// without ever re-running the loop it was counting.
-				if !errors.Is(err, ErrCheckpointConflict) {
-					return false, err
-				}
-			}
+			})
 		}
 	}
 	if changed {
-		if err := o.Store.SetConvergenceRounds(ctx, runID, rounds); err != nil {
+		// Counter and resets commit together: a crash can no longer leave the loop
+		// path reset with the round uncounted (a free round on recovery), nor the
+		// counter advanced while a reset error left the path terminal.
+		if err := o.Store.CommitConvergenceRound(ctx, runID, rounds, resets); err != nil {
 			return false, err
 		}
 	}

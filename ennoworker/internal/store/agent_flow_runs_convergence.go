@@ -73,3 +73,50 @@ func (r *AgentFlowRunRepo) SetConvergenceRounds(ctx context.Context, runID strin
 	}
 	return nil
 }
+
+// CommitConvergenceRound persists the back-edge counters and resets the loop-path
+// nodes in ONE transaction. The two used to be separate writes: a crash after the
+// resets but before the counter left the loop path pending with the round uncounted
+// (a free round on recovery), and a reset error left the counter incremented while
+// the path stayed terminal. One commit closes both windows. A superseded owner's
+// counter write matches no row and rolls the whole thing back; a node whose CAS lost
+// (already reset) is benign and skipped.
+func (r *AgentFlowRunRepo) CommitConvergenceRound(ctx context.Context, runID string, rounds map[string]int, resets []NodeUpdate) error {
+	if rounds == nil {
+		rounds = map[string]int{}
+	}
+	encoded, err := json.Marshal(rounds)
+	if err != nil {
+		return err
+	}
+	tx, err := r.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	epochClause, epochArgs := flowEpochGuard(ctx, "run_agent_flow", "run_id")
+	args := append([]any{string(encoded), heroTime(time.Now().UTC()), runID}, epochArgs...)
+	res, err := tx.ExecContext(ctx, `UPDATE run_agent_flow SET convergence_rounds_json=?, updated_at=?
+		WHERE run_id=?`+epochClause, args...)
+	if err != nil {
+		return err
+	}
+	// A superseded owner's counter write matches no row; rolling back keeps the
+	// node resets from landing either.
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	for _, upd := range resets {
+		res, err := execNodeUpdate(ctx, tx, runID, upd)
+		if err != nil {
+			return err
+		}
+		// A lost CAS means the node is already reset: benign, the same outcome the
+		// convergence loop used to read from ErrCheckpointConflict. Any other error
+		// rolls the counter back too.
+		if n, _ := res.RowsAffected(); n == 0 {
+			continue
+		}
+	}
+	return tx.Commit()
+}

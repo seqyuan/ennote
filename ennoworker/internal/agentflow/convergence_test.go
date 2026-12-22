@@ -3,6 +3,7 @@ package agentflow
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -210,6 +211,29 @@ func (f *fakeStore) SetConvergenceRounds(ctx context.Context, runID string, roun
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.rounds = rounds
+	return nil
+}
+
+// CommitConvergenceRound models the atomic counter-plus-reset commit: it persists
+// the rounds and applies each loop-path reset through the same CAS core UpdateNode
+// uses. A lost CAS is benign (the node is already reset), matching production's
+// zero-row skip. The all-or-nothing rollback on a hard error is a durable-boundary
+// guarantee, proven against the real store in store's convergence atomicity tests.
+func (f *fakeStore) CommitConvergenceRound(ctx context.Context, runID string, rounds map[string]int, resets []NodeUpdate) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.ctxErr(ctx); err != nil {
+		return err
+	}
+	f.rounds = rounds
+	for _, upd := range resets {
+		if err := f.applyNodeUpdateLocked(upd); err != nil {
+			if errors.Is(err, ErrCheckpointConflict) {
+				continue
+			}
+			return err
+		}
+	}
 	return nil
 }
 

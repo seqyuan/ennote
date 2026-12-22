@@ -302,6 +302,22 @@ func (s *OrchestratorStore) SetConvergenceRounds(ctx context.Context, runID stri
 	return s.Runs.SetConvergenceRounds(ctx, runID, rounds)
 }
 
+func (s *OrchestratorStore) CommitConvergenceRound(ctx context.Context, runID string, rounds map[string]int, resets []agentflow.NodeUpdate) error {
+	converted := make([]NodeUpdate, 0, len(resets))
+	for _, upd := range resets {
+		converted = append(converted, NodeUpdate{
+			TaskIndex: upd.TaskIndex, ExpectedStates: upd.ExpectedStates, SetState: upd.SetState,
+			ChildRunID: upd.ChildRunID, ChildRunIDs: upd.ChildRunIDs, OutputRef: upd.OutputRef,
+			GoalText: upd.GoalText, ErrorCode: upd.ErrorCode, AcceptanceVerdict: upd.AcceptanceVerdict,
+			ClearErrorCode: upd.ClearErrorCode, ClearOutputRef: upd.ClearOutputRef,
+			IncrementAttempts: upd.IncrementAttempts, FanOutInstances: upd.FanOutInstances,
+			ResumeAt: upd.ResumeAt, HoldReason: upd.HoldReason, HoldCount: upd.HoldCount,
+			HoldStartedAt: upd.HoldStartedAt, Worktree: upd.Worktree, ClearWorktree: upd.ClearWorktree,
+		})
+	}
+	return s.Runs.CommitConvergenceRound(ctx, runID, rounds, converted)
+}
+
 // Checkpoint CAS: the durable write of one task node, next to the FlowStore
 // adapter that exposes it to the orchestrator. It lives here rather than in
 // agent_flow_runs.go so the write, its NodeUpdate modes and the adapter that
@@ -360,6 +376,27 @@ type NodeUpdate struct {
 // UpdateNode applies a checkpoint mutation and returns the node when the CAS
 // matched. It fails with ErrFlowNodeStateConflict otherwise.
 func (r *AgentFlowRunRepo) UpdateNode(ctx context.Context, runID string, upd NodeUpdate) (*domain.RunAgentFlowNode, error) {
+	res, err := execNodeUpdate(ctx, r.DB, runID, upd)
+	if err != nil {
+		return nil, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return nil, ErrFlowNodeStateConflict
+	}
+	return r.GetNode(ctx, runID, upd.TaskIndex)
+}
+
+// sqlExecer is the statement surface shared by *sql.DB and *sql.Tx, so the
+// checkpoint CAS runs identically standalone or inside a transaction.
+type sqlExecer interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+// execNodeUpdate builds and runs the checkpoint CAS on exec (a DB or a Tx). A
+// zero-row match travels in the result, not as an error: a standalone UpdateNode
+// turns it into ErrFlowNodeStateConflict, while a convergence reset treats it as
+// a benign lost CAS.
+func execNodeUpdate(ctx context.Context, exec sqlExecer, runID string, upd NodeUpdate) (sql.Result, error) {
 	expected := ""
 	if len(upd.ExpectedStates) > 0 {
 		quoted := make([]string, 0, len(upd.ExpectedStates))
@@ -433,7 +470,7 @@ func (r *AgentFlowRunRepo) UpdateNode(ctx context.Context, runID string, upd Nod
 	// epoch additionally stops a superseded one claiming a DIFFERENT ready node,
 	// which its own in-flight view would then budget and parallelise wrongly.
 	epochClause, epochArgs := flowEpochGuard(ctx, "run_agent_flow_nodes", "run_id")
-	res, err := r.DB.ExecContext(ctx, `UPDATE run_agent_flow_nodes SET
+	return exec.ExecContext(ctx, `UPDATE run_agent_flow_nodes SET
 		terminal_state=?, child_run_id=COALESCE(?, child_run_id),
 		child_run_ids_json=CASE WHEN ?='' THEN child_run_ids_json ELSE ? END,
 		output_ref=CASE WHEN ?=1 THEN NULL ELSE COALESCE(?, output_ref) END,
@@ -460,13 +497,6 @@ func (r *AgentFlowRunRepo) UpdateNode(ctx context.Context, runID string, upd Nod
 			clearWorktree, setWorktree, worktreeJSON,
 			nullableOrNil(now), nullableOrNil(now), runID, upd.TaskIndex,
 		}, epochArgs...)...)
-	if err != nil {
-		return nil, err
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return nil, ErrFlowNodeStateConflict
-	}
-	return r.GetNode(ctx, runID, upd.TaskIndex)
 }
 
 var (

@@ -109,6 +109,10 @@ type FlowStore interface {
 	IsCancelRequested(ctx context.Context, runID string) (bool, error)
 	GetConvergenceRounds(ctx context.Context, runID string) (map[string]int, error)
 	SetConvergenceRounds(ctx context.Context, runID string, rounds map[string]int) error
+	// CommitConvergenceRound persists the back-edge counters and resets the loop-path
+	// nodes in one transaction, so a crash can never leave the path reset without the
+	// round counted (a free round) or the round counted without the reset.
+	CommitConvergenceRound(ctx context.Context, runID string, rounds map[string]int, resets []NodeUpdate) error
 	SetAnchorRunning(ctx context.Context, runID string) error
 	TerminateAnchor(ctx context.Context, runID string, status domain.RunStatus, code, message string) error
 }

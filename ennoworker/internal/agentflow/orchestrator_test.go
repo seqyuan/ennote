@@ -175,6 +175,14 @@ func (f *fakeStore) UpdateNode(ctx context.Context, runID string, upd NodeUpdate
 	if err := f.ctxErr(ctx); err != nil {
 		return err
 	}
+	return f.applyNodeUpdateLocked(upd)
+}
+
+// applyNodeUpdateLocked is the checkpoint CAS core shared by UpdateNode and
+// CommitConvergenceRound; the caller holds f.mu. A CAS loss returns errFakeConflict
+// (which Is-matches ErrCheckpointConflict), so a convergence reset treats it as
+// benign exactly as production does.
+func (f *fakeStore) applyNodeUpdateLocked(upd NodeUpdate) error {
 	for i := range f.nodes {
 		if f.nodes[i].TaskIndex != upd.TaskIndex {
 			continue

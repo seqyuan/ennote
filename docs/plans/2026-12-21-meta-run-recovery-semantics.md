@@ -1,7 +1,7 @@
 # meta-Run 恢复语义与账本原子性设计（2026-12-21）
 
 > 状态：**D1 / D2 / D4 / D5 / S7 已实施并推送**；D3 核实后**有意不做**；
-> D2b 的账本幂等已实施，其「收敛轮次计数 + 节点重置同事务」**仍未做**；
+> D2b 的账本幂等与「收敛轮次计数 + 节点重置同事务」**均已实施**；
 > D4b 核实后**大部分不需要**（逐项理由见各节）。各节标注了自己的提交与验证结果。
 > 本文是设计记录，按 AGENTS.md「Repository Hygiene」随仓库提交；实施偏离原设计之处逐条保留。
 > 触发：本轮 review 发现 `docs/reviews/2026-12-21-graph-design-review-and-implementation.md:11`
@@ -113,12 +113,13 @@ CAS 失败返回的是无关哨兵 `errFakeConflict`（`conflictError` 无 `Is` 
 第二条的 CAS 必然输）。给 `conflictError` 加 `Is` 使其匹配 `ErrCheckpointConflict`，
 让 fake 与适配器一致。**教训：让生产代码开始按某个哨兵分支时，必须核对 fake 是否建模了它。**
 
-**D2b：记账幂等（已实施，做法与原方案不同）**
+**D2b：记账幂等 + 收敛同事务（均已实施）**
 
-> 实施状态：**已实施并提交 `da5b8d8`，已 push 到 origin/main**。106 linux-amd64：
+> 实施状态：账本幂等**已实施并提交 `da5b8d8`**。106 linux-amd64：
 > gofmt 干净、`go build ./...`、`go test -race ./...` 45 包 ok / 0 FAIL；
 > 8 个文件与已验证树逐字节一致。
-> 「收敛轮次计数 + 节点重置同事务」**仍未做**，与记账不耦合，需独立事务型 store 方法。
+> 「收敛轮次计数 + 节点重置同事务」**已实施**（2026-12-22），与记账不耦合，
+> 走独立事务型 store 方法 `CommitConvergenceRound`（实施记录见本节末）。
 
 原方案是「单事务内先 CAS 后记账」。**实施时改成了按 child 幂等**，理由是这样既更简单也更正确：
 
@@ -158,6 +159,30 @@ PK `(flow_run_id, child_run_id)`（迁移 0021）。`FoldChildUsage` 在**一个
 并发增量**会**被计入，所以该测试钉住的行为是对的，是 fake 少了建模。已补。
 与 D2 的 `conflictError.Is` 同一类：**新增 store 方法时，fake 必须把它替代的方法所建模的
 行为一并搬过来**，否则既有测试会以「产品回归」的面目失败。
+
+**D2b 后半：收敛轮次计数 + 节点重置同事务（2026-12-22 实施）**
+
+原缺陷：`applyConvergence` 把节点重置（逐节点 `UpdateNode`）与轮次持久化
+（`SetConvergenceRounds`）拆成两次独立写。崩溃落在两者之间有两个方向的错：重置已落、
+计数未落 → 恢复后从节点 pending 重跑、计数从旧值再增，等于**崩溃免费重授一轮**（与 S7
+fan-out 同族）；计数已落、某节点重置报错 → 计数前进而循环路径仍 terminal，flow 空转到
+`convergence_exceeded` 却没重跑它计数的循环。
+
+做法：新增事务型 `CommitConvergenceRound(ctx, runID, rounds, resets)`，在**一个事务**内
+持久化计数 + 应用全部 loop-path 重置，带 epoch 守卫。`execNodeUpdate` 从 `UpdateNode`
+抽出（接受 `sqlExecer`，DB/Tx 通用），节点 CAS 逻辑零漂移；0 行节点匹配仍是良性（已被
+重置），被取代 owner 的计数写 0 行 → 整个事务回滚。`applyConvergence` 改为收集重置后
+一次提交；exceeded 路径在终结前提交计数（含更早规则的重置），保持原「计数先于终结」顺序。
+与原方案「单事务内先 CAS 后记账」不同：这里原子化的对象是**计数 + 重置**，记账幂等
+（`FoldChildUsage`）早已独立成立，两者不耦合。
+
+fake 抽出 `applyNodeUpdateLocked` 共享 CAS 核心，`CommitConvergenceRound` 复用它并把
+良性冲突跳过——独立计数器测试（两条规则重置同一节点，第二条 CAS 必输）仍按生产语义通过。
+
+**原子性用真实 store 钉住**（`agent_flow_convergence_atomic_test.go`）：计数+重置同落；
+被取代 owner 两者都不写；用 SQLite 触发器让节点重置中途 ABORT，断言**计数也回滚**
+（这正是两写版本留下的窗口）；CAS 输时计数仍落。node01 linux-amd64：gofmt 干净、
+`go build ./...`、`go test -race ./...` 45 包 ok / 0 FAIL；7 个文件与已验证树逐字节一致。
 
 ### D3 预算派发前预留（解 S5）——**有意不做（2026-12-21 用户决定）**
 
