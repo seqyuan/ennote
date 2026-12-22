@@ -1,6 +1,6 @@
 # 投影增量重建与事件保留设计（2026-12-22）
 
-> 状态：**D1/D3/D4 已实施**（2026-12-22）；**D5 待实施**。
+> 状态：**D1/D3/D4/D5 已实施**（2026-12-22）。
 > 触发于交接待办 2（D4b 核实时顺带发现的比 D4b 三项更值得做的真问题）。
 > 本文按 AGENTS.md「Repository Hygiene」随仓库提交（docs/plans/ 是设计记录）。
 > **决策已由用户确认（2026-12-22，见 §8）**：D1 修订 + D2-A、run_events 保留窗口 30 天。
@@ -128,6 +128,11 @@
   因此 ledger 与 outbox 用同一 grace 一起收，且 ledger 只删「对应 outbox 行已确证投影」的那些。
 - owner/session_summaries 的 drain 是 `ON CONFLICT DO UPDATE`（幂等），双计只伤 usage；但为一致，ledger 保留期统一取严。
 
+**实施（2026-12-22）**：`projection/collect.go` `CollectSpentProjectionEvents`，grace = 24h
+（`SpentProjectionGrace`），启动 Rebuild 后 best-effort 跑。ledger 与 outbox 跨库无法 join，故先读该
+session 的**未投影** outbox event_id 集合，ledger 删除带 `event_id NOT IN (集合)`——崩溃遗留的可重放
+事件无论多老都保留 ledger。测试钉住「spent 收掉、可重放保留」与「会话不可读则先失败、零删除」。
+
 ## 3. 不做什么
 
 - 不删 `agent_runs` / `messages` / `model_calls` / 产物：审计链与 canonical 事实要长存，保留只针对**事件流与投影队列**。
@@ -141,7 +146,7 @@
 1. `feat(worker): count per-session projection mutations and skip unchanged sessions`（D1 修订：触发器计数 + 幂等整 session 重算 + 逐 session 事务）——**已实施**（2026-12-22）
 2. `feat(worker): retain a run-events window collected at startup`（D3，镜像 worktree_gc 门禁）——**已实施**（2026-12-22）
 3. `fix(chat): re-read the canonical window when a resumed session stream reconnects`（D4，客户端；偏离原 resync-帧方案，见 D4）——**已实施**（2026-12-22）
-4. `feat(worker): collect spent projection outbox and applied-ledger rows`（D5，与 D3 同一启动 pass 或紧随）
+4. `feat(worker): collect spent projection outbox and applied-ledger rows`（D5，与 D3 同一启动 pass 或紧随）——**已实施**（2026-12-22，grace 24h）
 5. `docs: …` 本文件状态词随各阶段实施结果更新。
 
 每阶段自带 wiring 测试；改到 sampled response（如 events 端点新增 resync 帧/头）按 AGENTS.md 更新契约样本。
@@ -174,7 +179,7 @@
 
 ## 7. 待用户确认的决策点
 
-1. **保留窗口取值**：**已确认 30 天** + 每 session 最新 run 不剪（2026-12-22）。grace 期待 D3 实施时定。
+1. **保留窗口取值**：**已确认 30 天** + 每 session 最新 run 不剪（2026-12-22）。D5 的 outbox/ledger grace 定为 24h。
 2. **usage 新鲜度**：**已确认 D2-A**（近实时、启动对账）；D2-B 留作日后需进程内实时再叠加。
 3. ~~源表可变性核实~~ **已核实：否**（§2.0）。rowid/时间戳水位均不可靠，D1 已修订为触发器计数 + 幂等重算。
    剩一个实施期检查：触发器清单必须与 `rebuild.go` ownerTables + attention + model_calls 完全一致。

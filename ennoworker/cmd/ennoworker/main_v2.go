@@ -136,6 +136,15 @@ func run() error {
 	if err := rebuilder.Rebuild(context.Background()); err != nil {
 		return fmt.Errorf("rebuild global projections: %w", err)
 	}
+	// Spent outbox rows and their dedup ledger entries only grew. Collect the ones
+	// that can no longer replay; a crash-leftover un-projected row keeps its ledger
+	// entry so its replay stays idempotent. Best effort, like the other startup passes.
+	if collected, gcErr := rebuilder.CollectSpentProjectionEvents(context.Background(), time.Now(),
+		projection.SpentProjectionGrace); gcErr != nil {
+		slog.Warn("collect spent projection events", "error", gcErr)
+	} else if collected > 0 {
+		slog.Info("collected spent projection events", "rows", collected)
+	}
 	projector := &projection.Projector{Stores: projections, Sessions: sessionManager}
 
 	trustStore, err := workspace.NewTrustStore(cfg.HomeDir)
