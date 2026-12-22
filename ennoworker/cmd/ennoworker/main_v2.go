@@ -259,6 +259,18 @@ func run() error {
 		slog.Info("collected stale worktrees", "summary", collected.describe())
 	}
 
+	// Durable run events are the replay substrate, not the canonical record. Collect
+	// the events of terminal, non-newest runs quiet for the retention window before
+	// recovery resumes anything, so the pass cannot interleave with an orchestrator
+	// appending to the same session. Best effort: a failed pass reports (and deletes
+	// nothing) instead of blocking startup.
+	if collected, gcErr := gcRunEvents(context.Background(), sessionManager, projectFiles,
+		time.Now(), runEventRetentionWindow); gcErr != nil {
+		slog.Warn("collect retained run events", "error", gcErr)
+	} else if collected.RunsCollected > 0 || collected.RunsKept > 0 {
+		slog.Info("collected retained run events", "summary", collected.describe())
+	}
+
 	if err := recoverV2Sessions(context.Background(), sessionManager, runTemplate, coordinator, graphRuns,
 		globalSources, models, policyFiles); err != nil {
 		return err

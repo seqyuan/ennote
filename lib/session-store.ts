@@ -346,6 +346,10 @@ export class SessionStore {
 
   private async openStreamInternal(): Promise<void> {
     if (this.disposed) return;
+    // A resume replays only events after the cursor, and retention may have
+    // collected older ones, so re-read the canonical window rather than trusting
+    // the cursor alone: a reconnect must never silently miss a window (plan D4).
+    if (this.eventCursor) void this.refreshLatest();
     const controller = new AbortController();
     this.streamController = controller;
     this.streamOpen = true;

@@ -1,6 +1,6 @@
 # 投影增量重建与事件保留设计（2026-12-22）
 
-> 状态：**D1 已实施**（触发器计数 + 增量 Rebuild，2026-12-22）；**D3/D4/D5 待实施**。
+> 状态：**D1/D3/D4 已实施**（2026-12-22）；**D5 待实施**。
 > 触发于交接待办 2（D4b 核实时顺带发现的比 D4b 三项更值得做的真问题）。
 > 本文按 AGENTS.md「Repository Hygiene」随仓库提交（docs/plans/ 是设计记录）。
 > **决策已由用户确认（2026-12-22，见 §8）**：D1 修订 + D2-A、run_events 保留窗口 30 天。
@@ -105,16 +105,18 @@
 `model_calls` 不删（审计账，且 usage 聚合的源）。FK 级联（`0001_session.sql:433` `ON DELETE CASCADE`）只在删
 `agent_runs` 时才动 run_events——本设计**不删 agent_runs**（消息/产物/审计链要留），只删事件行。
 
-### D4 游标断档契约（现状缺失，必须补，否则保留会静默吞事件）
+### D4 游标断档契约（已实施，做法与原 resync-帧方案不同）
 
-- 客户端 `lib/session-store.ts:355` 重连带 `Last-Event-ID`；`api/events.go:28` 从 `event_id > cursor` 续读。
-  若保留策略把 cursor 之下的事件删了，服务端只会少发，**客户端不会察觉、不会回退去 reload canonical**
-  → 窗口静默缺一段（这是「状态词与事实一致」要防的那类静默错误）。
-- 设计：session 库记 `projection`/事件保留的 `min_retained_event_id`（每 session 单调下界）。
-  当请求的 `Last-Event-ID < min_retained_event_id`，SSE 首帧发一个显式 **`resync`** 信号（带 floor），
-  客户端收到即触发 canonical 重载（复用 `session-store.ts` 现有的整窗重载路径，如 `windowRefresh.replaceWindow()`
-  `session-store.ts:341`）。
-- 不变式：客户端**永远**要么从游标增量重放、要么被明确告知回退全量。不存在「悄悄少一段」。
+- 缺陷：客户端重连带 `Last-Event-ID`（`session-store.ts:355`），服务端从 `event_id > cursor` 续读
+  （`api/events.go:28`）。保留剪掉 cursor 之下的事件后服务端只会少发，客户端不会察觉 → 窗口静默缺一段。
+- **实施（偏离原方案）**：原设计要服务端发 `resync` 帧 + 每 session floor 列。实际改为**客户端带游标
+  重连即重读 canonical 窗**（`session-store.ts` `openStreamInternal`：`if (this.eventCursor) void this.refreshLatest()`）。
+  理由：resync 帧的唯一作用是「告诉客户端去重载」，而重连本身就意味着游标可能落后于保留下界；
+  无条件在恢复时重读同样闭合不变式，且零契约/schema/生成 TS churn、不需要 floor 列。重连罕见、重读幂等。
+- run 级流**无需处理**：终态即清游标与流状态（`useAgentSession.ts:114-115`），不可能带旧游标恢复一个
+  已被剪事件的终态 run；活跃 run 不被剪（D3 门禁）。
+- 不变式：客户端**永远**要么从游标增量重放、要么在恢复时重读 canonical。不存在「悄悄少一段」。
+- 测试：`tests/unit/session-store.test.ts`「re-reads the canonical window when a resumed stream reconnects」。
 
 ### D5 projection_outbox 与 applied_projection_events 保留
 
@@ -137,8 +139,8 @@
 ## 4. 分阶段提交建议
 
 1. `feat(worker): count per-session projection mutations and skip unchanged sessions`（D1 修订：触发器计数 + 幂等整 session 重算 + 逐 session 事务）——**已实施**（2026-12-22）
-2. `feat(worker): retain a run-events window collected at startup`（D3，镜像 worktree_gc 门禁）
-3. `fix(worker): signal a resync when a durable cursor predates the retained floor`（D4，服务端 + `session-store.ts` 客户端）
+2. `feat(worker): retain a run-events window collected at startup`（D3，镜像 worktree_gc 门禁）——**已实施**（2026-12-22）
+3. `fix(chat): re-read the canonical window when a resumed session stream reconnects`（D4，客户端；偏离原 resync-帧方案，见 D4）——**已实施**（2026-12-22）
 4. `feat(worker): collect spent projection outbox and applied-ledger rows`（D5，与 D3 同一启动 pass 或紧随）
 5. `docs: …` 本文件状态词随各阶段实施结果更新。
 
@@ -155,7 +157,7 @@
 - **崩溃幂等**：只写投影不写 mark（回滚），重跑 → 结果与一次成功重导逐字节一致，usage 无双计。
 - **schema 失效**：`source_schema_version` 落后 → 强制重导。
 - **run_events 保留**：终态旧 run 被收、非终态/最新/状态读不出三种情形都不删；一个 pass 内 session 游标仍单调。
-- **resync 契约**：cursor < floor 时首帧为 resync；客户端走整窗重载（`session-store.ts` 层测试 + 一条 e2e 走 live 栈）。
+- **重连重读**：带游标重连触发 canonical 重读（session-store 单测）；run 流终态清游标故无断档路径。
 - **outbox/ledger 保留**：已投影行过宽限删除后不再被 drain；ledger 先于未投影行被删会双计——用反例钉住「保留期 >= 寿命」。
 - **成本数字（先测后做）**：构造大历史 fixture，量 Rebuild 现全量 vs 增量跳过后，给决策提供依据。
 
@@ -177,7 +179,7 @@
 3. ~~源表可变性核实~~ **已核实：否**（§2.0）。rowid/时间戳水位均不可靠，D1 已修订为触发器计数 + 幂等重算。
    剩一个实施期检查：触发器清单必须与 `rebuild.go` ownerTables + attention + model_calls 完全一致。
 4. **旧 run_events 是否有重放依赖**：除 SSE 实时续读外，是否有 fork/resume/审计导出读旧 run_events？决定能否安全剪。
-5. **resync 粒度**：整窗重载（简单、现状有路径）还是从 floor 起的部分重放（省流量、客户端复杂）？
+5. ~~resync 粒度~~ **已定：整窗重载**，且改为重连即重读（D4 偏离记录），不需要 floor 列/部分重放。
 
 > D1 已实施。余下 D3/D4/D5 按 §4 阶段推进；grace 期与 resync 粒度在各自实施时定。
 

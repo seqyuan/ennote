@@ -487,6 +487,25 @@ describe("SessionStore change-feed failures (phase C)", () => {
     registry.disposeStore("s1");
   });
 
+  it("re-reads the canonical window when a resumed stream reconnects", async () => {
+    const registry = createSessionRegistry();
+    const store = registry.getStore("s1");
+    await store.ensureLoaded("b1");
+    await vi.waitFor(() => expect(streamReject.reject).not.toBeNull());
+
+    // A durable frame advances the cursor without scheduling a read (the default
+    // branch), so the next open is a resume and any new read is the resync's.
+    streamOnEvent.handler!({ id: "7", data: { type: "approval_requested" } });
+    const before = messageCalls();
+
+    streamReject.reject!(new Error("network down"));
+    // Retention may have collected events below the cursor; the reconnect must
+    // re-read canonical state instead of silently missing that window.
+    await vi.waitFor(() => expect(messageCalls()).toBeGreaterThan(before), { timeout: 4000 });
+
+    registry.disposeStore("s1");
+  });
+
   it("stops retrying a refused session and says the feed stopped", async () => {
     const registry = createSessionRegistry();
     const store = registry.getStore("s1");
