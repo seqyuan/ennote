@@ -700,6 +700,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sessions/{sessionID}/graph-runs/{runID}/fork-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionID: string;
+                runID: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Report what a Graph fork would carry and re-run, without creating a run
+         * @description Plans the same fork POST would perform and reports which completed checkpoints it would carry and which tasks would re-run, with a reason per task. Writes nothing: the reader needs the cost before agreeing to it, and a report delivered with the created run arrives after the spend has started. toRevision is optional and means the same as on the fork itself; absent previews the source's own revision, which carries every completed ancestor.
+         */
+        get: operations["previewSessionGraphRunFork"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/graphs/{graphID}/builder": {
         parameters: {
             query?: never;
@@ -3138,6 +3161,17 @@ export interface components {
             code?: string;
             message?: string;
             field?: string;
+        };
+        ForkPreview: {
+            fromTask: string;
+            toRevision?: string;
+            /** @description Handles whose completed checkpoint would be inherited unchanged */
+            carried: string[];
+            /** @description Tasks that would run, each with the reason the decision applied */
+            rerun: {
+                task: string;
+                reason: string;
+            }[];
         };
         FlowValidationResult: {
             valid?: boolean;
@@ -6515,6 +6549,40 @@ export interface operations {
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
             422: components["responses"]["Error"];
+        };
+    };
+    previewSessionGraphRunFork: {
+        parameters: {
+            query: {
+                /** @description Task handle to replay from (inclusive) */
+                fromTask: string;
+                /** @description Optional published revision of the SAME Graph to preview against */
+                toRevision?: string;
+            };
+            header?: never;
+            path: {
+                sessionID: string;
+                runID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The carry/re-run report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["ForkPreview"];
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     getGraphBuilderThread: {

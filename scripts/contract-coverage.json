@@ -107,6 +107,7 @@
   "moveProjectFileEntry",
   "pinArtifact",
   "previewArtifact",
+  "previewSessionGraphRunFork",
   "publishGlobalHero",
   "publishGraph",
   "putProjectGraphBinding",

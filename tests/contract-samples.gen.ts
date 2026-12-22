@@ -2898,6 +2898,27 @@ export const previewArtifact200: WorkerOperationResponse<"previewArtifact", 200>
   }
 };
 
+/** previewSessionGraphRunFork answering 200. */
+export const previewSessionGraphRunFork200: WorkerOperationResponse<"previewSessionGraphRunFork", 200> = {
+  "data": {
+    "carried": [
+      "inspect"
+    ],
+    "fromTask": "report",
+    "rerun": [
+      {
+        "reason": "replayed from fromTask",
+        "task": "report"
+      },
+      {
+        "reason": "execution identity changed in the target revision",
+        "task": "stats"
+      }
+    ],
+    "toRevision": "v000002"
+  }
+};
+
 /** publishGlobalHero answering 201. */
 export const publishGlobalHero201: WorkerOperationResponse<"publishGlobalHero", 201> = {
   "data": {

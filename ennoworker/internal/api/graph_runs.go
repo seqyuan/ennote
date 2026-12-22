@@ -254,6 +254,44 @@ func (s *Server) forkSessionGraphRun(w http.ResponseWriter, r *http.Request) {
 	writeData(w, http.StatusCreated, forked)
 }
 
+// previewSessionGraphRunFork reports what a fork would carry and re-run, without
+// creating anything. It is a GET because it writes nothing: the reader needs the
+// cost before agreeing to it, and a report delivered with the created run arrives
+// after the spend has started.
+func (s *Server) previewSessionGraphRunFork(w http.ResponseWriter, r *http.Request) {
+	_, repo, ok := s.sessionGraphRunRepo(w, r)
+	if !ok {
+		return
+	}
+	run, ok := s.loadSessionGraphRun(w, r, repo)
+	if !ok {
+		return
+	}
+	fromTask := strings.TrimSpace(r.URL.Query().Get("fromTask"))
+	if fromTask == "" {
+		writeError(w, r, http.StatusUnprocessableEntity, "fork_task_unknown", "fromTask is required", false)
+		return
+	}
+	if s.GraphRunForkPreview == nil {
+		writeError(w, r, http.StatusServiceUnavailable, "graph_runner_unavailable", "Graph runner is unavailable", true)
+		return
+	}
+	preview, err := s.GraphRunForkPreview(r.Context(), run.ProjectID, run.SessionID, run.RunID,
+		fromTask, strings.TrimSpace(r.URL.Query().Get("toRevision")))
+	if err != nil {
+		switch code := domain.ErrorCodeOf(err); code {
+		case domain.ErrorForkRunNotTerminal, domain.ErrorForkRevisionUnreadable:
+			writeError(w, r, http.StatusConflict, string(code), err.Error(), false)
+		case domain.ErrorForkTaskUnknown:
+			writeError(w, r, http.StatusUnprocessableEntity, string(code), err.Error(), false)
+		default:
+			writeError(w, r, http.StatusConflict, "graph_run_fork_preview_failed", err.Error(), false)
+		}
+		return
+	}
+	writeData(w, http.StatusOK, preview)
+}
+
 func validForkIdempotencyKey(key string) bool {
 	if key == "" || len(key) > 128 {
 		return false

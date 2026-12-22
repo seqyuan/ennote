@@ -946,6 +946,45 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
+  /v1/sessions/{sessionID}/graph-runs/{runID}/fork-preview:
+    parameters:
+      - { name: sessionID, in: path, required: true, schema: { type: string } }
+      - { name: runID, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: previewSessionGraphRunFork
+      summary: Report what a Graph fork would carry and re-run, without creating a run
+      description: >
+        Plans the same fork POST would perform and reports which completed
+        checkpoints it would carry and which tasks would re-run, with a reason per
+        task. Writes nothing: the reader needs the cost before agreeing to it, and a
+        report delivered with the created run arrives after the spend has started.
+        toRevision is optional and means the same as on the fork itself; absent
+        previews the source's own revision, which carries every completed ancestor.
+      parameters:
+        - name: fromTask
+          in: query
+          required: true
+          schema: { type: string }
+          description: Task handle to replay from (inclusive)
+        - name: toRevision
+          in: query
+          required: false
+          schema: { type: string }
+          description: Optional published revision of the SAME Graph to preview against
+      responses:
+        "200":
+          description: The carry/re-run report
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties: { data: { $ref: "#/components/schemas/ForkPreview" } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
   /v1/graphs/{graphID}/builder:
     parameters:
       - { name: graphID, in: path, required: true, schema: { type: string } }
@@ -4796,6 +4835,25 @@ components:
         code: { type: string }
         message: { type: string }
         field: { type: string }
+    ForkPreview:
+      type: object
+      required: [fromTask, carried, rerun]
+      properties:
+        fromTask: { type: string }
+        toRevision: { type: string }
+        carried:
+          type: array
+          description: Handles whose completed checkpoint would be inherited unchanged
+          items: { type: string }
+        rerun:
+          type: array
+          description: Tasks that would run, each with the reason the decision applied
+          items:
+            type: object
+            required: [task, reason]
+            properties:
+              task: { type: string }
+              reason: { type: string }
     FlowValidationResult:
       type: object
       properties:

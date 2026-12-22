@@ -1042,6 +1042,24 @@ func TestContractSamples(t *testing.T) {
 		values: map[string]string{"sessionID": graphSession.ID, "runID": sampleGraphRunID},
 		body:   map[string]any{"fromTask": "report"}, status: http.StatusCreated,
 	})
+	// The fork preview writes nothing, so its seam is stubbed the same way: the
+	// sample pins the report shape (carried handles plus a reason per re-run task),
+	// which is what the reader decides on before agreeing to spend.
+	server.GraphRunForkPreview = func(_ context.Context, _, _, _, fromTask, toRevision string) (*domain.ForkPreview, error) {
+		return &domain.ForkPreview{
+			FromTask: fromTask, ToRevision: toRevision,
+			Carried: []string{"inspect"},
+			Rerun: []domain.ForkRerun{
+				{Task: "report", Reason: "replayed from fromTask"},
+				{Task: "stats", Reason: "execution identity changed in the target revision"},
+			},
+		}, nil
+	}
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/sessions/{sessionID}/graph-runs/{runID}/fork-preview", auth: true,
+		values: map[string]string{"sessionID": graphSession.ID, "runID": sampleGraphRunID},
+		query:  map[string]string{"fromTask": "report", "toRevision": "v000002"}, status: http.StatusOK,
+	})
 	// Which Projects would run this Graph. The bindings are written straight to the
 	// store: a sampled PUT would collide with the createProject sample above
 	// (one sample per operation and status), and only the read shape matters here.

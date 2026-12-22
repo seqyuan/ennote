@@ -411,7 +411,8 @@ func run() error {
 				sessionManager, projectFiles, cfg.HomeDir, cfg.SandboxMode)
 			return nil
 		},
-		GraphRunFork: graphRuns.Fork,
+		GraphRunFork:        graphRuns.Fork,
+		GraphRunForkPreview: graphRuns.ForkPreview,
 	}
 	heroBuilder.PublishReport = server.HeroBuilderPublishReport
 

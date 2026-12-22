@@ -1,0 +1,19 @@
+{
+  "data": {
+    "carried": [
+      "inspect"
+    ],
+    "fromTask": "report",
+    "rerun": [
+      {
+        "reason": "replayed from fromTask",
+        "task": "report"
+      },
+      {
+        "reason": "execution identity changed in the target revision",
+        "task": "stats"
+      }
+    ],
+    "toRevision": "v000002"
+  }
+}

@@ -147,3 +147,63 @@ func TestForkOntoAnUnknownRevisionFails(t *testing.T) {
 	require.Error(t, err)
 	assert.Equal(t, domain.ErrorForkRevisionUnreadable, domain.ErrorCodeOf(err))
 }
+
+// The preview must write nothing: it exists so the reader can decide before the
+// spend starts, which a report delivered with a created run cannot do.
+func TestForkPreviewCreatesNoRun(t *testing.T) {
+	service, projectID, sessionID, runID := forkServiceFixture(t)
+	terminateSource(t, service, sessionID, runID)
+	ctx := context.Background()
+	revision := publishSecondRevision(t, service, func(def *domain.FlowDefinition) {
+		task := def.Tasks["produce"]
+		task.Goal = "Produce something else for {inputs.target}"
+		def.Tasks["produce"] = task
+	})
+	db, err := service.Sessions.OpenSession(ctx, sessionID)
+	require.NoError(t, err)
+	repo := &store.AgentFlowRunRepo{DB: db}
+	before, err := repo.ListSessionRuns(ctx, sessionID, 100)
+	require.NoError(t, err)
+
+	preview, err := service.ForkPreview(ctx, projectID, sessionID, runID, "review", revision)
+	require.NoError(t, err)
+	assert.Equal(t, revision, preview.ToRevision)
+	assert.Empty(t, preview.Carried, "a changed ancestor cannot be carried")
+	reasons := map[string]string{}
+	for _, item := range preview.Rerun {
+		reasons[item.Task] = item.Reason
+	}
+	assert.Equal(t, "execution identity changed in the target revision", reasons["produce"])
+	assert.Equal(t, "replayed from fromTask", reasons["review"])
+
+	after, err := repo.ListSessionRuns(ctx, sessionID, 100)
+	require.NoError(t, err)
+	assert.Len(t, after, len(before), "a preview must not create a run")
+}
+
+// An unchanged ancestor is reported as carried, so the reader sees what is kept.
+func TestForkPreviewReportsCarriedAncestor(t *testing.T) {
+	service, projectID, sessionID, runID := forkServiceFixture(t)
+	terminateSource(t, service, sessionID, runID)
+	revision := publishSecondRevision(t, service, func(def *domain.FlowDefinition) {
+		task := def.Tasks["review"]
+		task.Goal = "Review differently"
+		def.Tasks["review"] = task
+	})
+	preview, err := service.ForkPreview(context.Background(), projectID, sessionID, runID, "review", revision)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"produce"}, preview.Carried)
+}
+
+// Without toRevision the preview describes today's fork: every completed ancestor
+// is carried.
+func TestForkPreviewOfTheSourceRevision(t *testing.T) {
+	service, projectID, sessionID, runID := forkServiceFixture(t)
+	terminateSource(t, service, sessionID, runID)
+	preview, err := service.ForkPreview(context.Background(), projectID, sessionID, runID, "review", "")
+	require.NoError(t, err)
+	assert.Empty(t, preview.ToRevision)
+	assert.Equal(t, []string{"produce"}, preview.Carried)
+	require.Len(t, preview.Rerun, 1)
+	assert.Equal(t, "review", preview.Rerun[0].Task)
+}

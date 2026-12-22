@@ -150,6 +150,10 @@ type Server struct {
 	// GraphRunResume restarts the orchestrator for a resumed run on the Worker context.
 	GraphRunResume func(ctx context.Context, db *sql.DB, sessionID, runID string) error
 	GraphRunFork   func(ctx context.Context, projectID, sessionID, runID, fromTask, toRevision, idempotencyKey string) (*domain.RunAgentFlow, error) // nil disables fork only
+	// GraphRunForkPreview plans a fork without creating a run, so the reader sees
+	// which checkpoints would be carried and which tasks would re-run before
+	// agreeing to spend. nil disables the preview only.
+	GraphRunForkPreview func(ctx context.Context, projectID, sessionID, runID, fromTask, toRevision string) (*domain.ForkPreview, error)
 	// SkillCatalog is the live global Skill id -> digest catalog used by flow
 	// publish validation. Nil falls back to no global Skills.
 	SkillCatalog func() map[string]string
@@ -303,6 +307,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /v1/sessions/{sessionID}/graph-runs/{runID}/cancel", s.cancelSessionGraphRun)
 	mux.HandleFunc("POST /v1/sessions/{sessionID}/graph-runs/{runID}/resume", s.resumeSessionGraphRun)
 	mux.HandleFunc("POST /v1/sessions/{sessionID}/graph-runs/{runID}/fork", s.forkSessionGraphRun)
+	mux.HandleFunc("GET /v1/sessions/{sessionID}/graph-runs/{runID}/fork-preview", s.previewSessionGraphRunFork)
 	if s.GraphBuilder != nil {
 		mux.HandleFunc("GET /v1/graphs/{graphID}/builder", s.getGraphBuilderThread)
 		mux.HandleFunc("POST /v1/graphs/{graphID}/builder/messages", s.sendGraphBuilderMessage)
