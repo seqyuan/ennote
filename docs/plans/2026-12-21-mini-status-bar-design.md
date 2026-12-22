@@ -1,10 +1,11 @@
 # 可隐藏迷你状态条（Mini Status Bar）设计（2026-12-21）
 
 > 状态：**已实施并推送**（提交 `cd4539a`，后续 e2e 修正 `4ef6245`、`4db8497`）。提交时记录：
-> 本机 typecheck/lint/unit/build:web 通过，e2e 已写未跑（Linux 验证主机当时不可达）；两次后续
-> 修正针对运行期问题（页面级选择器歧义、idle 文案大小写），全绿运行记录未随提交留存。
-> 人工浏览器走查未做，与 fork UI 同列待办。本文按 AGENTS.md「Repository Hygiene」随仓库提交
-> （docs/plans/ 是设计记录）；实施偏离原设计之处见 §9。
+> 本机 typecheck/lint/unit/build:web 通过，e2e 已写未跑（Linux 验证主机当时不可达）。
+> **2026-12-22 补验**：e2e 在 Linux 栈（node01）全套件跑绿；快捷键测试的 hydration 竞态
+> （SSR 标记先可见、监听未注册时按键被丢，负载下可复现）已修——seeded hidden 偏好让
+> client-only 的 restore 按钮成为确定性 hydration 信号。本文按 AGENTS.md「Repository
+> Hygiene」随仓库提交（docs/plans/ 是设计记录）；实施偏离原设计之处见 §9。
 > 来源：方案 §8.3，对应 Qoder「任务监控」可 ⌘⇧S 隐藏（截图「隐藏任务监控 ⌘+⇧+S」）。
 
 ## 0. 目标与定位

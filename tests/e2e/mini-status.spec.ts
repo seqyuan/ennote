@@ -44,13 +44,22 @@ test("the mini status bar shows run state and drills down into the Run Monitor",
 
 test("Ctrl+Shift+S hides the mini status bar and restores it", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
+  // The bar's SSR markup is visible before hydration registers the shortcut
+  // listener; an immediate press can land pre-hydration and be lost. Seed the
+  // preference hidden so the client-only restore button is a deterministic
+  // hydration signal before pressing. Key mirrors miniStatusKey("mini-proj").
+  await page.addInitScript(() => {
+    window.localStorage.setItem("ennote:mini-status:v1:mini-proj", JSON.stringify({ hidden: true }));
+  });
   await mockMini(page);
 
-  await expect(main(page)).toBeVisible();
+  const restore = page.getByRole("button", { name: "Show status bar (⌘⇧S)" });
+  await expect(restore).toBeVisible();
   await page.keyboard.press("Control+Shift+S");
-  await expect(main(page)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Show status bar (⌘⇧S)" })).toBeVisible();
+  await expect(main(page)).toBeVisible();
+  await expect(restore).toHaveCount(0);
 
   await page.keyboard.press("Control+Shift+S");
-  await expect(main(page)).toBeVisible();
+  await expect(main(page)).toHaveCount(0);
+  await expect(restore).toBeVisible();
 });
