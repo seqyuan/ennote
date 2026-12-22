@@ -1,9 +1,10 @@
 # 投影增量重建与事件保留设计（2026-12-22）
 
-> 状态：**设计草案，未实施**。触发于交接待办 2（D4b 核实时顺带发现的比 D4b 三项更值得做的真问题）。
-> 本文按 AGENTS.md「Repository Hygiene」随仓库提交（docs/plans/ 是设计记录）。**§7 列出需用户拍板的
-> 决策点**——含保留窗口取值与两条重建路线的取舍，未经确认前不实施。
-> 依据：全部论断均已实读代码核对，引用为 `path:line`。本机无 Go，成本数字为待测项（见 §5）。
+> 状态：**D1 已实施**（触发器计数 + 增量 Rebuild，2026-12-22）；**D3/D4/D5 待实施**。
+> 触发于交接待办 2（D4b 核实时顺带发现的比 D4b 三项更值得做的真问题）。
+> 本文按 AGENTS.md「Repository Hygiene」随仓库提交（docs/plans/ 是设计记录）。
+> **决策已由用户确认（2026-12-22，见 §8）**：D1 修订 + D2-A、run_events 保留窗口 30 天。
+> 依据：全部论断均已实读代码核对，引用为 `path:line`。
 
 ## 0. 问题定位（实测成本模型）
 
@@ -135,7 +136,7 @@
 
 ## 4. 分阶段提交建议
 
-1. `feat(worker): count per-session projection mutations and skip unchanged sessions`（D1 修订：触发器计数 + 幂等整 session 重算 + 逐 session 事务）
+1. `feat(worker): count per-session projection mutations and skip unchanged sessions`（D1 修订：触发器计数 + 幂等整 session 重算 + 逐 session 事务）——**已实施**（2026-12-22）
 2. `feat(worker): retain a run-events window collected at startup`（D3，镜像 worktree_gc 门禁）
 3. `fix(worker): signal a resync when a durable cursor predates the retained floor`（D4，服务端 + `session-store.ts` 客户端）
 4. `feat(worker): collect spent projection outbox and applied-ledger rows`（D5，与 D3 同一启动 pass 或紧随）
@@ -171,13 +172,18 @@
 
 ## 7. 待用户确认的决策点
 
-1. **保留窗口取值**：run_events 保留多久（建议默认 30 天 + 每 session 最新 run 永久，可配）？grace 期多长？
-2. **usage 新鲜度**：走 D2-A（近实时、启动对账，改动小、符合现状语义）还是 D2-B（补 outbox 生产者、进程内实时，
-   热路径加写）？这是产品语义选择，不是纯技术选择。
+1. **保留窗口取值**：**已确认 30 天** + 每 session 最新 run 不剪（2026-12-22）。grace 期待 D3 实施时定。
+2. **usage 新鲜度**：**已确认 D2-A**（近实时、启动对账）；D2-B 留作日后需进程内实时再叠加。
 3. ~~源表可变性核实~~ **已核实：否**（§2.0）。rowid/时间戳水位均不可靠，D1 已修订为触发器计数 + 幂等重算。
    剩一个实施期检查：触发器清单必须与 `rebuild.go` ownerTables + attention + model_calls 完全一致。
 4. **旧 run_events 是否有重放依赖**：除 SSE 实时续读外，是否有 fork/resume/审计导出读旧 run_events？决定能否安全剪。
 5. **resync 粒度**：整窗重载（简单、现状有路径）还是从 floor 起的部分重放（省流量、客户端复杂）？
 
-> 本文不含实施。Q3 已核实（§2.0）并据此修订 D1。请就 §7 余下三点给方向：保留窗口取值、
-> D2 的产品语义（A 近实时 / B 进程内实时）、以及 D1-修订 与 D2-B 的组合取舍。
+> D1 已实施。余下 D3/D4/D5 按 §4 阶段推进；grace 期与 resync 粒度在各自实施时定。
+
+## 8. 决策记录（2026-12-22，用户确认）
+
+1. **D1 修订 + D2-A**：触发器变更计数 + 幂等整 session 重算解决冷启动；不补 outbox 生产者，
+   维持「投影近实时、启动对账」的现状语义。D2-B 与 D1 兼容，日后需进程内 usage 实时再叠加。
+2. **run_events 保留窗口 30 天**，每 session 最新 run 不剪（D3 实施时落地）。
+3. **Q3 已核实为否**（§2.0），原 rowid 水位线作废，D1 据此修订。

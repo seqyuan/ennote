@@ -3,6 +3,7 @@ package projection
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
@@ -20,32 +21,16 @@ type Rebuilder struct {
 // It never touches coordination.db: that ledger is authoritative (human decisions
 // and ownership), not derived data, so it is opened with a hard-fail migration
 // path and is never quarantined or rebuilt here.
+//
+// A session whose projection_revision (bumped by triggers on every projection
+// source table) is unchanged since its last build is skipped without scanning its
+// history; only changed sessions are re-derived, idempotently, one transaction per
+// database. usage commits first and the catalog rows + build mark commit after, so
+// a crash between the two databases re-derives the session rather than skipping it.
 func (r *Rebuilder) Rebuild(ctx context.Context) error {
 	if r == nil || r.Stores == nil || r.Projects == nil || r.Sessions == nil {
 		return fmt.Errorf("projection rebuilder is incomplete")
 	}
-	catalogTx, err := r.Stores.Catalog.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer catalogTx.Rollback()
-	for _, table := range []string{"project_summaries", "session_summaries", "owner_index", "attention_summaries", "resource_diagnostics", "applied_projection_events"} {
-		if _, err := catalogTx.ExecContext(ctx, "DELETE FROM "+table); err != nil {
-			return err
-		}
-	}
-	usageTx, err := r.Stores.Usage.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer usageTx.Rollback()
-	if _, err := usageTx.ExecContext(ctx, `DELETE FROM usage_aggregates`); err != nil {
-		return err
-	}
-	if _, err := usageTx.ExecContext(ctx, `DELETE FROM applied_projection_events`); err != nil {
-		return err
-	}
-
 	projects, err := r.Projects.List(ctx)
 	if err != nil {
 		return err
@@ -58,8 +43,10 @@ func (r *Rebuilder) Rebuild(ctx context.Context) error {
 		if workspace == nil {
 			return fmt.Errorf("project %s has no workspace manifest", project.ID)
 		}
-		if _, err := catalogTx.ExecContext(ctx, `INSERT INTO project_summaries
-			(project_id,name,description,status,workspace_path,created_at,updated_at) VALUES(?,?,?,?,?,?,?)`,
+		if _, err := r.Stores.Catalog.ExecContext(ctx, `INSERT INTO project_summaries
+			(project_id,name,description,status,workspace_path,created_at,updated_at) VALUES(?,?,?,?,?,?,?)
+			ON CONFLICT(project_id) DO UPDATE SET name=excluded.name,description=excluded.description,
+			status=excluded.status,workspace_path=excluded.workspace_path,updated_at=excluded.updated_at`,
 			project.ID, project.Name, project.Description, project.Status, workspace.HostPath,
 			project.CreatedAt.Format(time.RFC3339Nano), project.UpdatedAt.Format(time.RFC3339Nano)); err != nil {
 			return err
@@ -70,32 +57,89 @@ func (r *Rebuilder) Rebuild(ctx context.Context) error {
 				return err
 			}
 			for _, session := range sessions {
-				if _, err := catalogTx.ExecContext(ctx, `INSERT INTO session_summaries
-					(session_id,project_id,title,status,created_at,updated_at) VALUES(?,?,?,?,?,?)`,
+				if _, err := r.Stores.Catalog.ExecContext(ctx, `INSERT INTO session_summaries
+					(session_id,project_id,title,status,created_at,updated_at) VALUES(?,?,?,?,?,?)
+					ON CONFLICT(session_id) DO UPDATE SET project_id=excluded.project_id,title=excluded.title,
+					status=excluded.status,updated_at=excluded.updated_at`,
 					session.ID, project.ID, session.Title, session.Status,
 					session.CreatedAt.Format(time.RFC3339Nano), session.UpdatedAt.Format(time.RFC3339Nano)); err != nil {
 					return err
 				}
-				db, err := r.Sessions.OpenSession(ctx, session.ID)
-				if err != nil {
-					return err
-				}
-				if err := rebuildOwners(ctx, catalogTx, db, project.ID, session.ID); err != nil {
-					return err
-				}
-				if err := rebuildAttention(ctx, catalogTx, db, project.ID, session.ID); err != nil {
-					return err
-				}
-				if err := rebuildUsage(ctx, usageTx, db, project.ID, session.ID); err != nil {
+				if err := r.rebuildSession(ctx, project.ID, session.ID); err != nil {
 					return err
 				}
 			}
 		}
 	}
-	if err := catalogTx.Commit(); err != nil {
+	return nil
+}
+
+// rebuildSession re-derives one session's owner/attention/usage projections unless
+// its mutation counter and source schema version match the stored build mark.
+func (r *Rebuilder) rebuildSession(ctx context.Context, projectID, sessionID string) error {
+	db, err := r.Sessions.OpenSession(ctx, sessionID)
+	if err != nil {
 		return err
 	}
-	return usageTx.Commit()
+	var revision, schemaVersion int64
+	if err := db.QueryRowContext(ctx,
+		`SELECT projection_revision, schema_version FROM session_store_metadata WHERE singleton=1`,
+	).Scan(&revision, &schemaVersion); err != nil {
+		return err
+	}
+	var markRevision, markSchema int64
+	err = r.Stores.Catalog.QueryRowContext(ctx,
+		`SELECT revision, source_schema_version FROM projection_build_marks WHERE session_id=?`, sessionID,
+	).Scan(&markRevision, &markSchema)
+	if err == nil && markRevision == revision && markSchema == schemaVersion {
+		return nil // unchanged since the last build: no history scan at all
+	}
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	// usage lives in its own database; replace this session's rows (model_calls can
+	// backfill tokens, so an additive delta would under- or double-count).
+	usageTx, err := r.Stores.Usage.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer usageTx.Rollback()
+	if _, err := usageTx.ExecContext(ctx, `DELETE FROM usage_aggregates WHERE session_id=?`, sessionID); err != nil {
+		return err
+	}
+	if err := rebuildUsage(ctx, usageTx, db, projectID, sessionID); err != nil {
+		return err
+	}
+	if err := usageTx.Commit(); err != nil {
+		return err
+	}
+	// catalog rows and the mark commit together, after usage, so a crash here
+	// leaves no mark and the next start re-derives both databases.
+	catalogTx, err := r.Stores.Catalog.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer catalogTx.Rollback()
+	if _, err := catalogTx.ExecContext(ctx, `DELETE FROM owner_index WHERE session_id=?`, sessionID); err != nil {
+		return err
+	}
+	if _, err := catalogTx.ExecContext(ctx, `DELETE FROM attention_summaries WHERE session_id=?`, sessionID); err != nil {
+		return err
+	}
+	if err := rebuildOwners(ctx, catalogTx, db, projectID, sessionID); err != nil {
+		return err
+	}
+	if err := rebuildAttention(ctx, catalogTx, db, projectID, sessionID); err != nil {
+		return err
+	}
+	if _, err := catalogTx.ExecContext(ctx, `INSERT INTO projection_build_marks
+		(session_id,revision,source_schema_version,built_at) VALUES(?,?,?,?)
+		ON CONFLICT(session_id) DO UPDATE SET revision=excluded.revision,
+		source_schema_version=excluded.source_schema_version,built_at=excluded.built_at`,
+		sessionID, revision, schemaVersion, time.Now().UTC().Format(time.RFC3339Nano)); err != nil {
+		return err
+	}
+	return catalogTx.Commit()
 }
 
 var ownerTables = []struct {

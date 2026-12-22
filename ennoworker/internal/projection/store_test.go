@@ -43,7 +43,7 @@ func TestOpenAdoptsLegacyProjectionDatabases(t *testing.T) {
 	var tokens int
 	require.NoError(t, stores.Usage.QueryRow(`SELECT input_tokens FROM usage_aggregates WHERE session_id='session-1'`).Scan(&tokens))
 	assert.Zero(t, tokens)
-	assert.Equal(t, []int{1}, recordedVersions(t, stores.Catalog, "catalog"))
+	assert.Equal(t, []int{1, 2}, recordedVersions(t, stores.Catalog, "catalog"))
 	assert.Equal(t, []int{1}, recordedVersions(t, stores.Usage, "usage"))
 }
 
