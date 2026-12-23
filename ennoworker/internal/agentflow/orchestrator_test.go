@@ -779,7 +779,7 @@ func waitTerminal(t *testing.T, fake *fakeStore) domain.FlowState {
 	// Generous ceiling for loaded CI runners (coverage instrumentation plus
 	// parallel packages): the loop returns as soon as the flow is terminal, so
 	// the happy path stays fast; only a genuinely stuck flow waits this long.
-	deadline := time.Now().Add(20 * time.Second)
+	deadline := time.Now().Add(30 * time.Second)
 	for time.Now().Before(deadline) {
 		run, _ := fake.GetRun(context.Background(), "flow-run-1")
 		if run.State.Terminal() {

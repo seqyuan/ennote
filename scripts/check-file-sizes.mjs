@@ -50,7 +50,7 @@ export const RECORDED_CEILINGS = {
   "components/settings/GraphSettings.tsx": 508,
   "components/settings/HeroesSettings.tsx": 535, // delegation kill-switch wiring + budget preset section + inline-draft handoff acceptance; the controls live in HeroDelegationControl.tsx / HeroBudgetField.tsx / hero-draft-handoff.ts
   "components/Composer.tsx": 550,
-  "components/AppShell.tsx": 506, // mini status bar wiring (useMiniStatusProps bundle + TopBar prop) + heroes-view request effect for the inline-draft handoff
+  "components/AppShell.tsx": 507, // mini status bar wiring (useMiniStatusProps bundle + TopBar prop) + hero-draft handoff subscription for the inline-draft flow
   "ennoworker/cmd/ennogate/main.go": 925, // LAN access policy, host guard and posture logging live in access.go; +2 = proxyWorker trims RawPath too so an escaped %2F model id reaches the Worker
   "ennoworker/internal/store/approvals.go": 750,
   "ennoworker/internal/store/run_config_files.go": 594, // Hero resolution moved to run_config_hero.go
