@@ -368,6 +368,33 @@ func (s *Server) listGlobalHeroRevisions(w http.ResponseWriter, r *http.Request)
 	writeData(w, http.StatusOK, revisions)
 }
 
+// exportGlobalHeroRevisionSource serves the stored hero.md bytes of one
+// published revision. The body is a JSON envelope (the contract sample
+// mechanism only records JSON responses); the client downloads `source` as a
+// markdown file. The digest is the revision's normalized-document digest:
+// re-verification is Parse -> SourceDigest, not a bare checksum of the bytes.
+func (s *Server) exportGlobalHeroRevisionSource(w http.ResponseWriter, r *http.Request) {
+	sources := s.sourceStore(w, r)
+	if sources == nil {
+		return
+	}
+	id := r.PathValue("heroID")
+	revisionID := r.PathValue("revisionID")
+	contents, revision, err := sources.ReadHeroRevisionSource(id, revisionID)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			writeError(w, r, http.StatusNotFound, "hero_revision_not_found", err.Error(), false)
+			return
+		}
+		writeError(w, r, http.StatusConflict, "hero_export_failed", err.Error(), false)
+		return
+	}
+	writeData(w, http.StatusOK, map[string]any{
+		"handle": id, "revisionId": revision.ID(), "digest": revision.Digest,
+		"filename": "hero.md", "source": string(contents),
+	})
+}
+
 // getResolvedGlobalHero dumps the final effective Hero for a bare handle: the
 // latest published revision plus its audit source (design 六 P1). Unlike the
 // draft endpoint it never returns unpublished hero.md content.

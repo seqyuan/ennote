@@ -20,6 +20,7 @@ import type { ModelProfile } from "@/components/settings/types";
 import { apiFetch, isSourceDigestConflict } from "@/lib/worker-api.client";
 import { HeroDelegationControl, type HeroDelegationState } from "./HeroDelegationControl";
 import { HeroBudgetField } from "./HeroBudgetField";
+import { useHeroExport } from "./hero-export";
 import {
   HERO_CONTEXT_MODES,
   isValidHandle, slugifyHandle, nextDefaultMode, defaultHero, mergeSkillBindings,
@@ -72,6 +73,7 @@ export function HeroesSettings({ models, setError }: {
   // filtering an array.
   const [archived, setArchived] = useState(false);
   const [delegationState, setDelegationState] = useState<HeroDelegationState | null>(null);
+  const heroExport = useHeroExport(setError);
   // Set while the archive confirmation is open.
   const [archiving, setArchiving] = useState(false);
   const [handleTouched, setHandleTouched] = useState(false);
@@ -465,6 +467,7 @@ export function HeroesSettings({ models, setError }: {
             onOverwrite={() => void overwriteDisk()}
             onReload={() => detail && void openHero(detail.id)}
             onPublish={() => void publish()}
+            onExport={() => detail && void heroExport.request(detail.id)}
             onArchive={() => setArchiving(true)}
           />
           <div className="global-hero-form">
@@ -506,6 +509,9 @@ export function HeroesSettings({ models, setError }: {
             body={t("settings.heroes.archiveBody")} confirmLabel={t("settings.heroes.archive")}
             onConfirm={() => void archive()} onCancel={() => setArchiving(false)} />}
           {diskDetail && <HeroDiffDialog rows={diffRows} onClose={() => setDiskDetail(null)} />}
+          {heroExport.payload && <HeroConfirmDialog title={t("settings.heroes.exportTitle")}
+            body={t("settings.heroes.exportBody", { filename: heroExport.payload.filename, digest: heroExport.payload.digest })}
+            confirmLabel={t("settings.heroes.exportDownload")} onConfirm={heroExport.confirm} onCancel={heroExport.cancel} />}
         </>}
       </section>
     </div>

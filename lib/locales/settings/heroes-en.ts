@@ -190,4 +190,9 @@ export const settingsHeroesEn: Record<string, string> = {
   "settings.heroes.budget.maxCostUsdMicros": "Max cost (USD micros)",
   "settings.heroes.budget.maxWallTimeMs": "Max wall time (ms)",
   "settings.heroes.budget.hint": "Presets only fill in the six numbers; the Worker enforces the numbers, not the preset name. Editing any number switches to Custom.",
+  "settings.heroes.export": "Export",
+  "settings.heroes.exportTitle": "Export published hero.md",
+  "settings.heroes.exportBody": "{filename} · digest {digest}. The digest covers the normalized document: re-verify by parsing the exported file and recomputing SourceDigest, not by a bare file checksum.",
+  "settings.heroes.exportDownload": "Download",
+  "settings.heroes.exportNone": "No published revision to export yet.",
 };

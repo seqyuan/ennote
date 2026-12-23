@@ -837,6 +837,12 @@ func TestContractSamples(t *testing.T) {
 		method: http.MethodPost, route: "/v1/global-heroes/{heroID}/publish", auth: true,
 		values: map[string]string{"heroID": "reviewer"}, status: http.StatusCreated,
 	})
+	// Export serves the stored bytes of the revision just published; the digest
+	// is a normalised stand-in, the source is the deterministic fixture file.
+	samples.record(contractSampleRequest{
+		method: http.MethodGet, route: "/v1/global-heroes/{heroID}/versions/{revisionID}/source", auth: true,
+		values: map[string]string{"heroID": "reviewer", "revisionID": "v000001"}, status: http.StatusOK,
+	})
 	samples.record(contractSampleRequest{
 		method: http.MethodPatch, route: "/v1/graphs/{graphID}", auth: true,
 		values: map[string]string{"graphID": "qc"},

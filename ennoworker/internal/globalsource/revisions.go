@@ -279,12 +279,28 @@ func (s Store) ListGraphRevisions(id string) ([]Revision, error) {
 
 // ReadHeroRevision loads and verifies one immutable Hero revision.
 func (s Store) ReadHeroRevision(id, revisionID string) (*heroesource.Document, *Revision, error) {
+	document, revision, _, err := s.readHeroRevision(id, revisionID)
+	return document, revision, err
+}
+
+// ReadHeroRevisionSource returns the STORED bytes of one published revision
+// after the same integrity validation ReadHeroRevision performs. The export
+// endpoint serves these bytes verbatim — not a re-encoding — so the exported
+// file is exactly the one that was published. Note the revision digest covers
+// the normalized document (heroesource.SourceDigest), not the raw file bytes:
+// re-verification is Parse -> SourceDigest, never a bare file checksum.
+func (s Store) ReadHeroRevisionSource(id, revisionID string) ([]byte, *Revision, error) {
+	_, revision, contents, err := s.readHeroRevision(id, revisionID)
+	return contents, revision, err
+}
+
+func (s Store) readHeroRevision(id, revisionID string) (*heroesource.Document, *Revision, []byte, error) {
 	if !objectIDPattern.MatchString(id) || !revisionDirPattern.MatchString(revisionID) {
-		return nil, nil, fmt.Errorf("invalid Hero revision %q/%q", id, revisionID)
+		return nil, nil, nil, fmt.Errorf("invalid Hero revision %q/%q", id, revisionID)
 	}
 	revisions, err := s.ListHeroRevisions(id)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	var revision *Revision
 	for index := range revisions {
@@ -295,24 +311,24 @@ func (s Store) ReadHeroRevision(id, revisionID string) (*heroesource.Document, *
 		}
 	}
 	if revision == nil {
-		return nil, nil, os.ErrNotExist
+		return nil, nil, nil, os.ErrNotExist
 	}
 	contents, err := readRegular(filepath.Join(s.HeroesDir(), id, "revisions", revisionID, "hero.md"))
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	document, err := heroesource.Parse(contents)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	digest, err := heroesource.SourceDigest(document)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	if document.Handle != id || digest != revision.Digest {
-		return nil, nil, fmt.Errorf("Hero revision %s failed integrity validation", revisionID)
+		return nil, nil, nil, fmt.Errorf("Hero revision %s failed integrity validation", revisionID)
 	}
-	return document, revision, nil
+	return document, revision, contents, nil
 }
 
 // graphRevision locates and validates the metadata for one Graph revision.

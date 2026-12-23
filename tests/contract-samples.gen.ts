@@ -783,6 +783,17 @@ export const expandPromptTemplate200: WorkerOperationResponse<"expandPromptTempl
   }
 };
 
+/** exportGlobalHeroRevisionSource answering 200. */
+export const exportGlobalHeroRevisionSource200: WorkerOperationResponse<"exportGlobalHeroRevisionSource", 200> = {
+  "data": {
+    "digest": "sha256:c88a586fe5c11f2b26091039722dcf1ae8651d69b1f6b7bdf0bf016a8691ecf7",
+    "filename": "hero.md",
+    "handle": "reviewer",
+    "revisionId": "v000001",
+    "source": "---\nschemaVersion: 1\nhandle: reviewer\nname: Reviewer\ndescription: reviews\npositioning: review\nicon: user\ncolor: blue\nmodel:\n    ref: anthropic/claude-sonnet-4\n    thinkingEffort: default\n    fallbacks: []\nskills: []\nauthority: read_only\npermissionCeiling: ask\nallowedTools: []\ncontext:\n    defaultMode: room\n    allowedModes:\n        - room\n        - task_only\ndelegation:\n    admission: auto_within_budget\n    allowedCallerKinds:\n        - host\n    allowedStrategies:\n        - single\n    maxInvocationsPerParentRun: 1\n    maxConcurrentInstances: 1\n    budgetCeiling:\n        maxModelCalls: 4\n        maxToolCalls: 16\n        maxTotalTokens: 20000\n        maxOutputTokens: 4000\n        maxCostUsdMicros: 0\n        maxWallTimeMs: 120000\noutputContract: text-v1\nmaxLoopIterations: 8\n---\nYou review a diff and report what is wrong with it.\n"
+  }
+};
+
 /** forkSessionGraphRun answering 201. */
 export const forkSessionGraphRun201: WorkerOperationResponse<"forkSessionGraphRun", 201> = {
   "data": {

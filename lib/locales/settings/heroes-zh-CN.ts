@@ -188,4 +188,9 @@ export const settingsHeroesZh: Record<string, string> = {
   "settings.heroes.budget.maxCostUsdMicros": "最大费用（USD 微单位）",
   "settings.heroes.budget.maxWallTimeMs": "最长运行时间（毫秒）",
   "settings.heroes.budget.hint": "档位只负责填入六个数字；Worker 只认数字，不认档名。编辑任一数字即切换为自定义。",
+  "settings.heroes.export": "导出",
+  "settings.heroes.exportTitle": "导出已发布 hero.md",
+  "settings.heroes.exportBody": "{filename} · digest {digest}。digest 覆盖规范化文档：复验请解析导出文件后重算 SourceDigest，而非直接对文件做校验和。",
+  "settings.heroes.exportDownload": "下载",
+  "settings.heroes.exportNone": "尚无已发布的 revision 可导出。",
 };

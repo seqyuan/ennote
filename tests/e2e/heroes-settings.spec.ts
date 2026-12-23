@@ -42,6 +42,13 @@ async function mockHeroes(page: Page, onPatch?: (body: Record<string, unknown>) 
       digest = "sha256:" + "b".repeat(64);
       return fulfill(route, { id: "security-reviewer", name: document.name, path: "/home/heroes/security-reviewer/hero.md", digest, document });
     }
+    if (path === "/v1/global-heroes/security-reviewer/versions" && method === "GET") {
+      return fulfill(route, [{ schemaVersion: 1, resourceId: "security-reviewer", version: 1, digest: "sha256:" + "c".repeat(64), publishedAt: now }]);
+    }
+    if (path === "/v1/global-heroes/security-reviewer/versions/v000001/source" && method === "GET") {
+      return fulfill(route, { handle: "security-reviewer", revisionId: "v000001", digest: "sha256:" + "c".repeat(64),
+        filename: "hero.md", source: "---\nhandle: security-reviewer\n---\nReview evidence independently.\n" });
+    }
     if (path === "/v1/global-heroes/security-reviewer/delegation") {
       if (method === "GET") return fulfill(route, delegationState);
       if (method === "POST") {
@@ -316,4 +323,29 @@ test("budget presets fill the six numbers and editing flips to custom", async ({
 
   await page.getByLabel("Max model calls").fill("13");
   await expect(group.getByRole("button", { name: "Custom" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("export shows the digest then downloads the published revision bytes", async ({ page }) => {
+  await mockHeroes(page);
+  await page.goto("/heroes");
+  await page.getByRole("option", { name: /Security Reviewer/ }).click();
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Export published hero.md" });
+  await expect(dialog).toContainText("security-reviewer@v000001.md");
+  await expect(dialog).toContainText("sha256:" + "c".repeat(64));
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    dialog.getByRole("button", { name: "Download" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe("security-reviewer@v000001.md");
+  const stream = await download.createReadStream();
+  const content = await new Promise<string>((resolve, reject) => {
+    let data = "";
+    stream.on("data", (chunk) => { data += chunk; });
+    stream.on("end", () => resolve(data));
+    stream.on("error", reject);
+  });
+  expect(content).toContain("handle: security-reviewer");
+  await expect(dialog).toHaveCount(0);
 });

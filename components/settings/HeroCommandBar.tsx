@@ -13,7 +13,7 @@ import type { HeroSaveState } from "./hero-model";
  * for the builder wiring. Purely presentational — every action and every piece
  * of state is handed in, so the create/save/conflict decisions stay in one place.
  */
-export function HeroCommandBar({ name, path, isDraft, canCreate, busy, conflict, saveState, onBack, onCreate, onShowDiff, onOverwrite, onReload, onPublish, onArchive }: {
+export function HeroCommandBar({ name, path, isDraft, canCreate, busy, conflict, saveState, onBack, onCreate, onShowDiff, onOverwrite, onReload, onPublish, onExport, onArchive }: {
   name: string;
   path?: string;
   isDraft: boolean;
@@ -27,6 +27,7 @@ export function HeroCommandBar({ name, path, isDraft, canCreate, busy, conflict,
   onOverwrite: () => void;
   onReload: () => void;
   onPublish: () => void;
+  onExport: () => void;
   onArchive: () => void;
 }) {
   const t = useT();
@@ -47,6 +48,7 @@ export function HeroCommandBar({ name, path, isDraft, canCreate, busy, conflict,
           : saveState === "unsaved" ? <span className="is-dirty"><Pencil size={14} /> {t("settings.heroes.unsaved")}</span>
           : <span><Check size={14} /> {t("settings.heroes.saved")}</span>}
         {!isDraft && <button type="button" onClick={onPublish} disabled={Boolean(busy) || conflict}>{busy === "publishing" ? t("settings.heroes.publishing") : t("settings.heroes.publish")}</button>}
+        {!isDraft && <button type="button" className="is-secondary" onClick={onExport} disabled={Boolean(busy) || conflict}>{t("settings.heroes.export")}</button>}
         {!isDraft && <button type="button" className="is-secondary" onClick={onArchive} disabled={Boolean(busy) || conflict}>{t("settings.heroes.archive")}</button>}
       </div>
     </header>

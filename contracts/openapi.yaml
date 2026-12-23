@@ -517,6 +517,34 @@ paths:
                         type: array
                         items: { $ref: "#/components/schemas/ImmutableFileRevision" }
         "404": { $ref: "#/components/responses/Error" }
+  /v1/global-heroes/{heroID}/versions/{revisionID}/source:
+    parameters:
+      - { name: heroID, in: path, required: true, schema: { type: string } }
+      - { name: revisionID, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: exportGlobalHeroRevisionSource
+      summary: Export the stored hero.md bytes of one published revision
+      description: >-
+        Returns the exact bytes that were published, after the same integrity
+        validation the resolved endpoint performs. The carrier is JSON because
+        the contract sample mechanism records JSON responses only; the client
+        downloads `source` as a markdown file. `digest` is the revision's
+        normalized-document digest (heroesource.SourceDigest): re-verification
+        is Parse then SourceDigest, never a bare checksum of the file bytes.
+        Skill dependencies stay id references in the file; exporting them is
+        out of scope.
+      responses:
+        "200":
+          description: Published revision source
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties: { data: { $ref: "#/components/schemas/GlobalHeroRevisionSource" } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /v1/global-heroes/{heroID}/resolved:
     parameters:
       - { name: heroID, in: path, required: true, schema: { type: string } }
@@ -5820,6 +5848,23 @@ components:
       properties:
         heroId: { type: string }
         archived: { type: boolean }
+    GlobalHeroRevisionSource:
+      type: object
+      additionalProperties: false
+      required: [handle, revisionId, digest, filename, source]
+      properties:
+        handle: { type: string }
+        revisionId: { type: string }
+        digest:
+          type: string
+          description: >-
+            Normalized-document digest of the revision. Re-verify by parsing
+            the exported file and recomputing SourceDigest; a bare file
+            checksum does not match.
+        filename: { type: string, enum: [hero.md] }
+        source:
+          type: string
+          description: The stored hero.md bytes of the published revision, verbatim
     GlobalHeroDelegationState:
       type: object
       additionalProperties: false

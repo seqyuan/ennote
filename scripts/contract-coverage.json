@@ -38,6 +38,7 @@
   "dismissAttention",
   "dropCommitment",
   "expandPromptTemplate",
+  "exportGlobalHeroRevisionSource",
   "forkSessionGraphRun",
   "getArtifact",
   "getBoard",

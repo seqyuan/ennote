@@ -339,6 +339,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/global-heroes/{heroID}/versions/{revisionID}/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                heroID: string;
+                revisionID: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Export the stored hero.md bytes of one published revision
+         * @description Returns the exact bytes that were published, after the same integrity validation the resolved endpoint performs. The carrier is JSON because the contract sample mechanism records JSON responses only; the client downloads `source` as a markdown file. `digest` is the revision's normalized-document digest (heroesource.SourceDigest): re-verification is Parse then SourceDigest, never a bare checksum of the file bytes. Skill dependencies stay id references in the file; exporting them is out of scope.
+         */
+        get: operations["exportGlobalHeroRevisionSource"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/global-heroes/{heroID}/resolved": {
         parameters: {
             query?: never;
@@ -3890,6 +3913,16 @@ export interface components {
             heroId: string;
             archived: boolean;
         };
+        GlobalHeroRevisionSource: {
+            handle: string;
+            revisionId: string;
+            /** @description Normalized-document digest of the revision. Re-verify by parsing the exported file and recomputing SourceDigest; a bare file checksum does not match. */
+            digest: string;
+            /** @enum {string} */
+            filename: "hero.md";
+            /** @description The stored hero.md bytes of the published revision, verbatim */
+            source: string;
+        };
         GlobalHeroDelegationState: {
             heroId: string;
             enabled: boolean;
@@ -6184,6 +6217,33 @@ export interface operations {
                 };
             };
             404: components["responses"]["Error"];
+        };
+    };
+    exportGlobalHeroRevisionSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                heroID: string;
+                revisionID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Published revision source */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["GlobalHeroRevisionSource"];
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     getResolvedGlobalHero: {
