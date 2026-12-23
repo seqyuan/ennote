@@ -119,16 +119,18 @@ func (e *agentExecutor) composeRunPrompt(ctx context.Context, run *domain.AgentR
 		// Check if read is allowed by frozen tool policy
 		allowRead := agent.AllowsTool(resolved.Effective.ToolPolicy.Config, "read") &&
 			(resolved.Effective.Hero == nil || slices.Contains(resolved.Effective.Hero.AllowedTools, "read"))
+		// Task skills feed the Hero catalog whitelist, so load them before the
+		// catalog is built and materialized.
+		taskSkills, taskSkillsErr := (&store.DelegationRepo{DB: e.db}).TaskFrozenSkillsForChildRun(ctx, run.ID)
+		if taskSkillsErr != nil {
+			return runPromptComposition{}, fmt.Errorf("load task skills: %w", taskSkillsErr)
+		}
 		catalogPrompt := ""
 		if allowRead {
-			// Build catalog from source roots
-			sources := []skills.SourceRoot{
-				{Name: "user", Path: e.skillsDir, Priority: 0},
-			}
-			if e.builtinDir != "" {
-				sources = append(sources, skills.SourceRoot{Name: "builtin", Path: e.builtinDir, Priority: 1})
-			}
-			catalog := skills.BuildCatalog(sources)
+			// Build catalog from the shared source roots (user + builtin +
+			// trusted project), then apply the Hero's available whitelist.
+			catalog := skills.BuildCatalog(skillCatalogSources(e.skillsDir, e.builtinDir, canonicalRoot, trusted))
+			catalog = skills.FilterCatalogByIDs(catalog, heroCatalogWhitelist(resolved.Effective.Hero, taskSkills))
 
 			// Determine template vars based on sandbox mode
 			sandboxMode := workspace.SandboxMode(e.sandbox)
@@ -172,10 +174,6 @@ func (e *agentExecutor) composeRunPrompt(ctx context.Context, run *domain.AgentR
 		// One ordered segment list produces both the exact prompt bytes and the
 		// per-section identity record that the Run freezes, so nothing can be in
 		// the prompt without also being in the record.
-		taskSkills, taskSkillsErr := (&store.DelegationRepo{DB: e.db}).TaskFrozenSkillsForChildRun(ctx, run.ID)
-		if taskSkillsErr != nil {
-			return runPromptComposition{}, fmt.Errorf("load task skills: %w", taskSkillsErr)
-		}
 		taskSegments, taskSkillsErr := e.taskPreloadSegments(resolved.Effective.Hero, taskSkills,
 			fmt.Sprintf("task:%s", run.ID))
 		if taskSkillsErr != nil {

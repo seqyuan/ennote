@@ -2,12 +2,10 @@ package main
 
 import (
 	"context"
-	"encoding/json"
+	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
-	"github.com/seqyuan/ennote/ennoworker/internal/store"
 	"github.com/seqyuan/ennote/ennoworker/internal/systemprompt"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -20,52 +18,78 @@ func childCatalogHero(tools ...string) *domain.FrozenHeroExecution {
 func TestChildSkillCatalogDisabledWithoutRead(t *testing.T) {
 	e := &agentExecutor{skillsDir: t.TempDir(), homeDir: t.TempDir(), sessionPath: t.TempDir(), sandbox: "bwrap"}
 	snapDir, prompt, state, digest := e.childSkillCatalog(context.Background(),
-		&domain.AgentRun{ID: "child-1"}, childCatalogHero("grep"))
+		&domain.AgentRun{ID: "child-1"}, childCatalogHero("grep"), "", false, nil)
 	assert.Empty(t, snapDir)
 	assert.Empty(t, prompt)
 	assert.Equal(t, domain.SkillCatalogDisabled, state)
 	assert.Empty(t, digest)
 }
 
-func TestChildSkillCatalogMaterializesAndReusesTheParentSnapshot(t *testing.T) {
-	db, _, session := newSessionDB(t)
+func TestChildSkillCatalogMaterializesAndReusesTheParentSnapshotByDigest(t *testing.T) {
 	skillsDir := t.TempDir()
 	writePreloadSkill(t, skillsDir, "web-search", "WEB_BODY")
 	e := &agentExecutor{
-		db: db, skillsDir: skillsDir, homeDir: t.TempDir(), sessionPath: t.TempDir(),
-		sandbox: "bwrap", runs: &store.RunRepo{DB: db},
+		skillsDir: skillsDir, homeDir: t.TempDir(), sessionPath: t.TempDir(), sandbox: "bwrap",
 	}
 	ctx := context.Background()
 
 	// The parent materializes and promotes its snapshot.
 	parentSnap, parentPrompt, parentState, parentDigest := e.childSkillCatalog(ctx,
-		&domain.AgentRun{ID: "parent-1"}, childCatalogHero("read"))
+		&domain.AgentRun{ID: "parent-1"}, childCatalogHero("read"), "", false, nil)
 	require.Equal(t, domain.SkillCatalogMaterialized, parentState)
 	require.NotEmpty(t, parentDigest)
 	assert.Contains(t, parentPrompt, "<available_skills>")
 	assert.Contains(t, parentPrompt, "web-search")
 	assert.DirExists(t, parentSnap)
 
-	// Record the parent's frozen catalog state the way the freeze path does.
-	snapshotJSON, err := json.Marshal(domain.SystemPromptSnapshot{
-		Version: 1, Digest: "sha256:parent", SkillCatalogState: domain.SkillCatalogMaterialized,
-		SkillCatalogDigest: parentDigest,
-	})
-	require.NoError(t, err)
-	_, err = db.Exec(`INSERT INTO agent_runs
-		(id,session_id,run_kind,status,parent_run_id,root_run_id,execution_depth,publish_mode,commit_format_version,created_at,system_prompt_snapshot_json)
-		VALUES('parent-1',?,'delegated_agent','running','parent-1','parent-1',1,'private_to_parent',2,?,?)`,
-		session.ID, time.Now().UTC().Format(time.RFC3339Nano), string(snapshotJSON))
-	require.NoError(t, err)
-
-	// The child reuses the exact same directory and digest.
+	// An identical child catalog promotes onto the parent's exact directory:
+	// content addressing is the reuse mechanism, so a different whitelist can
+	// never mount the parent's set by accident.
 	childSnap, childPrompt, childState, childDigest := e.childSkillCatalog(ctx,
-		&domain.AgentRun{ID: "child-1", ParentRunID: "parent-1"}, childCatalogHero("read"))
+		&domain.AgentRun{ID: "child-1", ParentRunID: "parent-1"}, childCatalogHero("read"), "", false, nil)
 	assert.Equal(t, parentSnap, childSnap)
 	assert.Equal(t, parentDigest, childDigest)
 	assert.Equal(t, domain.SkillCatalogMaterialized, childState)
 	assert.Contains(t, childPrompt, "<available_skills>")
 	assert.Contains(t, childPrompt, "web-search")
+}
+
+func TestChildSkillCatalogProjectSkillsRequireTrust(t *testing.T) {
+	skillsDir := t.TempDir()
+	projectRoot := t.TempDir()
+	writePreloadSkill(t, filepath.Join(projectRoot, ".ennote", "skills"), "project-skill", "PROJECT_BODY")
+	e := &agentExecutor{skillsDir: skillsDir, homeDir: t.TempDir(), sessionPath: t.TempDir(), sandbox: "bwrap"}
+	ctx := context.Background()
+
+	_, trustedPrompt, trustedState, _ := e.childSkillCatalog(ctx,
+		&domain.AgentRun{ID: "child-t"}, childCatalogHero("read"), projectRoot, true, nil)
+	require.Equal(t, domain.SkillCatalogMaterialized, trustedState)
+	assert.Contains(t, trustedPrompt, "project-skill")
+
+	_, untrustedPrompt, _, _ := e.childSkillCatalog(ctx,
+		&domain.AgentRun{ID: "child-u"}, childCatalogHero("read"), projectRoot, false, nil)
+	assert.NotContains(t, untrustedPrompt, "project-skill")
+}
+
+func TestHeroCatalogWhitelistSemantics(t *testing.T) {
+	// No available bindings: full public catalog (nil filter).
+	preloadOnly := &domain.FrozenHeroExecution{Skills: domain.HeroSkills{Entries: []domain.HeroSkillEntry{
+		{SkillID: "pre", Mode: domain.HeroSkillPreload},
+	}}}
+	assert.Nil(t, heroCatalogWhitelist(preloadOnly, nil))
+	assert.Nil(t, heroCatalogWhitelist(nil, nil))
+
+	// Available present: preload ∪ available ∪ task skills.
+	hero := &domain.FrozenHeroExecution{Skills: domain.HeroSkills{Entries: []domain.HeroSkillEntry{
+		{SkillID: "pre", Mode: domain.HeroSkillPreload},
+		{SkillID: "avail", Mode: domain.HeroSkillAvailable},
+	}}}
+	allowed := heroCatalogWhitelist(hero, domain.FrozenSkillRefs{{ID: "task"}})
+	require.NotNil(t, allowed)
+	assert.True(t, allowed["pre"])
+	assert.True(t, allowed["avail"])
+	assert.True(t, allowed["task"])
+	assert.False(t, allowed["other"])
 }
 
 func TestDelegatedChildSegmentsCarryTheCatalogSection(t *testing.T) {

@@ -107,7 +107,16 @@ func (e *agentExecutor) executeDelegatedChild(ctx context.Context, run *domain.A
 		childCatalogState = domain.SkillCatalogState(frozen.State.SkillCatalogState)
 		childCatalogDigest = frozen.State.SkillCatalogDigest
 	} else {
-		childSnapDir, childCatalogPrompt, childCatalogState, childCatalogDigest = e.childSkillCatalog(ctx, run, resolved.Effective.Hero)
+		childTaskSkills, childTaskSkillsErr := e.delegationRepo().TaskFrozenSkillsForChildRun(ctx, run.ID)
+		if childTaskSkillsErr != nil {
+			return domain.RunOutput{}, fmt.Errorf("load child task skills: %w", childTaskSkillsErr)
+		}
+		childTrusted := false
+		if e.trustStore != nil {
+			childTrusted, _ = e.trustStore.IsTrusted(wSpace.ID, canonicalRoot)
+		}
+		childSnapDir, childCatalogPrompt, childCatalogState, childCatalogDigest = e.childSkillCatalog(ctx, run, resolved.Effective.Hero,
+			canonicalRoot, childTrusted, childTaskSkills)
 	}
 	// A delegated child runs in the same workspace as its parent: the trust
 	// decision was already made and frozen when the parent resolved its config,
@@ -173,7 +182,7 @@ func (e *agentExecutor) executeDelegatedChild(ctx context.Context, run *domain.A
 	} else {
 		taskSkills, taskSkillsErr := e.delegationRepo().TaskFrozenSkillsForChildRun(ctx, run.ID)
 		if taskSkillsErr != nil {
-			return domain.RunOutput{}, fmt.Errorf("load child task skills: %w", taskSkillsErr)
+			return domain.RunOutput{}, fmt.Errorf("load child task skills for prompt: %w", taskSkillsErr)
 		}
 		childSegments, childSegmentsErr := e.delegatedChildSegments(resolved.Effective.Hero,
 			resolved.SystemPrompt.AgentPrompt, taskSkills, fmt.Sprintf("task:%s", run.ID), childCatalogPrompt)
