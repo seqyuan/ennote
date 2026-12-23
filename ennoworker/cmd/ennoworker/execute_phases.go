@@ -181,9 +181,25 @@ func (e *agentExecutor) composeRunPrompt(ctx context.Context, run *domain.AgentR
 		if taskSkillsErr != nil {
 			return runPromptComposition{}, taskSkillsErr
 		}
-		segments := make([]systemprompt.Segment, 0, len(baseSegments)+6)
+		segments := make([]systemprompt.Segment, 0, len(baseSegments)+7)
 		segments = append(segments, baseSegments...)
 		segments = append(segments, projCtx.Segments(catalogPrompt)...)
+		// The delegatable Hero catalog is a Host-run section: a Hero run (direct
+		// @hero or a delegated child) has a frozen Hero and never delegates by
+		// handle, so listing candidates there would describe a capability the
+		// Run does not have.
+		if resolved.Effective.Hero == nil {
+			heroCatalog, catalogErr := e.buildDelegatableHeroCatalog(ctx, run)
+			if catalogErr != nil {
+				return runPromptComposition{}, fmt.Errorf("build delegatable hero catalog: %w", catalogErr)
+			}
+			if heroCatalog != "" {
+				segments = append(segments, systemprompt.Segment{
+					ID: "heroes.catalog", Kind: domain.PromptSectionHeroCatalog,
+					Source: "heroes:catalog", Text: heroCatalog + "\n\n",
+				})
+			}
+		}
 		heroSegments, heroSkillsErr := e.heroPreloadSegments(resolved.Effective.Hero)
 		if heroSkillsErr != nil {
 			return runPromptComposition{}, heroSkillsErr

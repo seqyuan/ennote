@@ -478,6 +478,7 @@ const (
 	PromptSectionHero          PromptSectionKind = "hero"
 	PromptSectionContext       PromptSectionKind = "context"
 	PromptSectionSkillsCatalog PromptSectionKind = "skills_catalog"
+	PromptSectionHeroCatalog   PromptSectionKind = "hero_catalog"
 	PromptSectionSkillPreload  PromptSectionKind = "skill_preload"
 )
 

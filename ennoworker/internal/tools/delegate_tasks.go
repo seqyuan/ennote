@@ -52,7 +52,7 @@ func (t *DelegateTasksTool) delegateTasksSchema() string {
 func (t *DelegateTasksTool) Definition() domain.ToolDefinition {
 	return domain.ToolDefinition{
 		Name:        "delegate_tasks",
-		Description: "Delegate a bounded task graph to Hero agents. Each task runs a published Hero with a specific goal; tasks without dependencies run in parallel and tasks with `depends` start after their dependencies settle. Use this to parallelize research, code review, or multi-stage analysis. In background mode the parent continues immediately and delivery happens through a durable handle; auto-resume is optional and off by default.",
+		Description: "Delegate a bounded task graph to Hero agents. Each task runs a published Hero with a specific goal; tasks without dependencies run in parallel and tasks with `depends` start after their dependencies settle. Use this to parallelize research, code review, or multi-stage analysis. The Heroes you may delegate to and their limits are listed in <delegatable_heroes> when present. In background mode the parent continues immediately and delivery happens through a durable handle; auto-resume is optional and off by default.",
 		Parameters:  json.RawMessage(t.delegateTasksSchema()),
 		RiskClass:   domain.RiskDelegation,
 	}

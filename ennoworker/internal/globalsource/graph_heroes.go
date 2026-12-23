@@ -159,6 +159,35 @@ func (s Store) UpdateGraphHero(graphID, heroID, expectedDigest string,
 
 // GraphHeroPath is the hero.md path a reader can open for a Graph-private Hero.
 // It is derived, never stored, so a moved Graph home stays consistent.
+// ListGraphLocalHeroes parses every Hero owned by one Graph. A Hero whose
+// file fails to parse is skipped: the catalog lists what is resolvable, and a
+// broken file is already reported by the Graph's own diagnostics.
+func (s Store) ListGraphLocalHeroes(graphID string) ([]*heroesource.Document, error) {
+	if !objectIDPattern.MatchString(graphID) {
+		return nil, fmt.Errorf("invalid object id %q", graphID)
+	}
+	heroesDir := filepath.Join(s.GraphsDir(), graphID, "heroes")
+	entries, err := os.ReadDir(heroesDir)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	documents := make([]*heroesource.Document, 0, len(entries))
+	for _, entry := range entries {
+		if !entry.IsDir() || !objectIDPattern.MatchString(entry.Name()) {
+			continue
+		}
+		document, _, readErr := s.ReadGraphHero(graphID, entry.Name())
+		if readErr != nil {
+			continue
+		}
+		documents = append(documents, document)
+	}
+	return documents, nil
+}
+
 func (s Store) GraphHeroPath(graphID, heroID string) string {
 	return filepath.Join(s.GraphsDir(), graphID, "heroes", heroID, "hero.md")
 }
