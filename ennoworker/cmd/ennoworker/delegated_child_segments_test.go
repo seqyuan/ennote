@@ -29,7 +29,7 @@ func TestDelegatedChildSegmentsInlineHeroPreloadSkillBodies(t *testing.T) {
 	writePreloadSkill(t, skillsDir, "hero-skill", "ROLE_PRELOAD_BODY")
 
 	executor := &agentExecutor{skillsDir: skillsDir}
-	segments, err := executor.delegatedChildSegments(childHero(), "Review the workspace.", nil, "task:child-1")
+	segments, err := executor.delegatedChildSegments(childHero(), "Review the workspace.", nil, "task:child-1", "")
 	require.NoError(t, err)
 
 	text, sections := systemprompt.Compose(segments)
@@ -55,7 +55,7 @@ func TestDelegatedChildSegmentsInlineFrozenTaskSkills(t *testing.T) {
 	executor := &agentExecutor{skillsDir: skillsDir}
 	segments, err := executor.delegatedChildSegments(childHero(), "Review.", domain.FrozenSkillRefs{
 		{ID: "hero-skill"}, {ID: "task-skill"},
-	}, "task:child-9")
+	}, "task:child-9", "")
 	require.NoError(t, err)
 
 	text, sections := systemprompt.Compose(segments)
@@ -74,7 +74,7 @@ func TestDelegatedChildSegmentsInlineFrozenTaskSkills(t *testing.T) {
 // for, so they must never be folded into a child's prompt.
 func TestDelegatedChildSegmentsContainNoProjectContext(t *testing.T) {
 	executor := &agentExecutor{}
-	segments, err := executor.delegatedChildSegments(childHero(), "Review.", nil, "task:child-2")
+	segments, err := executor.delegatedChildSegments(childHero(), "Review.", nil, "task:child-2", "")
 	require.NoError(t, err)
 
 	for _, segment := range segments {
@@ -86,7 +86,7 @@ func TestDelegatedChildSegmentsContainNoProjectContext(t *testing.T) {
 
 func TestDelegatedChildSegmentsFailLoudlyOnUnavailableTaskSkill(t *testing.T) {
 	executor := &agentExecutor{}
-	_, err := executor.delegatedChildSegments(childHero(), "Review.", domain.FrozenSkillRefs{{ID: "gone"}}, "task:child-3")
+	_, err := executor.delegatedChildSegments(childHero(), "Review.", domain.FrozenSkillRefs{{ID: "gone"}}, "task:child-3", "")
 	require.ErrorContains(t, err, "gone")
 }
 
@@ -100,14 +100,14 @@ func TestDelegatedChildSegmentsFailClosedOnChangedSkillContent(t *testing.T) {
 
 	executor := &agentExecutor{skillsDir: skillsDir}
 	refs := domain.FrozenSkillRefs{{ID: "task-skill", Digest: frozen.ContentHash}}
-	segments, err := executor.delegatedChildSegments(childHero(), "Review.", refs, "task:child-5")
+	segments, err := executor.delegatedChildSegments(childHero(), "Review.", refs, "task:child-5", "")
 	require.NoError(t, err, "unchanged content still materializes")
 	text, _ := systemprompt.Compose(segments)
 	assert.Contains(t, text, "FROZEN_BODY")
 
 	// Edit the Skill after the freeze.
 	writePreloadSkill(t, skillsDir, "task-skill", "EDITED_BODY")
-	_, err = executor.delegatedChildSegments(childHero(), "Review.", refs, "task:child-5")
+	_, err = executor.delegatedChildSegments(childHero(), "Review.", refs, "task:child-5", "")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "task-skill")
 	assert.Contains(t, err.Error(), "frozen content digest")
@@ -126,13 +126,13 @@ func TestDelegatedChildSegmentsFailClosedOnChangedHeroPreloadContent(t *testing.
 	hero := childHero()
 	hero.FrozenSkills = domain.FrozenSkillRefs{{ID: "hero-skill", Digest: frozen.ContentHash}}
 	executor := &agentExecutor{skillsDir: skillsDir}
-	segments, err := executor.delegatedChildSegments(hero, "Review.", nil, "task:child-6")
+	segments, err := executor.delegatedChildSegments(hero, "Review.", nil, "task:child-6", "")
 	require.NoError(t, err, "unchanged Hero content still materializes")
 	text, _ := systemprompt.Compose(segments)
 	assert.Contains(t, text, "FROZEN_ROLE_BODY")
 
 	writePreloadSkill(t, skillsDir, "hero-skill", "EDITED_ROLE_BODY")
-	_, err = executor.delegatedChildSegments(hero, "Review.", nil, "task:child-6")
+	_, err = executor.delegatedChildSegments(hero, "Review.", nil, "task:child-6", "")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "hero-skill")
 	assert.Contains(t, err.Error(), "frozen content digest")
@@ -153,13 +153,13 @@ func TestDelegatedChildSegmentsVerifyDuplicateHeroAndTaskSkillConsistently(t *te
 	hero.FrozenSkills = domain.FrozenSkillRefs{{ID: "hero-skill", Digest: frozen.ContentHash}}
 	task := domain.FrozenSkillRefs{{ID: "hero-skill", Digest: frozen.ContentHash}}
 	executor := &agentExecutor{skillsDir: skillsDir}
-	segments, err := executor.delegatedChildSegments(hero, "Review.", task, "task:child-7")
+	segments, err := executor.delegatedChildSegments(hero, "Review.", task, "task:child-7", "")
 	require.NoError(t, err)
 	text, _ := systemprompt.Compose(segments)
 	assert.Equal(t, 1, strings.Count(text, "DUPLICATE_BODY"))
 
 	writePreloadSkill(t, skillsDir, "hero-skill", "EDITED_DUPLICATE_BODY")
-	_, err = executor.delegatedChildSegments(hero, "Review.", task, "task:child-7")
+	_, err = executor.delegatedChildSegments(hero, "Review.", task, "task:child-7", "")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "hero-skill")
 }
@@ -170,7 +170,7 @@ func TestDelegatedChildSegmentsEqualTheComposedPrompt(t *testing.T) {
 
 	executor := &agentExecutor{skillsDir: skillsDir}
 	hero := childHero()
-	segments, err := executor.delegatedChildSegments(hero, "Review.", nil, "task:child-4")
+	segments, err := executor.delegatedChildSegments(hero, "Review.", nil, "task:child-4", "")
 	require.NoError(t, err)
 
 	text, _ := systemprompt.Compose(segments)

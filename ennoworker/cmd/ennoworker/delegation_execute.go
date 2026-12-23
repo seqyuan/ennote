@@ -93,11 +93,32 @@ func (e *agentExecutor) executeDelegatedChild(ctx context.Context, run *domain.A
 	if err := os.MkdirAll(ioDir, 0o700); err != nil {
 		return domain.RunOutput{}, fmt.Errorf("create runtime io dir: %w", err)
 	}
+	// A delegated child gets the same public skill surface a direct @hero run
+	// gets: a read-only /skills snapshot plus the catalog block, gated on the
+	// frozen Hero allowing read. A resumed child mounts the catalog it froze.
+	var childSnapDir, childCatalogPrompt string
+	var childCatalogState domain.SkillCatalogState
+	var childCatalogDigest string
+	if frozen != nil {
+		childSnapDir, err = e.childResumeSkillDir(run, domain.SkillCatalogState(frozen.State.SkillCatalogState), frozen.State.SkillCatalogDigest)
+		if err != nil {
+			return domain.RunOutput{}, err
+		}
+		childCatalogState = domain.SkillCatalogState(frozen.State.SkillCatalogState)
+		childCatalogDigest = frozen.State.SkillCatalogDigest
+	} else {
+		childSnapDir, childCatalogPrompt, childCatalogState, childCatalogDigest = e.childSkillCatalog(ctx, run, resolved.Effective.Hero)
+	}
 	// A delegated child runs in the same workspace as its parent: the trust
 	// decision was already made and frozen when the parent resolved its config,
 	// so there is nothing to branch on here. An isolated writer swaps only the
 	// execution root to its worktree; the trust anchor stays canonical.
-	wManager, err := workspace.NewManager(managerRoot, ioDir, "", workspace.SandboxMode(e.sandbox))
+	var wManager *workspace.Manager
+	if childSnapDir != "" {
+		wManager, err = workspace.NewManagerWithSkills(managerRoot, ioDir, childSnapDir, workspace.SandboxMode(e.sandbox))
+	} else {
+		wManager, err = workspace.NewManager(managerRoot, ioDir, "", workspace.SandboxMode(e.sandbox))
+	}
 	if err != nil {
 		return domain.RunOutput{}, fmt.Errorf("create workspace: %w", err)
 	}
@@ -133,10 +154,10 @@ func (e *agentExecutor) executeDelegatedChild(ctx context.Context, run *domain.A
 	}
 
 	// A private child's prompt is the platform Hero envelope, the frozen Hero
-	// definition, the Hero's preload Skill bodies, and the explicit task Skill
-	// bodies frozen on its delegation item. Preloads are inlined data on purpose:
-	// a child has no /skills mount, so a Skill it cannot read is still a Skill it
-	// must be able to follow.
+	// definition, the public skill catalog (when read is allowed), the Hero's
+	// preload Skill bodies, and the explicit task Skill bodies frozen on its
+	// delegation item. Preloads are inlined data on purpose: a Skill the child
+	// cannot read from the mount is still a Skill it must be able to follow.
 	//
 	// A resumed child keeps the prompt its checkpoint already carries. Recomposing
 	// it would be wasted work, and re-freezing it would fail closed whenever the
@@ -155,15 +176,17 @@ func (e *agentExecutor) executeDelegatedChild(ctx context.Context, run *domain.A
 			return domain.RunOutput{}, fmt.Errorf("load child task skills: %w", taskSkillsErr)
 		}
 		childSegments, childSegmentsErr := e.delegatedChildSegments(resolved.Effective.Hero,
-			resolved.SystemPrompt.AgentPrompt, taskSkills, fmt.Sprintf("task:%s", run.ID))
+			resolved.SystemPrompt.AgentPrompt, taskSkills, fmt.Sprintf("task:%s", run.ID), childCatalogPrompt)
 		if childSegmentsErr != nil {
 			return domain.RunOutput{}, childSegmentsErr
 		}
 		systemPrompt, systemPromptSections = systemprompt.Compose(childSegments)
-		// A child has no /skills mount, so its catalog state is deliberately empty
-		// rather than "disabled": there is no catalog decision to record.
+		// Record which catalog the child saw: materialized (with the snapshot
+		// digest) when read is allowed, disabled otherwise — auditable like a
+		// direct run.
 		if freezeErr := e.runs.FreezeSystemPromptComposition(ctx, run.ID, store.PromptCompositionInput{
 			Prompt: systemPrompt, Sections: systemPromptSections,
+			SkillCatalogState: childCatalogState, SkillCatalogDigest: childCatalogDigest,
 		}); freezeErr != nil {
 			return domain.RunOutput{}, fmt.Errorf("freeze prompt composition: %w", freezeErr)
 		}
@@ -601,9 +624,9 @@ func (p *agentExecutorDelegationProvider) ExecuteDelegation(ctx context.Context,
 	if delegations == nil {
 		delegations = &store.DelegationRepo{DB: p.db}
 	}
-	availableSkills := make(map[string]struct{})
+	availableSkills := make(map[string]*skills.LoadedSkill)
 	for _, skill := range skills.Discover(p.skillsDir, p.builtinDir) {
-		availableSkills[skill.Manifest.ID] = struct{}{}
+		availableSkills[skill.Manifest.ID] = skill
 	}
 
 	executionMode := domain.DelegationExecutionBlocking
@@ -688,13 +711,24 @@ func (p *agentExecutorDelegationProvider) ExecuteDelegation(ctx context.Context,
 		heroMeta.Handle = r.spec.Hero
 		heroMeta.DisplayName = r.spec.Hero
 		heroMeta.DelegationEpoch = r.snapshot.DelegationEpoch
+		// Task skills are pinned by content digest at creation, like Agent Flow
+		// task skills: the child preloads the exact bytes admitted here even if
+		// the skill changes on disk while the child waits.
+		var pinnedSkills domain.FrozenSkillRefs
+		for _, skillID := range r.spec.Skills {
+			digest, digestErr := skills.ComputeLeafDigest(availableSkills[skillID].BaseDir)
+			if digestErr != nil {
+				return nil, fmt.Errorf("digest task skill %q: %w", skillID, digestErr)
+			}
+			pinnedSkills = append(pinnedSkills, domain.FrozenSkillRef{ID: skillID, Digest: digest})
+		}
 		items[i] = store.CreateDelegationItemInput{
 			Name:           r.spec.Name,
 			HeroVersionID:  r.snapshot.VersionID,
 			AssignmentJSON: json.RawMessage(fmt.Sprintf(`{"task":%q}`, r.spec.Goal)),
 			OutputContract: outputContract,
 			Budget:         r.spec.Budget,
-			Skills:         append([]string(nil), r.spec.Skills...),
+			FrozenSkills:   pinnedSkills,
 			Depends:        r.spec.Depends,
 			HeroMeta:       heroMeta,
 		}
@@ -738,7 +772,7 @@ func (p *agentExecutorDelegationProvider) ExecuteDelegation(ctx context.Context,
 // naming a catalog would describe a capability the child does not have. Preload
 // Skills are inlined precisely because they must work without filesystem access.
 func (e *agentExecutor) delegatedChildSegments(hero *domain.FrozenHeroExecution, agentPrompt string,
-	taskSkills domain.FrozenSkillRefs, taskSource string) ([]systemprompt.Segment, error) {
+	taskSkills domain.FrozenSkillRefs, taskSource string, catalogPrompt string) ([]systemprompt.Segment, error) {
 	if hero == nil {
 		return nil, domain.NewCodedError(domain.ErrorInvocationTargetInvalid,
 			errors.New("delegated child prompt requires a frozen Hero execution"))
@@ -751,8 +785,14 @@ func (e *agentExecutor) delegatedChildSegments(hero *domain.FrozenHeroExecution,
 	if err != nil {
 		return nil, err
 	}
-	segments := make([]systemprompt.Segment, 0, 4+len(taskSegments)+len(heroSegments))
+	segments := make([]systemprompt.Segment, 0, 5+len(taskSegments)+len(heroSegments))
 	segments = append(segments, agent.HeroSystemPromptSegments(*hero, agentPrompt)...)
+	if catalogPrompt != "" {
+		segments = append(segments, systemprompt.Segment{
+			ID: "skills.catalog", Kind: domain.PromptSectionSkillsCatalog, Source: "skills:catalog",
+			Text: "\n" + catalogPrompt,
+		})
+	}
 	segments = append(segments, heroSegments...)
 	segments = append(segments, taskSegments...)
 	return segments, nil
