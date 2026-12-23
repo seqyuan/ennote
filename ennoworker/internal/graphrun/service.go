@@ -21,7 +21,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"sort"
 	"strings"
 
 	"github.com/seqyuan/ennote/ennoworker/internal/domain"
@@ -280,46 +279,4 @@ func heroDiagnostic(diagnostics []domain.HeroValidationDiagnostic) string {
 		return "invalid Hero"
 	}
 	return diagnostics[0].Message
-}
-
-const inlineTaskPrompt = "Execute the Task goal independently. Use the provided inputs and dependency outputs, distinguish evidence from assumptions, and submit a concise structured result."
-
-var inlineBaseTools = []string{"read", "write", "edit", "ls", "grep", "find", "bash"}
-
-func inlineHandle(taskID string) string {
-	if len(taskID) > 23 {
-		taskID = taskID[:23]
-	}
-	return "inline_" + taskID
-}
-
-// inlineHero synthesizes the default Hero for a model-backed Task. Unlike the
-// legacy publish path it allows task_only context so delegated children can
-// execute it.
-func inlineHero(modelID string, thinking domain.ThinkingEffort, prompt string, tools []string) domain.HeroDefinition {
-	if thinking == "" {
-		thinking = domain.ThinkingDefault
-	}
-	return domain.HeroDefinition{
-		SchemaVersion: 1, HeroPrompt: prompt,
-		ModelBinding: domain.HeroModelBinding{ModelProfileID: modelID, ThinkingEffort: thinking, FallbackModelProfileIDs: []string{}},
-		Skills:       domain.HeroSkills{Entries: []domain.HeroSkillEntry{}}, Authority: domain.HeroAuthorityWriteWorkspace,
-		PermissionCeiling: domain.PermissionAsk, AllowedTools: unique(tools),
-		ContextPolicy:    domain.HeroContextPolicy{DefaultMode: domain.HeroContextTask, AllowedModes: []domain.HeroContextMode{domain.HeroContextTask}},
-		DelegationPolicy: domain.HeroDelegationPolicy{Admission: domain.DelegationAutoWithinBudget, AllowedCallerKinds: []string{"host"}, AllowedStrategies: []string{"single"}, MaxInvocationsPerParentRun: 16, MaxConcurrentInstances: 16, BudgetCeiling: domain.DelegationBudgetCeiling{MaxModelCalls: 4, MaxToolCalls: 16, MaxTotalTokens: 20000, MaxOutputTokens: 4000, MaxCostUSDMicros: 100000, MaxWallTimeMS: 120000}},
-		OutputContract:   "text-v1", MaxLoopIterations: 8,
-	}
-}
-
-func unique(values []string) []string {
-	seen := map[string]bool{}
-	out := make([]string, 0, len(values))
-	for _, value := range values {
-		if value = strings.TrimSpace(value); value != "" && !seen[value] {
-			seen[value] = true
-			out = append(out, value)
-		}
-	}
-	sort.Strings(out)
-	return out
 }

@@ -42,6 +42,7 @@ checkpoint 和恢复状态都持久化在本地 SQLite 中。它不依赖账号�
 ### 可组合
 
 - 不可变 Hero、Skills、MCP 工具、typed Artifact 和托管委托。
+- 同一个 Hero 可在一次 `delegate_tasks` 中重复出现（多份并行），受该 Hero 的调用数与并发上限约束；mutation Hero 只能单份，且禁止后台委派。
 - 生信示例（`skills/bio-workspace`）展示如何把本地数据、shell 工具和 Agent Flow 组合起来。
 
 ## 架构
