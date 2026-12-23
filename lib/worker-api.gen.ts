@@ -4667,9 +4667,19 @@ export interface components {
             run: components["schemas"]["AgentRun"];
             existing: boolean;
         };
+        DelegationInlinePreview: {
+            /** @description First lines of the Host-authored prompt, bounded for preview */
+            promptSummary: string;
+            /** @description Requested portable model ref; empty means inherit the parent Run model */
+            model?: string;
+            allowedTools: string[];
+            /** @description Whether the inline Hero requested write authority */
+            write: boolean;
+        };
         DelegationApprovalPreview: {
             name: string;
             hero: string;
+            inline?: components["schemas"]["DelegationInlinePreview"];
             goalPreview: string;
             skills?: string[];
             depends?: string[];

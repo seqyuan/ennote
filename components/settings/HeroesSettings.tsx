@@ -21,6 +21,7 @@ import { apiFetch, isSourceDigestConflict } from "@/lib/worker-api.client";
 import { HeroDelegationControl, type HeroDelegationState } from "./HeroDelegationControl";
 import { HeroBudgetField } from "./HeroBudgetField";
 import { useHeroExport } from "./hero-export";
+import { consumeHeroDraft, onHeroDraftOffered } from "./hero-draft-handoff";
 import {
   HERO_CONTEXT_MODES,
   isValidHandle, slugifyHandle, nextDefaultMode, defaultHero, mergeSkillBindings,
@@ -196,6 +197,21 @@ export function HeroesSettings({ models, setError }: {
 
   // Continue configuration: the proposal becomes an unsaved draft through the
   // same flow a template uses. Nothing is POSTed until the author presses Create.
+  // A temporary Hero offered from the conversation opens as an UNSAVED draft;
+  // the author still presses Create. An empty model ref (inline inherited the
+  // parent model) is filled with the default model on open.
+  const acceptOfferedDraft = (document: HeroDocument) => {
+    const modelRef = document.model.ref || options[0]?.ref;
+    if (!modelRef) { setError(t("settings.heroes.needModel")); return; }
+    startGeneratedDraft({ ...document, model: { ...document.model, ref: modelRef } });
+  };
+  useEffect(() => {
+    const offered = consumeHeroDraft();
+    if (offered) acceptOfferedDraft(offered);
+    return onHeroDraftOffered(acceptOfferedDraft);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const startGeneratedDraft = (document: HeroDocument) => {
     setDraft(document);
     setDraftTemplate(null);

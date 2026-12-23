@@ -382,33 +382,25 @@ func ValidateTaskTopology(specs []domain.TaskSpec) error {
 }
 
 // validateTaskTopologyTx validates the batch task graph before any row is
-// written: item names are unique when dependency edges exist, every depends
-// reference names a sibling item, the graph is acyclic, and at least one entry
-// task (indegree 0) exists.
+// written: item names are unique, every depends reference names a sibling
+// item, the graph is acyclic, and at least one entry task (indegree 0) exists.
 func validateTaskTopologyTx(items []CreateDelegationItemInput) error {
 	byName := make(map[string]int, len(items))
 	dupNames := make(map[string]struct{})
-	hasDepends := false
 	for index, item := range items {
 		name := strings.TrimSpace(item.Name)
 		if name == "" {
 			return domain.NewCodedError(domain.ErrorDelegationDagInvalid,
 				fmt.Errorf("task name is required"))
 		}
-		if len(item.Depends) > 0 {
-			hasDepends = true
-		}
 		if _, dup := byName[name]; dup {
 			dupNames[name] = struct{}{}
 		}
 		byName[name] = index
 	}
-	// Duplicate names are permitted for dependency-free parallel batches
-	// (multiple instances of the same Hero); once any depends declaration
-	// exists, names must be unique because depends references by name.
-	if !hasDepends {
-		return nil // flat parallel batch: legacy semantics, no topology checks
-	}
+	// Task names are always unique within a batch: they identify items in
+	// depends edges, in inline object ids, and in the UI. Multiple instances of
+	// the same Hero use distinct task names.
 	if len(dupNames) > 0 {
 		names := make([]string, 0, len(dupNames))
 		for name := range dupNames {
@@ -416,7 +408,7 @@ func validateTaskTopologyTx(items []CreateDelegationItemInput) error {
 		}
 		sort.Strings(names)
 		return domain.NewCodedError(domain.ErrorDelegationDagInvalid,
-			fmt.Errorf("duplicate task name(s) %v with depends declared", names))
+			fmt.Errorf("duplicate task name(s) %v", names))
 	}
 	if len(items) == 1 {
 		// A single task must not depend on itself; an empty depends is valid.

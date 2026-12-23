@@ -9,6 +9,7 @@ import {
 import { ArtifactView } from "@/components/ArtifactView";
 import { useT } from "@/components/LocaleProvider";
 import { NestedActivityPanel } from "@/components/NestedActivityPanel";
+import { inlineTasksFromArguments } from "@/components/settings/hero-draft-handoff";
 import type { Translator } from "@/lib/messages";
 import type { ToolActivity } from "@/lib/chat-messages";
 import {
@@ -31,10 +32,11 @@ function DelegationTaskList({ arguments: rawArguments }: { arguments?: unknown }
     const list = Array.isArray(args.tasks) ? args.tasks : [];
     return list.map((entry) => {
       const task = (entry && typeof entry === "object" ? entry as Record<string, unknown> : {});
-      const hero = String(task.hero ?? "");
+      const inline = Boolean(task.inline && typeof task.inline === "object");
+      const hero = inline ? "" : String(task.hero ?? "");
       const depends = Array.isArray(task.depends)
         ? (task.depends as unknown[]).map(String).filter(Boolean) : [];
-      return { name: String(task.name ?? ""), hero, depends };
+      return { name: String(task.name ?? ""), hero, depends, inline };
     }).filter(task => task.name || task.hero);
   }, [rawArguments]);
   if (tasks.length === 0) return null;
@@ -42,6 +44,7 @@ function DelegationTaskList({ arguments: rawArguments }: { arguments?: unknown }
     {tasks.map((task, index) => <div className="delegation-task" key={`${task.name}-${index}`} role="listitem">
       <span className="delegation-task-name">{task.name || "(task)"}</span>
       {task.hero && <span className="delegation-task-hero">@{task.hero}</span>}
+      {task.inline && <span className="delegation-task-hero">{t("delegation.inlineHero")}</span>}
       {task.depends.length > 0 && <span className="delegation-task-depends">{t("conversation.tool.after", { names: task.depends.join(", ") })}</span>}
     </div>)}
   </div>;
@@ -88,7 +91,8 @@ export function ToolCallView({ activity, sessionId }: { activity: ToolActivity; 
       </div>
     </details>
     {activity.toolName === "delegate_tasks" && activity.runId &&
-      <NestedActivityPanel parentRunId={activity.runId} toolCallId={activity.toolCallId} />}
+      <NestedActivityPanel parentRunId={activity.runId} toolCallId={activity.toolCallId}
+        inlineByName={inlineTasksFromArguments(activity.arguments)} />}
     {(activity.result?.artifacts.length ?? 0) > 0 && <div className="tool-artifact-results">
       {activity.result?.artifacts.map(artifact => <ArtifactView sessionId={sessionId} artifact={artifact} key={artifact.artifactId} />)}
     </div>}

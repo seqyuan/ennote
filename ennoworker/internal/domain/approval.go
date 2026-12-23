@@ -46,14 +46,25 @@ type ApprovalItem struct {
 // DelegationApprovalPreview is the admission preview of one delegated task.
 // It is the parent-visible, read-only projection shown before the batch is
 // admitted; the canonical request and Hero snapshots remain authoritative.
+// DelegationInlinePreview is what the user must see before approving a
+// Host-authored temporary Hero: the prompt the Host wrote, the model and tools
+// it will run with, and whether it requested write authority.
+type DelegationInlinePreview struct {
+	PromptSummary string   `json:"promptSummary"`
+	Model         string   `json:"model,omitempty"`
+	AllowedTools  []string `json:"allowedTools"`
+	Write         bool     `json:"write"`
+}
+
 type DelegationApprovalPreview struct {
-	Name           string            `json:"name"`
-	Hero           string            `json:"hero"`
-	GoalPreview    string            `json:"goalPreview"`
-	Skills         []string          `json:"skills,omitempty"`
-	Depends        []string          `json:"depends,omitempty"`
-	OutputContract string            `json:"outputContract"`
-	Budget         BudgetCeilingJSON `json:"budget"`
+	Name           string                   `json:"name"`
+	Hero           string                   `json:"hero"`
+	Inline         *DelegationInlinePreview `json:"inline,omitempty"`
+	GoalPreview    string                   `json:"goalPreview"`
+	Skills         []string                 `json:"skills,omitempty"`
+	Depends        []string                 `json:"depends,omitempty"`
+	OutputContract string                   `json:"outputContract"`
+	Budget         BudgetCeilingJSON        `json:"budget"`
 }
 
 // StandingScopeInfo is the safe, client-visible representation of a standing

@@ -20,7 +20,9 @@ const pollIntervalMs = 1200;
 const emptyPollLimit = 20;
 const emptyProgress: ReadonlyMap<string, string> = new Map();
 
-export function NestedActivityPanel({ parentRunId, toolCallId }: { parentRunId: string; toolCallId: string }) {
+export function NestedActivityPanel({ parentRunId, toolCallId, inlineByName }: {
+  parentRunId: string; toolCallId: string; inlineByName?: Record<string, import("@/components/settings/hero-draft-handoff").InlineTaskSpec>;
+}) {
   const t = useT();
   const [page, setPage] = useState<ActivityPage | null>(null);
   const [inspections, setInspections] = useState<Record<string, DelegationInspection>>({});
@@ -184,7 +186,7 @@ export function NestedActivityPanel({ parentRunId, toolCallId }: { parentRunId: 
         onDecide={decideApproval}
         onContinue={(itemID, itemName, kind, sourceAttemptID, expectedGeneration) =>
           setContinuation({ itemID, itemName, kind, sourceAttemptID, expectedGeneration })}
-      />)}
+      inlineByName={inlineByName} />)}
     </div>
     {continuation && <DelegationFollowUpDialog
       itemID={continuation.itemID} itemName={continuation.itemName} kind={continuation.kind}
@@ -193,7 +195,7 @@ export function NestedActivityPanel({ parentRunId, toolCallId }: { parentRunId: 
   </details>;
 }
 
-function GroupBlock({ group, inspection, busy, onRetry, onCancel, onDecide, onContinue, progress }: {
+function GroupBlock({ group, inspection, busy, onRetry, onCancel, onDecide, onContinue, progress, inlineByName }: {
   group: ActivityGroup;
   inspection?: DelegationInspection;
   busy: string | null;
@@ -202,6 +204,7 @@ function GroupBlock({ group, inspection, busy, onRetry, onCancel, onDecide, onCo
   onDecide: (approvalID: string, decision: "approved" | "rejected") => void;
   onContinue: (itemID: string, itemName: string, kind: "input" | "follow_up", sourceAttemptID: string, expectedGeneration: number) => void;
   progress: ReadonlyMap<string, string>;
+  inlineByName?: Record<string, import("@/components/settings/hero-draft-handoff").InlineTaskSpec>;
 }) {
   const t = useT();
   const reusedChildRunIds = useMemo(() => {
@@ -229,6 +232,7 @@ function GroupBlock({ group, inspection, busy, onRetry, onCancel, onDecide, onCo
         key={child.itemId}
         reused={reusedChildRunIds.has(child.childRunId ?? "")}
         activity={progress.get(child.name)}
+        inlineSpec={inlineByName?.[child.name]}
         onRetry={itemId => onRetry(group, itemId)}
         onContinue={selectedAttemptID(inspection, child.itemId) ? (itemId, kind) => {
           const sourceAttemptID = selectedAttemptID(inspection, itemId);

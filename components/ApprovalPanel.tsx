@@ -32,12 +32,19 @@ function DelegationPreview({ item }: { item: ApprovalItem }) {
     {item.delegations.map((delegation, index) => {
       const hero = delegation.hero;
       const goal = delegation.goalPreview;
-      return <div className="approval-delegation" key={`${hero}-${index}`}>
+      const inline = delegation.inline;
+      return <div className="approval-delegation" key={`${hero || delegation.name}-${index}`}>
         <span className="approval-delegation-icon"><Users size={14} aria-hidden="true" /></span>
         <span className="approval-delegation-copy">
           <strong>{delegation.name}</strong>
-          <span>@{hero}</span>
+          {inline ? <span>{t("conversation.approval.inlineHero")}</span> : <span>@{hero}</span>}
           <small>{goal}</small>
+          {inline && <small className="approval-delegation-meta approval-delegation-inline-prompt">{inline.promptSummary}</small>}
+          {inline && <small className="approval-delegation-meta">
+            {t("conversation.approval.inlineTools")}: {inline.allowedTools.join(", ")}
+            {inline.model ? ` · ${inline.model}` : ""}
+            {inline.write ? ` · ${t("conversation.approval.inlineWrite")}` : ""}
+          </small>}
           {Boolean(delegation.skills?.length) && <small className="approval-delegation-meta">
             {t("conversation.approval.skills")}: {(delegation.skills ?? []).join(", ")}
           </small>}

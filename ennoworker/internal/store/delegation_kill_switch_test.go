@@ -144,3 +144,15 @@ func TestKillSwitchIdempotentEnableKeepsFrozenSnapshotsValid(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, group)
 }
+
+func TestTaskNamesAreAlwaysUniqueWithinABatch(t *testing.T) {
+	// No depends declared: duplicate names used to be legal for flat parallel
+	// batches; they now collide in inline object ids and the UI, so the
+	// topology gate refuses them up front.
+	err := store.ValidateTaskTopology([]domain.TaskSpec{
+		{Name: "same", Hero: "explorer"}, {Name: "same", Hero: "explorer"},
+	})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "duplicate task name")
+	assert.Equal(t, domain.ErrorDelegationDagInvalid, domain.ErrorCodeOf(err))
+}

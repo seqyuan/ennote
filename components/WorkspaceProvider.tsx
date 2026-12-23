@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, createContext, useContext, type React
 import type { components } from "@/lib/worker-api.gen";
 import { apiFetch } from "@/lib/worker-api.client";
 import type { SettingsTab } from "@/components/settings/types";
+import { offerHeroDraft } from "@/components/settings/hero-draft-handoff";
 import {
   recentProjectId, readStoredId, SELECTED_PROJECT_KEY, writeStoredId,
 } from "@/lib/ensure-blank-session";
@@ -30,6 +31,10 @@ interface WorkspaceValue {
   settingsTab: SettingsTab | undefined;
   openSettings: (tab?: SettingsTab) => void;
   closeSettings: () => void;
+  /** Monotonic request counter: the shell switches to the Heroes view when it
+   *  advances (a temporary Hero was offered as a draft from the conversation). */
+  heroesViewRequest: number;
+  openHeroDraft: (draft: import("@/components/settings/hero-model").HeroDocument) => void;
   pinnedProjectIds: string[];
   togglePinProject: (projectId: string) => void;
   renameProject: (projectId: string, name: string) => Promise<void>;
@@ -103,6 +108,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setSettingsOpen(false);
     setSettingsTab(undefined);
   }, []);
+  const [heroesViewRequest, setHeroesViewRequest] = useState(0);
+  const openHeroDraft = useCallback((draft: import("@/components/settings/hero-model").HeroDocument) => {
+    offerHeroDraft(draft);
+    setHeroesViewRequest((n) => n + 1);
+  }, []);
 
   const openCreateProject = useCallback(() => {
     setCreatingProjectBusy(false);
@@ -174,7 +184,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     projects, projectsReady, selectedProject, switchProject,
     createProjectOpen: creatingProject, openCreateProject, confirmCreateProject, cancelCreateProject,
     createProjectBusy: creatingProjectBusy,
-    settingsOpen, settingsTab, openSettings, closeSettings,
+    settingsOpen, settingsTab, openSettings, closeSettings, heroesViewRequest, openHeroDraft,
     pinnedProjectIds, togglePinProject, renameProject, deleteProject, workspaceFor,
   };
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;

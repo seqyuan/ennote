@@ -3,7 +3,9 @@
 import { useT } from "@/components/LocaleProvider";
 import type { Translator } from "@/lib/messages";
 
-import { Bot, CircleAlert, CircleCheck, Clock3, MessageSquareMore, PauseCircle, RotateCcw, XCircle } from "lucide-react";
+import { BookmarkPlus, Bot, CircleAlert, CircleCheck, Clock3, MessageSquareMore, PauseCircle, RotateCcw, XCircle } from "lucide-react";
+import { useWorkspace } from "@/components/WorkspaceProvider";
+import { heroDraftFromInline, type InlineTaskSpec } from "@/components/settings/hero-draft-handoff";
 import type { components } from "@/lib/worker-api.gen";
 import { boundedToolOutput } from "@/lib/tool-presentation";
 
@@ -16,14 +18,16 @@ type ChildState = "queued" | "running" | "approval" | "completed" | "failed" | "
 // a private Follow up command. reused marks a sibling reused without rerun.
 // activity is the live child_progress label (Running bash / Thinking / …)
 // shown while the child is running.
-export function ChildRunRow({ child, reused = false, activity, onRetry, onContinue }: {
+export function ChildRunRow({ child, reused = false, activity, inlineSpec, onRetry, onContinue }: {
   child: ChildActivity;
   reused?: boolean;
   activity?: string;
+  inlineSpec?: InlineTaskSpec;
   onRetry?: (itemId: string) => void;
   onContinue?: (itemId: string, kind: "input" | "follow_up") => void;
 }) {
   const t = useT();
+  const { openHeroDraft } = useWorkspace();
   const state = childState(child);
   const result = child.result?.summary || child.errorMessage || "";
   const retryable = onRetry !== undefined &&
@@ -38,6 +42,11 @@ export function ChildRunRow({ child, reused = false, activity, onRetry, onContin
       {reused && <span className="child-run-reused">{t("delegation.reused")}</span>}
     </span>
     <span className="child-run-actions">
+      {state === "completed" && inlineSpec && <button type="button" className="child-run-retry"
+        aria-label={t("delegation.saveAsDraftAria", { name: child.name })} title={t("delegation.saveAsDraftTitle")}
+        onClick={() => openHeroDraft(heroDraftFromInline(child.name, inlineSpec))}>
+        <BookmarkPlus size={13} aria-hidden="true" />
+      </button>}
       {retryable && <button type="button" className="child-run-retry"
         aria-label={t("delegation.retryAria", { name: child.name })} title={t("delegation.retryTitle")}
         onClick={() => onRetry(child.itemId)}>

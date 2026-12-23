@@ -6819,6 +6819,23 @@ components:
         sourceRunId: { type: string }
         run: { $ref: "#/components/schemas/AgentRun" }
         existing: { type: boolean }
+    DelegationInlinePreview:
+      type: object
+      additionalProperties: false
+      required: [promptSummary, allowedTools, write]
+      properties:
+        promptSummary:
+          type: string
+          description: First lines of the Host-authored prompt, bounded for preview
+        model:
+          type: string
+          description: Requested portable model ref; empty means inherit the parent Run model
+        allowedTools:
+          type: array
+          items: { type: string }
+        write:
+          type: boolean
+          description: Whether the inline Hero requested write authority
     DelegationApprovalPreview:
       type: object
       additionalProperties: false
@@ -6826,6 +6843,7 @@ components:
       properties:
         name: { type: string }
         hero: { type: string }
+        inline: { $ref: "#/components/schemas/DelegationInlinePreview" }
         goalPreview: { type: string, maxLength: 240 }
         skills:
           type: array

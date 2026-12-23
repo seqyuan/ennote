@@ -308,6 +308,8 @@ type delegationAdmissionToolPolicy struct {
 	Delegations *store.DelegationRepo
 	SessionID   string
 	KnownSkills map[string]bool
+	ParentRunID string
+	Parent      *domain.EffectiveRunConfig
 }
 
 // rewriteDelegationArguments replaces only the "tasks" list with the
@@ -338,8 +340,10 @@ func rewriteDelegationArguments(arguments json.RawMessage, specs []domain.TaskSp
 	}
 	for index := range items {
 		spec := specs[index]
-		items[index]["hero"] = quote(spec.Hero)
-		items[index]["goal"] = quote(spec.Goal)
+		if _, isInline := items[index]["inline"]; !isInline {
+			items[index]["hero"] = quote(spec.Hero)
+			items[index]["goal"] = quote(spec.Goal)
+		}
 		items[index]["heroVersionId"] = quote(spec.HeroVersionID)
 	}
 	encoded, err := json.Marshal(items)
@@ -353,7 +357,8 @@ func rewriteDelegationArguments(arguments json.RawMessage, specs []domain.TaskSp
 // delegationAdmissionHook is the per-exec chain-listener form of
 // delegationAdmissionToolPolicy.BeforeToolBatch (design 一 Stage 1/2). It runs
 // after the builtin listeners and upgrades/denies delegation tool calls.
-func delegationAdmissionHook(delegations *store.DelegationRepo, sessionID string, knownSkills map[string]bool) agent.PreToolHook {
+func delegationAdmissionHook(delegations *store.DelegationRepo, sessionID string, knownSkills map[string]bool,
+	parentRunID string, parent *domain.EffectiveRunConfig) agent.PreToolHook {
 	return func(ctx context.Context, exec *agent.ToolExecution, next func(*agent.ToolExecution) (agent.PreToolDecision, error)) (agent.PreToolDecision, error) {
 		d, err := next(exec)
 		if err != nil {
@@ -395,6 +400,15 @@ func delegationAdmissionHook(delegations *store.DelegationRepo, sessionID string
 			}
 			if denial != "" {
 				break
+			}
+			if spec.Inline != nil {
+				inlineSnapshot, inlineErr := synthesizeInlineSnapshot(ctx, delegations.Models, parent, parentRunID, *spec)
+				if inlineErr != nil {
+					denial = inlineErr.Error()
+					break
+				}
+				spec.HeroVersionID = inlineSnapshot.VersionID
+				continue
 			}
 			snapshot, resolveErr := delegations.ResolveHeroForDelegation(ctx, sessionID, spec.Hero)
 			if errors.Is(resolveErr, store.ErrDelegationHeroUnavailable) {
@@ -484,6 +498,15 @@ func (p *delegationAdmissionToolPolicy) BeforeToolBatch(ctx context.Context, bat
 			}
 			if denial != "" {
 				break
+			}
+			if spec.Inline != nil {
+				inlineSnapshot, inlineErr := synthesizeInlineSnapshot(ctx, p.Delegations.Models, p.Parent, p.ParentRunID, *spec)
+				if inlineErr != nil {
+					denial = inlineErr.Error()
+					break
+				}
+				spec.HeroVersionID = inlineSnapshot.VersionID
+				continue
 			}
 			snapshot, resolveErr := p.Delegations.ResolveHeroForDelegation(ctx, p.SessionID, spec.Hero)
 			if errors.Is(resolveErr, store.ErrDelegationHeroUnavailable) {
@@ -599,6 +622,7 @@ func (p *agentExecutorDelegationProvider) ExecuteDelegation(ctx context.Context,
 		snapshot *store.DelegationHeroSnapshot
 	}
 	var resolved []resolvedSpec
+	var parentEffective *domain.EffectiveRunConfig
 	for _, spec := range specs {
 		for _, rawSkillID := range spec.Skills {
 			skillID := strings.TrimSpace(rawSkillID)
@@ -609,9 +633,29 @@ func (p *agentExecutorDelegationProvider) ExecuteDelegation(ctx context.Context,
 				return nil, fmt.Errorf("task %q references unavailable skill %q", spec.Name, skillID)
 			}
 		}
-		snapshot, err := delegations.ResolveHeroForDelegation(ctx, sessionID, spec.Hero)
-		if err != nil {
-			return nil, fmt.Errorf("resolve hero %q: %w", spec.Hero, err)
+		var snapshot *store.DelegationHeroSnapshot
+		var err error
+		if spec.Inline != nil {
+			if parentEffective == nil {
+				parentRun, runErr := p.runs.Get(ctx, p.runID)
+				if runErr != nil {
+					return nil, fmt.Errorf("load parent run for inline hero: %w", runErr)
+				}
+				var effective domain.EffectiveRunConfig
+				if err := json.Unmarshal(parentRun.EffectiveConfig, &effective); err != nil {
+					return nil, fmt.Errorf("decode parent effective config: %w", err)
+				}
+				parentEffective = &effective
+			}
+			snapshot, err = synthesizeInlineSnapshot(ctx, delegations.Models, parentEffective, p.runID, spec)
+			if err != nil {
+				return nil, fmt.Errorf("inline hero %q: %w", spec.Name, err)
+			}
+		} else {
+			snapshot, err = delegations.ResolveHeroForDelegation(ctx, sessionID, spec.Hero)
+			if err != nil {
+				return nil, fmt.Errorf("resolve hero %q: %w", spec.Hero, err)
+			}
 		}
 		if spec.HeroVersionID == "" || spec.HeroVersionID != snapshot.VersionID {
 			return nil, fmt.Errorf("hero %q version changed after delegation admission", spec.Hero)

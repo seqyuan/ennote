@@ -44,7 +44,7 @@ export function AppShell({ initialView = "chat" }: { initialView?: WorkspaceView
   const {
     projects, projectsReady, selectedProject, switchProject: workspaceSwitchProject,
     openCreateProject,
-    settingsOpen, settingsTab, openSettings: workspaceOpenSettings, closeSettings: workspaceCloseSettings,
+    settingsOpen, settingsTab, openSettings: workspaceOpenSettings, closeSettings: workspaceCloseSettings, heroesViewRequest,
     workspaceFor, togglePinProject, pinnedProjectIds, renameProject, deleteProject,
   } = useWorkspace();
 
@@ -62,6 +62,11 @@ export function AppShell({ initialView = "chat" }: { initialView?: WorkspaceView
       window.history.replaceState(null, "", next === "chat" ? "/" : `/?view=${next}`);
     }
   }, []);
+
+  // A temporary Hero offered from the conversation opens the Heroes editor.
+  useEffect(() => {
+    if (heroesViewRequest > 0) changeView("heroes");
+  }, [heroesViewRequest, changeView]);
   useEffect(() => {
     const applyFromUrl = () => {
       if (typeof window === "undefined") return;

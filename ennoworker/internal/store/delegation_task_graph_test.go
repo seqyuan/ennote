@@ -67,15 +67,15 @@ func TestDelegationTaskTopologyValidation(t *testing.T) {
 
 func TestDelegationTaskTopologyAllowsLegacyAndValidChains(t *testing.T) {
 	ctx := context.Background()
-	t.Run("duplicate names allowed without depends", func(t *testing.T) {
+	t.Run("duplicate names refused even without depends", func(t *testing.T) {
 		delegations, _, submission := setupRootBudgetParent(t, "dag-topo-dup")
-		_, _, children, err := delegations.CreateGroupWithChildren(ctx, store.CreateDelegationGroupInput{
+		_, _, _, err := delegations.CreateGroupWithChildren(ctx, store.CreateDelegationGroupInput{
 			ParentRunID: submission.Run.ID, ParentToolCallID: "call-1",
 			Strategy: domain.DelegationStrategyParallel,
 			Items:    []store.CreateDelegationItemInput{explorerItem(), explorerItem()},
 		}, submission.Run.SessionID)
-		require.NoError(t, err)
-		require.Len(t, children, 2)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "duplicate task name")
 	})
 	t.Run("valid chain accepted", func(t *testing.T) {
 		delegations, _, submission := setupRootBudgetParent(t, "dag-topo-chain")

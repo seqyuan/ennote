@@ -78,3 +78,21 @@ func (m delegateTasksCaptureProvider) ExecuteDelegation(_ context.Context, _, _,
 	*m.capture = append(*m.capture, specs...)
 	return &DelegateTasksResult{Status: "delegated", GroupID: "grp-1"}, nil
 }
+
+func TestDelegateTasksRequiresExactlyOneOfHeroOrInline(t *testing.T) {
+	var captured []domain.TaskSpec
+	tool := &DelegateTasksTool{Provider: delegateTasksCaptureProvider{capture: &captured}}
+	ctx := context.WithValue(context.Background(), delegateHeroesRunIDKey, "parent-1")
+	ctx = context.WithValue(ctx, delegateHeroesSessionIDKey, "session-1")
+
+	both, err := tool.Execute(ctx, domain.ToolCall{ID: "c1", Name: "delegate_tasks",
+		Arguments: json.RawMessage(`{"tasks":[{"name":"t","hero":"explorer","inline":{"prompt":"p"},"goal":"g","budget":{"maxModelCalls":1,"maxToolCalls":1}}]}`)})
+	require.NoError(t, err)
+	assert.True(t, both.IsError)
+
+	neither, err := tool.Execute(ctx, domain.ToolCall{ID: "c2", Name: "delegate_tasks",
+		Arguments: json.RawMessage(`{"tasks":[{"name":"t","goal":"g","budget":{"maxModelCalls":1,"maxToolCalls":1}}]}`)})
+	require.NoError(t, err)
+	assert.True(t, neither.IsError)
+	assert.Empty(t, captured)
+}

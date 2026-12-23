@@ -481,11 +481,11 @@ func (e *agentExecutor) Execute(ctx context.Context, run *domain.AgentRun) (doma
 		}
 		effectiveToolPolicy = &delegationAdmissionToolPolicy{Base: tp,
 			Delegations: e.delegationRepo(), SessionID: run.SessionID,
-			KnownSkills: knownTaskSkills}
+			KnownSkills: knownTaskSkills, ParentRunID: run.ID, Parent: &resolved.Effective}
 	}
 	var delegationHook agent.PreToolHook
 	if resolved.Effective.Hero == nil {
-		delegationHook = delegationAdmissionHook(e.delegationRepo(), run.SessionID, knownTaskSkills)
+		delegationHook = delegationAdmissionHook(e.delegationRepo(), run.SessionID, knownTaskSkills, run.ID, &resolved.Effective)
 	}
 	// Single chain assembly path shared by fresh and resume runs (I6).
 	policyChain, chainErr := agent.BuildRunPolicyChain(resolved.Effective.ToolPolicy, resolved.Effective.ToolPolicyHooks, delegationHook)

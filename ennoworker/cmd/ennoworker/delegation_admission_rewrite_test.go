@@ -51,7 +51,7 @@ func TestDelegationAdmissionRewriteValidatesAgainstToolSchema(t *testing.T) {
 	require.NoError(t, err)
 
 	hook := delegationAdmissionHook(&store.DelegationRepo{DB: db, HeroSources: sources, Models: models},
-		session.ID, map[string]bool{})
+		session.ID, map[string]bool{}, "parent-1", &domain.EffectiveRunConfig{})
 
 	delegationTool := &tools.DelegateTasksTool{}
 	registry, err := tools.NewRegistry(delegationTool)

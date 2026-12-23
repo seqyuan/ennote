@@ -197,10 +197,12 @@ func TestCancelSyncsAttemptAndGeneration(t *testing.T) {
 func TestDirectChildCancelSettlesAttemptSoSiblingSettlesGeneration(t *testing.T) {
 	delegations, runs, submission := setupRootBudgetParent(t, "direct-child-cancel")
 	ctx := context.Background()
+	sibling := explorerItem()
+	sibling.Name = "explore-2"
 	group, _, children, err := delegations.CreateGroupWithChildren(ctx, store.CreateDelegationGroupInput{
 		ParentRunID: submission.Run.ID, ParentToolCallID: "call-1", Strategy: domain.DelegationStrategyParallel,
 		ExecutionMode: domain.DelegationExecutionBackground,
-		Items:         []store.CreateDelegationItemInput{explorerItem(), explorerItem()},
+		Items:         []store.CreateDelegationItemInput{explorerItem(), sibling},
 	}, submission.Run.SessionID)
 	require.NoError(t, err)
 	require.Len(t, children, 2)

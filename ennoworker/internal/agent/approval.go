@@ -223,6 +223,7 @@ func (p *BuiltinToolPolicy) DelegationApprovalPreview(call domain.ToolCall) []do
 		previews = append(previews, domain.DelegationApprovalPreview{
 			Name:           spec.Name,
 			Hero:           spec.Hero,
+			Inline:         spec.Inline.Preview(),
 			GoalPreview:    truncateApprovalRunes(goal, delegationAssignmentPreviewLimit),
 			Skills:         spec.Skills,
 			Depends:        spec.Depends,

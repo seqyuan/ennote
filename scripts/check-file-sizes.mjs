@@ -48,9 +48,9 @@ export const RECORDED_CEILINGS = {
   // TaskList, GraphHeader, GraphSaveBanners — and the next honest step is to
   // extract the session itself, not to shave eight lines by splitting markup.
   "components/settings/GraphSettings.tsx": 508,
-  "components/settings/HeroesSettings.tsx": 520, // delegation kill-switch wiring (state + banner + section) + budget preset section; the controls live in HeroDelegationControl.tsx / HeroBudgetField.tsx
+  "components/settings/HeroesSettings.tsx": 535, // delegation kill-switch wiring + budget preset section + inline-draft handoff acceptance; the controls live in HeroDelegationControl.tsx / HeroBudgetField.tsx / hero-draft-handoff.ts
   "components/Composer.tsx": 550,
-  "components/AppShell.tsx": 501, // mini status bar wiring (useMiniStatusProps bundle + TopBar prop); the bundle lives in hooks/useMiniStatus.ts
+  "components/AppShell.tsx": 506, // mini status bar wiring (useMiniStatusProps bundle + TopBar prop) + heroes-view request effect for the inline-draft handoff
   "ennoworker/cmd/ennogate/main.go": 925, // LAN access policy, host guard and posture logging live in access.go; +2 = proxyWorker trims RawPath too so an escaped %2F model id reaches the Worker
   "ennoworker/internal/store/approvals.go": 750,
   "ennoworker/internal/store/run_config_files.go": 594, // Hero resolution moved to run_config_hero.go

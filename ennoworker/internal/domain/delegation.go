@@ -2,6 +2,7 @@ package domain
 
 import (
 	"encoding/json"
+	"strings"
 	"time"
 )
 
@@ -122,9 +123,50 @@ type DelegationItem struct {
 // (compile-time task graph, versioned). A task answers who (hero), what
 // (goal), with what skills (optional), after which tasks (depends, optional),
 // within which budget, and with which output contract.
+// InlineHeroSpec is a Host-authored temporary Hero for one task: a prompt plus
+// optional model/tool overrides and an explicit write request. The Worker
+// synthesizes the frozen HeroDefinition from it, deriving every permission fact
+// from the parent Run; the inline Hero is never published, never addressable by
+// @, and never reusable across Runs.
+type InlineHeroSpec struct {
+	Prompt       string   `json:"prompt"`
+	Model        string   `json:"model,omitempty"`
+	AllowedTools []string `json:"allowedTools,omitempty"`
+	Write        bool     `json:"write,omitempty"`
+}
+
+// InlineDefaultTools is the read-only tool set an inline Hero gets when it
+// does not name tools; the Worker still intersects it with the parent's set.
+var InlineDefaultTools = []string{"read", "ls", "grep", "find"}
+
+// Preview is the approval-time view of a temporary Hero: the prompt the Host
+// wrote (first lines, bounded), its model and tools, and its write request.
+func (s *InlineHeroSpec) Preview() *DelegationInlinePreview {
+	if s == nil {
+		return nil
+	}
+	summary := s.Prompt
+	if lines := strings.SplitN(summary, "\n", 4); len(lines) > 3 {
+		summary = strings.Join(lines[:3], "\n") + "…"
+	}
+	runes := []rune(summary)
+	if len(runes) > 240 {
+		summary = string(runes[:240]) + "…"
+	}
+	tools := s.AllowedTools
+	if len(tools) == 0 {
+		tools = InlineDefaultTools
+	}
+	return &DelegationInlinePreview{
+		PromptSummary: summary, Model: s.Model,
+		AllowedTools: tools, Write: s.Write,
+	}
+}
+
 type TaskSpec struct {
 	Name           string            `json:"name"`
-	Hero           string            `json:"hero"`
+	Hero           string            `json:"hero,omitempty"`
+	Inline         *InlineHeroSpec   `json:"inline,omitempty"`
 	HeroVersionID  string            `json:"heroVersionId,omitempty"`
 	Goal           string            `json:"goal"`
 	Skills         []string          `json:"skills,omitempty"`
