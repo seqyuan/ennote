@@ -19,6 +19,7 @@ import { useProjectSessions } from "@/hooks/useProjectSessions";
 import { useSidebarProjectGroups } from "@/hooks/useSidebarProjectGroups";
 import { ChildProgressProvider } from "@/hooks/useChildProgress";
 import { useWorkspace } from "./WorkspaceProvider";
+import { onHeroDraftOffered } from "./settings/hero-draft-handoff";
 import { useOnboardingSettings } from "@/hooks/useOnboardingSettings";
 import { useRunningSessionIds } from "@/hooks/useRunningSessionIds";
 import { useSettingsProfiles } from "@/hooks/useSettingsProfiles";
@@ -44,7 +45,7 @@ export function AppShell({ initialView = "chat" }: { initialView?: WorkspaceView
   const {
     projects, projectsReady, selectedProject, switchProject: workspaceSwitchProject,
     openCreateProject,
-    settingsOpen, settingsTab, openSettings: workspaceOpenSettings, closeSettings: workspaceCloseSettings, heroesViewRequest,
+    settingsOpen, settingsTab, openSettings: workspaceOpenSettings, closeSettings: workspaceCloseSettings,
     workspaceFor, togglePinProject, pinnedProjectIds, renameProject, deleteProject,
   } = useWorkspace();
 
@@ -64,9 +65,9 @@ export function AppShell({ initialView = "chat" }: { initialView?: WorkspaceView
   }, []);
 
   // A temporary Hero offered from the conversation opens the Heroes editor.
-  useEffect(() => {
-    if (heroesViewRequest > 0) changeView("heroes");
-  }, [heroesViewRequest, changeView]);
+  // Subscription, not a counter effect: the view switch happens in the offer
+  // callback, never synchronously in an effect body.
+  useEffect(() => onHeroDraftOffered(() => changeView("heroes")), [changeView]);
   useEffect(() => {
     const applyFromUrl = () => {
       if (typeof window === "undefined") return;

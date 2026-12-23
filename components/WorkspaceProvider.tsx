@@ -31,9 +31,8 @@ interface WorkspaceValue {
   settingsTab: SettingsTab | undefined;
   openSettings: (tab?: SettingsTab) => void;
   closeSettings: () => void;
-  /** Monotonic request counter: the shell switches to the Heroes view when it
-   *  advances (a temporary Hero was offered as a draft from the conversation). */
-  heroesViewRequest: number;
+  /** Offer a temporary Hero as an unsaved draft; the shell switches to the
+   *  Heroes view via the handoff subscription. */
   openHeroDraft: (draft: import("@/components/settings/hero-model").HeroDocument) => void;
   pinnedProjectIds: string[];
   togglePinProject: (projectId: string) => void;
@@ -108,10 +107,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setSettingsOpen(false);
     setSettingsTab(undefined);
   }, []);
-  const [heroesViewRequest, setHeroesViewRequest] = useState(0);
   const openHeroDraft = useCallback((draft: import("@/components/settings/hero-model").HeroDocument) => {
     offerHeroDraft(draft);
-    setHeroesViewRequest((n) => n + 1);
   }, []);
 
   const openCreateProject = useCallback(() => {
@@ -184,7 +181,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     projects, projectsReady, selectedProject, switchProject,
     createProjectOpen: creatingProject, openCreateProject, confirmCreateProject, cancelCreateProject,
     createProjectBusy: creatingProjectBusy,
-    settingsOpen, settingsTab, openSettings, closeSettings, heroesViewRequest, openHeroDraft,
+    settingsOpen, settingsTab, openSettings, closeSettings, openHeroDraft,
     pinnedProjectIds, togglePinProject, renameProject, deleteProject, workspaceFor,
   };
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
