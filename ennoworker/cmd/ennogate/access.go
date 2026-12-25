@@ -219,3 +219,46 @@ func (g *Gate) accessURL() string {
 	}
 	return scheme + "://" + net.JoinHostPort(host, g.Port)
 }
+
+func clientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
+func isLoopbackRequest(r *http.Request) bool {
+	ip := net.ParseIP(clientIP(r))
+	return ip != nil && ip.IsLoopback()
+}
+
+// normalizeHost reduces a Host header value or an allowlist entry to the bare
+// lowercase hostname: the port is dropped, IPv6 brackets are removed and a
+// trailing FQDN dot is ignored. Requests and configuration go through the same
+// function so neither side can spell a host in a way the other misses.
+func normalizeHost(hostport string) string {
+	host := strings.TrimSpace(hostport)
+	if host == "" {
+		return ""
+	}
+	if name, _, err := net.SplitHostPort(host); err == nil {
+		host = name
+	} else if strings.HasPrefix(host, "[") && strings.HasSuffix(host, "]") {
+		host = strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
+	}
+	return strings.ToLower(strings.TrimSuffix(host, "."))
+}
+
+// parseGateAllowedHosts reads ENNOTE_GATE_ALLOWED_HOSTS: a comma-separated list
+// of DNS names that may appear in the Host header on top of loopback names and
+// IP literals.
+func parseGateAllowedHosts(raw string) []string {
+	var hosts []string
+	for _, entry := range strings.Split(raw, ",") {
+		if host := normalizeHost(entry); host != "" {
+			hosts = append(hosts, host)
+		}
+	}
+	return hosts
+}
