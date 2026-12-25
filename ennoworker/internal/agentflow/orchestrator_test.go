@@ -89,6 +89,17 @@ type fakeStore struct {
 // longer owns the run, mirroring the SQL guard's zero-row outcome.
 var errFakeSuperseded = errors.New("superseded orchestrator")
 
+// epochGuard mirrors production flowEpochGuard (store/flow_epoch.go): a write
+// whose context carries an orchestrator epoch that no longer owns the flow is
+// refused, exactly as the SQL predicate matches no row. The caller holds f.mu.
+// A context with no epoch is an API/migration write and keeps its authority.
+func (f *fakeStore) epochGuard(ctx context.Context) error {
+	if epoch, ok := domain.OrchestratorEpoch(ctx); ok && epoch != f.epoch {
+		return errFakeSuperseded
+	}
+	return nil
+}
+
 // ctxErr models database/sql's behaviour on a cancelled context: the statement
 // never runs.
 func (f *fakeStore) ctxErr(ctx context.Context) error {
@@ -180,6 +191,9 @@ func (f *fakeStore) UpdateNode(ctx context.Context, runID string, upd NodeUpdate
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if err := f.ctxErr(ctx); err != nil {
+		return err
+	}
+	if err := f.epochGuard(ctx); err != nil {
 		return err
 	}
 	return f.applyNodeUpdateLocked(upd)
@@ -319,6 +333,9 @@ func (f *fakeStore) FoldChildUsage(ctx context.Context, runID, childID string, t
 	if err := f.ctxErr(ctx); err != nil {
 		return 0, err
 	}
+	if err := f.epochGuard(ctx); err != nil {
+		return 0, err
+	}
 	if f.addTokenUsageErr != nil {
 		return 0, f.addTokenUsageErr
 	}
@@ -375,6 +392,9 @@ func (f *fakeStore) AddTokenUsage(ctx context.Context, runID string, tokens int6
 	if err := f.ctxErr(ctx); err != nil {
 		return 0, err
 	}
+	if err := f.epochGuard(ctx); err != nil {
+		return 0, err
+	}
 	if f.addTokenUsageErr != nil {
 		return 0, f.addTokenUsageErr
 	}
@@ -416,6 +436,9 @@ func (f *fakeStore) SetAnchorRunning(ctx context.Context, runID string) error {
 	if err := f.ctxErr(ctx); err != nil {
 		return err
 	}
+	if err := f.epochGuard(ctx); err != nil {
+		return err
+	}
 	f.anchorStatus = domain.RunRunning
 	return nil
 }
@@ -424,6 +447,9 @@ func (f *fakeStore) TerminateAnchor(ctx context.Context, runID string, status do
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if err := f.ctxErr(ctx); err != nil {
+		return err
+	}
+	if err := f.epochGuard(ctx); err != nil {
 		return err
 	}
 	f.anchorStatus = status
@@ -1876,6 +1902,9 @@ func TestOrchestratorFlowStartedCarriesEntryTask(t *testing.T) {
 func (f *fakeStore) UpdateNodeByHandle(ctx context.Context, runID, handle string, outputRef json.RawMessage) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if err := f.epochGuard(ctx); err != nil {
+		return err
+	}
 	for i := range f.nodes {
 		if f.nodes[i].Handle == handle {
 			f.nodes[i].TerminalState = domain.FlowNodeCompleted

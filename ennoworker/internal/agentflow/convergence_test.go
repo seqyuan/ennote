@@ -225,6 +225,9 @@ func (f *fakeStore) CommitConvergenceRound(ctx context.Context, runID string, ro
 	if err := f.ctxErr(ctx); err != nil {
 		return err
 	}
+	if err := f.epochGuard(ctx); err != nil {
+		return err
+	}
 	f.rounds = rounds
 	for _, upd := range resets {
 		if err := f.applyNodeUpdateLocked(upd); err != nil {
