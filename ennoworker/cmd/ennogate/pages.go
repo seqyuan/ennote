@@ -3,7 +3,7 @@ package main
 // The gate's pre-auth HTML pages (setup/login and the non-loopback setup
 // refusal). Templates only — routing and auth logic stay in main.go.
 
-const devHTML = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>Ennote</title>
+const devHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Ennote</title>
 <style>:root{--bg:#0d1117;--bg-secondary:#161b22;--border:#30363d;--text:#e6edf3;--text-dim:#8b949e;--accent:#58a6ff;}
 *{box-sizing:border-box;margin:0;padding:0;}
 body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;}
@@ -16,7 +16,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 .welcome button:hover{filter:brightness(1.1)}
 .error{color:#f85149;margin-top:8px;font-size:13px;display:none}
 </style></head><body>
-<div class="welcome"><h1>Ennote</h1><p>AI-native bioinformatics agent workspace</p>
+<div class="welcome"><h1>Ennote</h1><p>Auditable local agent runtime built around Agent Flow</p>
 <div id="setup"><input id="pw" type="password" placeholder="Set a password (min 8 chars) to start"><button onclick="setup()">Set Password</button></div>
 <div id="login" style="display:none"><input id="loginpw" type="password" placeholder="Password"><button onclick="login()">Login</button></div>
 <div id="error" class="error"></div></div>
@@ -44,7 +44,7 @@ function login(){
 function showError(msg){const e=document.getElementById("error");e.textContent=msg;e.style.display="block"}
 </script></body></html>`
 
-const setupDeniedHTML = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>Ennote</title>
+const setupDeniedHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Ennote</title>
 <style>:root{--bg:#0d1117;--text:#e6edf3;--text-dim:#8b949e;}
 body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}
 .welcome{text-align:center;max-width:480px;padding:40px}
