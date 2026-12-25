@@ -1,6 +1,6 @@
 # agentflow cancel/终态时序测试 flake：根因与确定性改造（2026-12-24）
 
-> 状态：**设计稿（未实施），供评审。** 按 AGENTS.md「Repository Hygiene」随仓库提交。
+> 状态：**已实施（2026-12-25）。** D1–D4 落地（D4 独立 commit）。实施记录见 §8。
 > 触发：v0.41.0 发版期间 CI 反复红于 `internal/agentflow` 的时序测试；基线提交 `4e00f93`
 > （实施前）的 CI 同一 job 亦红，确认为 pre-existing。本稿定位根因并给出确定性改造方案。
 > 锚点：所有 `path:line` 均在 2026-12-24 工作树（`8545ab7`，v0.41.0）实读核实。
@@ -240,3 +240,38 @@ func waitTerminal(t *testing.T, fake *fakeStore) domain.FlowState {
 2. **D2 的例外处理**：`waitFlowState` 双助手 vs 给 `waitTerminal` 加选项参数——偏好？
 3. **RC3 是否值得先跑一次带诊断的 CI 压力运行**（workflow_dispatch + 压测参数）再落 D3，
    还是直接按 D3 实施、以诊断兜底？
+---
+
+## 8. 实施记录（2026-12-25）
+
+按评审推荐实施：D4 纳入但独立 commit；D2 双助手方案经审计后简化（见下）；RC3 直接实施
+D3 以诊断兜底。
+
+**§5.0 捕获结果**：压测第 2 轮**本地复现了 supersede 挂起**（30s，state=running）——
+RC3 不再是 CI 独有。单任务 cancel 测试的确切断言仍未捕获（压测先命中 supersede），
+D1 后该测试 50× 压测零失败，确切断言已无捕获必要，记录在案。
+
+**与设计的偏差**：
+
+1. **D2 未加 `waitFlowState`**：全量审计 163 个 `waitTerminal` 调用与全部 anchor 断言点
+   （`orchestrator_test.go:816, 991, 1152, 1336, 1595, 1884, 2353`）及故障注入测试
+   （`getRunFailFrom` 两处均不经 waitTerminal），**零合法例外**——收紧后的契约无人需要
+   豁免，加一个无人用的助手是死代码。若未来故障注入测试需要，再补。
+2. **D1 fan-out 触发点**：实例 handle 是 `scan-0`/`scan-1`（不是 `scan`），故
+   `TestCancelledFlowKeepsItsLedger` 在 `scan-1` 创建时触发（n=1），语义等价于
+   「两个实例都已 dispatch」。
+3. **D3 确定性变体**：已有 `TestOrchestratorExitsWhenSuperseded`（knob=1）覆盖「退出」；
+   新增 `TestOrchestratorRecoveryAfterMidLoopSupersedeConcludesOnce`（knob=2 +
+   `onSupersede` 钩子 channel）覆盖「恢复后恰好一次终结」。双 Start 测试以
+   `flow_started` 事件同步取代点。
+4. **D4 审计结果**：fake 补 epoch 守卫（UpdateNode/UpdateNodeByHandle/
+   CommitConvergenceRound/FoldChildUsage/AddTokenUsage/SetAnchorRunning/
+   TerminateAnchor，镜像 `store/flow_epoch.go`）后**无任何测试依赖被取代的写落地**，
+   全套零破坏。
+
+**RC3 机理状态（诚实）**：同步取代点后 50× 压测零复现，支持「未同步的启动交错是触发
+变量」；静态分析仍未构造出确定挂起序列。诊断输出（epoch/节点/子 Run/事件/goroutine 栈）
+已就位——若再挂起，产出的是证据而非裸超时。不声称已完全定位 RC3。
+
+**验证**：目标测试 50× `GOMAXPROCS=2 -race` 全过；全包 5× `GOMAXPROCS=2` 全过；
+`go test ./... -count=1` 与 `-race` 全绿。
