@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -9,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -16,6 +18,7 @@ import (
 	"github.com/seqyuan/ennote/ennoworker/internal/runtimeinfo"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/crypto/bcrypt"
 )
 
 func TestValidateLoopbackWorkerURL(t *testing.T) {
@@ -218,6 +221,61 @@ func TestGateRequiresSetupAndLoginBeforeStaticOrWorkerAccess(t *testing.T) {
 	handler.ServeHTTP(afterLogoutResponse, afterLogout)
 	assert.Equal(t, http.StatusSeeOther, afterLogoutResponse.Code)
 	assert.Equal(t, "/login", afterLogoutResponse.Header().Get("Location"))
+}
+
+// The Stat check in setupPassword is a fast path, not the guard: concurrent
+// setups can all pass it before any of them writes. O_EXCL must make the
+// create itself single-shot — exactly one winner, every loser a 409, and the
+// stored hash belongs to the winner.
+func TestGateSetupPasswordIsSingleShotUnderConcurrency(t *testing.T) {
+	home := t.TempDir()
+	staticDir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(staticDir, "index.html"), []byte("STATIC"), 0o600))
+	gate := &Gate{HomeDir: home, StaticDir: staticDir, WorkerURL: "http://127.0.0.1:9", Token: "token"}
+	handler := gate.handler()
+
+	const racers = 8
+	codes := make([]int, racers)
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	for i := 0; i < racers; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			request := gateRequest(http.MethodPost, "/api/auth/setup",
+				fmt.Sprintf(`{"password":"racer-password-%d"}`, i),
+				"http://127.0.0.1:45131", "127.0.0.1:9")
+			recorder := httptest.NewRecorder()
+			<-start
+			handler.ServeHTTP(recorder, request)
+			codes[i] = recorder.Code
+		}(i)
+	}
+	close(start)
+	wg.Wait()
+
+	winner := -1
+	for i, code := range codes {
+		switch code {
+		case http.StatusOK:
+			require.Equal(t, -1, winner, "more than one setup request won the race")
+			winner = i
+		case http.StatusConflict:
+		default:
+			t.Fatalf("racer %d: unexpected setup status %d", i, code)
+		}
+	}
+	require.NotEqual(t, -1, winner, "no setup request succeeded")
+
+	contents, err := os.ReadFile(filepath.Join(home, "config", "auth.json"))
+	require.NoError(t, err)
+	var stored struct{ Hash string }
+	require.NoError(t, json.Unmarshal(contents, &stored))
+	require.NoError(t, bcrypt.CompareHashAndPassword([]byte(stored.Hash), []byte(fmt.Sprintf("racer-password-%d", winner))))
+
+	late := httptest.NewRecorder()
+	handler.ServeHTTP(late, gateRequest(http.MethodPost, "/api/auth/setup", `{"password":"late-password"}`, "http://127.0.0.1:45131", "127.0.0.1:9"))
+	assert.Equal(t, http.StatusConflict, late.Code)
 }
 
 func TestGateRejectsSetupPageFromNonLoopback(t *testing.T) {

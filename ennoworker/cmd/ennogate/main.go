@@ -639,7 +639,15 @@ func (g *Gate) setupPassword(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "failed to encode password"})
 		return
 	}
-	if err := os.WriteFile(authFile, encoded, 0o600); err != nil {
+	// The Stat above is a fast path, not the guard: two concurrent setups can
+	// both pass it before either writes. O_EXCL makes the create itself the
+	// single-shot decision, so exactly one racer wins and the loser gets the
+	// same 409 as a late arrival.
+	if err := writeAuthFileExclusive(authFile, encoded); err != nil {
+		if errors.Is(err, os.ErrExist) {
+			writeJSON(w, http.StatusConflict, map[string]any{"error": "password already set"})
+			return
+		}
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "failed to save password"})
 		return
 	}
@@ -649,6 +657,28 @@ func (g *Gate) setupPassword(w http.ResponseWriter, r *http.Request) {
 	slog.Info("gate password set; previous sessions invalidated",
 		"sessions", g.boundSessions(string(hash)).count())
 	writeJSON(w, http.StatusOK, map[string]any{"status": "password set"})
+}
+
+// writeAuthFileExclusive creates auth.json only if it does not already exist.
+// A failed write or sync removes the file it created: a partial auth.json would
+// fail every later decode and block setup forever. Once Sync succeeds the
+// password is durable, so a Close error is reported but the file is kept.
+func writeAuthFileExclusive(path string, contents []byte) error {
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	_, writeErr := file.Write(contents)
+	syncErr := file.Sync()
+	closeErr := file.Close()
+	if writeErr != nil || syncErr != nil {
+		_ = os.Remove(path)
+		if writeErr != nil {
+			return writeErr
+		}
+		return syncErr
+	}
+	return closeErr
 }
 
 func (g *Gate) runtimeInfo(w http.ResponseWriter, r *http.Request) {
