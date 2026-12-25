@@ -103,10 +103,7 @@ func run() error {
 		BindHost:     access.Host,
 		AllowedHosts: allowedHosts,
 	}
-	httpServer := &http.Server{
-		Handler: gate.handler(), ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout: 30 * time.Second, WriteTimeout: 0, IdleTimeout: 90 * time.Second,
-	}
+	httpServer := newGateHTTPServer(gate.handler())
 	logAccessPosture(access, port, len(allowedHosts))
 	slog.Info("ennogate ready",
 		"url", access.Scheme()+"://"+net.JoinHostPort(access.Host, port),
@@ -143,6 +140,17 @@ func run() error {
 		runErr = err
 	}
 	return runErr
+}
+
+// newGateHTTPServer builds the gate's HTTP server. ReadTimeout stays 0: it
+// bounds the whole request, body included, and a fixed cap cut slow multipart
+// uploads (image attachments) mid-stream. Header arrival is still bounded by
+// ReadHeaderTimeout; WriteTimeout is 0 so SSE streams are never cut.
+func newGateHTTPServer(handler http.Handler) *http.Server {
+	return &http.Server{
+		Handler: handler, ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout: 0, WriteTimeout: 0, IdleTimeout: 90 * time.Second,
+	}
 }
 
 type managedWorker struct {

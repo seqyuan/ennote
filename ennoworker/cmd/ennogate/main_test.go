@@ -21,6 +21,15 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
+// ReadTimeout bounds the whole request body: a non-zero cap truncates slow
+// multipart uploads mid-stream. Header arrival must stay bounded instead.
+func TestGateHTTPServerDoesNotCapRequestBodyTime(t *testing.T) {
+	server := newGateHTTPServer(http.NotFoundHandler())
+	assert.Zero(t, server.ReadTimeout, "a body read deadline cuts slow uploads")
+	assert.Zero(t, server.WriteTimeout, "a write deadline cuts SSE streams")
+	assert.Positive(t, server.ReadHeaderTimeout, "header arrival must stay bounded")
+}
+
 func TestValidateLoopbackWorkerURL(t *testing.T) {
 	for _, valid := range []string{"http://127.0.0.1:30145", "http://[::1]:30145"} {
 		require.NoError(t, validateLoopbackWorkerURL(valid), valid)
