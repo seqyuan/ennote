@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -66,6 +67,12 @@ type fakeStore struct {
 	// once, exactly as another AcquireOrchestratorEpoch would.
 	supersedeAfterEpochReads int
 	epochReads               int
+	// onSupersede, when set, is called (under the store lock, so it must not
+	// block) at the instant the knob advances the owner number.
+	onSupersede func()
+	// diagnostics, when set, renders substrate state the store does not own
+	// (child statuses, events) for waitTerminal's timeout dump.
+	diagnostics func() string
 	// addTokenUsageErr makes the ledger write fail. A swallowed error here used to
 	// leave total at 0, which made the budget comparison silently false.
 	addTokenUsageErr error
@@ -355,6 +362,9 @@ func (f *fakeStore) OrchestratorEpoch(ctx context.Context, runID string) (int64,
 	if f.supersedeAfterEpochReads > 0 && f.epochReads > f.supersedeAfterEpochReads {
 		f.epoch++
 		f.supersedeAfterEpochReads = 0
+		if f.onSupersede != nil {
+			f.onSupersede()
+		}
 	}
 	return f.epoch, nil
 }
@@ -723,6 +733,17 @@ func (e *fakeEvents) types() []string {
 	return out
 }
 
+func (e *fakeEvents) has(eventType string) bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for _, kind := range e.events {
+		if kind == eventType {
+			return true
+		}
+	}
+	return false
+}
+
 func (e *fakeEvents) payloadOf(eventType string) map[string]any {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -768,26 +789,68 @@ func parallelBatchDef() *domain.FlowDefinition {
 }
 
 func newOrchestrator(fake *fakeStore, children *fakeChildren, events *fakeEvents) *Orchestrator {
+	fake.diagnostics = func() string {
+		children.mu.Lock()
+		var b strings.Builder
+		for id, status := range children.status {
+			fmt.Fprintf(&b, "  child %s: %s\n", id, status)
+		}
+		children.mu.Unlock()
+		fmt.Fprintf(&b, "  events: %s", strings.Join(events.types(), ", "))
+		return b.String()
+	}
 	return &Orchestrator{
 		Store: fake, Children: children, Events: events,
 		PollInterval: 5 * time.Millisecond,
 	}
 }
 
+// nodeDump renders every checkpoint node for the timeout diagnostics.
+func (f *fakeStore) nodeDump() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var b strings.Builder
+	for _, node := range f.nodes {
+		fmt.Fprintf(&b, "  node %s: state=%s child=%s children=%v\n",
+			node.Handle, node.TerminalState, node.ChildRunID, node.ChildRunIDs)
+	}
+	return b.String()
+}
+
+// anchorSnapshot reads the anchor status under the store lock.
+func (f *fakeStore) anchorSnapshot() domain.RunStatus {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.anchorStatus
+}
+
 func waitTerminal(t *testing.T, fake *fakeStore) domain.FlowState {
 	t.Helper()
-	// Generous ceiling for loaded CI runners (coverage instrumentation plus
-	// parallel packages): the loop returns as soon as the flow is terminal, so
-	// the happy path stays fast; only a genuinely stuck flow waits this long.
+	// The terminal contract is the WHOLE observation: the flow state AND the
+	// anchor. failKeepingUsage writes state -> event -> anchor in sequence;
+	// returning on the first write let callers read the anchor between writes
+	// (the TestTerminalGateRuntime flake). The ceiling is generous for loaded CI
+	// runners; the loop returns as soon as the contract holds, so the happy path
+	// stays fast and only a genuinely stuck flow waits this long.
 	deadline := time.Now().Add(30 * time.Second)
 	for time.Now().Before(deadline) {
 		run, _ := fake.GetRun(context.Background(), "flow-run-1")
-		if run.State.Terminal() {
+		if run.State.Terminal() && fake.anchorSnapshot().Terminal() {
 			return run.State
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
 	run, _ := fake.GetRun(context.Background(), "flow-run-1")
+	// A timeout must produce evidence, not a bare state name: epoch, every
+	// node, the substrate's children/events, and the goroutine stacks.
+	t.Logf("waitTerminal timeout: state=%s anchor=%s epoch=%d\nnodes:\n%s",
+		run.State, fake.anchorSnapshot(), fake.ownerEpoch(), fake.nodeDump())
+	if fake.diagnostics != nil {
+		t.Logf("substrate:\n%s", fake.diagnostics())
+	}
+	buf := make([]byte, 1<<16)
+	n := runtime.Stack(buf, true)
+	t.Logf("goroutines:\n%s", buf[:n])
 	t.Fatalf("flow did not reach a terminal state; state=%s", run.State)
 	return ""
 }
@@ -1029,29 +1092,30 @@ func TestCancelCleanupBudgetIsPerOrchestrator(t *testing.T) {
 		"Start defaults the field, next to PollInterval")
 }
 
-// requestCancelWhenRunning requests the flow cancel once the named node has been
-// dispatched, so a cancellation test stops a real in-flight child instead of
-// racing one. It is meant to run in a goroutine (it only calls t.Errorf, which is
-// safe from there).
-func requestCancelWhenRunning(t *testing.T, fake *fakeStore, handle string) {
+// cancelWhenChildExists requests the flow cancel at the instant the nth child
+// of handle is created, via the substrate's synchronous onCreate hook — not a
+// poll of node state. The orchestrator is single-goroutine: it observes the
+// flag only at its next check site, after the current dispatch step completes,
+// so the children the test means to stop are always recorded by then.
+//
+// This replaces requestCancelWhenRunning, which fired on the claim write (node
+// running, child not yet created/recorded) and raced the fan-out instance loop
+// under CI load: the cancel landed before the later instances dispatched, so
+// the stopped-child counts and the ledger came up short.
+func cancelWhenChildExists(t *testing.T, fake *fakeStore, children *fakeChildren, handle string, n int) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		nodes, err := fake.ListNodes(context.Background(), "flow-run-1")
-		if err == nil {
-			for _, node := range nodes {
-				if node.Handle != handle || node.TerminalState != domain.FlowNodeRunning {
-					continue
-				}
-				if err := fake.SetCancelRequested(context.Background(), "flow-run-1"); err != nil {
-					t.Errorf("request cancel: %v", err)
-				}
-				return
+	created := 0
+	children.onCreate = func(h string) {
+		if h != handle {
+			return
+		}
+		created++
+		if created == n {
+			if err := fake.SetCancelRequested(context.Background(), "flow-run-1"); err != nil {
+				t.Errorf("request cancel: %v", err)
 			}
 		}
-		time.Sleep(2 * time.Millisecond)
 	}
-	t.Errorf("task %q never started, so the cancel was never requested", handle)
 }
 
 // cleanupOf reads the cancellation observation out of the flow_cancelled event.
@@ -1088,7 +1152,7 @@ func TestCancelStopsEveryChildAndPublishesTheObservation(t *testing.T) {
 
 	// Cancel while the reviewer's child is in flight. The producer already
 	// completed, so the ledger holds something a cancellation could lose.
-	go requestCancelWhenRunning(t, fake, "reviewer")
+	cancelWhenChildExists(t, fake, children, "reviewer", 1)
 	orch.Start(context.Background(), "flow-run-1")
 	require.Equal(t, domain.FlowStateCancelled, waitTerminal(t, fake))
 
@@ -1128,7 +1192,7 @@ func TestCancelReportsUnconfirmedStopAndSuffixesTheReason(t *testing.T) {
 	orch := newOrchestrator(fake, children, events)
 	shortenCancelCleanup(t, orch, 60*time.Millisecond)
 
-	go requestCancelWhenRunning(t, fake, "producer")
+	cancelWhenChildExists(t, fake, children, "producer", 1)
 	start := time.Now()
 	orch.Start(context.Background(), "flow-run-1")
 	require.Equal(t, domain.FlowStateCancelled, waitTerminal(t, fake))
@@ -1237,7 +1301,9 @@ func TestCancelledFlowKeepsItsLedger(t *testing.T) {
 	events := &fakeEvents{}
 	orch := newOrchestrator(fake, children, events)
 
-	go requestCancelWhenRunning(t, fake, "scan")
+	// Fan-out instance handles are "scan-0"/"scan-1": cancelling at the second
+	// instance's creation means both are dispatched before the flag is observed.
+	cancelWhenChildExists(t, fake, children, "scan-1", 1)
 	orch.Start(context.Background(), "flow-run-1")
 	require.Equal(t, domain.FlowStateCancelled, waitTerminal(t, fake))
 
@@ -1354,7 +1420,7 @@ func TestCancelAccountsTheUsageOfTheChildItStopped(t *testing.T) {
 	events := &fakeEvents{}
 	orch := newOrchestrator(fake, children, events)
 
-	go requestCancelWhenRunning(t, fake, "producer")
+	cancelWhenChildExists(t, fake, children, "producer", 1)
 	orch.Start(context.Background(), "flow-run-1")
 	require.Equal(t, domain.FlowStateCancelled, waitTerminal(t, fake))
 
@@ -1525,7 +1591,7 @@ func TestCancelLedgerWriteKeepsAConcurrentIncrement(t *testing.T) {
 	// terminal write.
 	fake.concurrentUsage = 7
 
-	go requestCancelWhenRunning(t, fake, "producer")
+	cancelWhenChildExists(t, fake, children, "producer", 1)
 	orch.Start(context.Background(), "flow-run-1")
 	require.Equal(t, domain.FlowStateCancelled, waitTerminal(t, fake))
 

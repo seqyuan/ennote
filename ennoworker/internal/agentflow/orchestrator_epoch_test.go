@@ -66,6 +66,15 @@ func TestOrchestratorSecondStartSupersedesTheFirst(t *testing.T) {
 
 	ctx := context.Background()
 	orch.Start(ctx, "flow-run-1")
+	// Synchronize the supersession point: the first orchestrator must be in its
+	// loop (flow_started published) before the second Start takes the token, so
+	// the test exercises a mid-flight supersession instead of whatever startup
+	// interleaving the scheduler happens to pick.
+	started := time.Now().Add(5 * time.Second)
+	for time.Now().Before(started) && !events.has("flow_started") {
+		time.Sleep(time.Millisecond)
+	}
+	require.True(t, events.has("flow_started"), "the first orchestrator must have started the flow")
 	orch.Start(ctx, "flow-run-1")
 	assert.Equal(t, int64(2), fake.ownerEpoch(), "each Start takes its own token")
 
@@ -78,4 +87,41 @@ func TestOrchestratorSecondStartSupersedesTheFirst(t *testing.T) {
 		}
 	}
 	assert.Equal(t, 1, completions, "the flow must conclude once, not once per orchestrator")
+}
+
+// The deterministic counterpart of the double-Start case: the epoch knob
+// supersedes the owner mid-loop at a controlled read, the hook signals the
+// instant it happens, and a recovery Start must conclude the flow exactly once.
+// No scheduler interleaving is involved: the supersession point is the knob.
+func TestOrchestratorRecoveryAfterMidLoopSupersedeConcludesOnce(t *testing.T) {
+	def := threeTaskDef()
+	fake, err := newFakeStore(def)
+	require.NoError(t, err)
+	children := newFakeChildren()
+	events := &fakeEvents{}
+	orch := newOrchestrator(fake, children, events)
+
+	superseded := make(chan struct{}, 1)
+	fake.supersedeAfterEpochReads = 2
+	fake.onSupersede = func() { superseded <- struct{}{} }
+
+	orch.Start(context.Background(), "flow-run-1")
+	select {
+	case <-superseded:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the supersede knob never fired")
+	}
+
+	// The superseded owner leaves; the recovery Start owns the flow and finishes
+	// the work the first owner left in flight.
+	orch.Start(context.Background(), "flow-run-1")
+	assert.Equal(t, domain.FlowStateCompleted, waitTerminal(t, fake))
+
+	completions := 0
+	for _, kind := range events.types() {
+		if kind == "flow_completed" {
+			completions++
+		}
+	}
+	assert.Equal(t, 1, completions, "recovery concludes the flow once, not once per orchestrator")
 }
